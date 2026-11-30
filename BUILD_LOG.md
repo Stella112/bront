@@ -75,3 +75,7 @@ Helpers: spikes/chain.mjs (EthNativeSigner + cosmjs StargateClient 0.39.0 as bro
 - LIVE: `BRONT_LIVE=1 forge test --match-path "test/live/*" -vv` → `[PASS] test_live_realMlDsaSignatureOnDiana()` — real PayService message + real ML-DSA-87 sig verified true by Diana's precompile via deployed PQProbe; tampered → false.
 - Gas report saved: contracts/gas-report.txt (mock precompile; header notes real ML-DSA cost).
 - Real vs simulated: contracts and signatures real; unit tests mock the precompile (labelled); live test uses the real precompile.
+
+## 2026-11-30 — Fest page + GitHub App (done by Maris)
+- QoreChain Build GitHub App installed on @Stella112 (read-only code + metadata; "All repositories").
+- Project page live: https://build.qorechain.io/p/bront-machine-trust-network (category Post-Quantum dApp). Kits shown VERIFIED by the fest: QoreChain SDK, qorechain-pqc.
