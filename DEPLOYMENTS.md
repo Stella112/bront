@@ -34,6 +34,59 @@ Cosmos tx hashes are uppercase hex (native lane); EVM tx hashes are 0x-prefixed.
 
 PQProbe is a spike contract, not part of BRONT.
 
-## BRONT contracts
+## BRONT contracts (Phase 2, deployed 2026-11-30, block 11025042)
 
-Not deployed yet (Phase 2).
+Explorer: https://explore.qore.network — set the network switch to **Testnet**. Transactions are looked up by their **Cosmos** hash (the EVM 0x hash is not indexed). Every EVM tx below was admitted by the relayer's EVM window (the explorer labels it "Post-quantum authorized window").
+
+| Contract | Address |
+|----------|---------|
+| ReleaseRegistry | `0x03a157d00ec744f0b3b71d288f907bac5431adc4` |
+| FleetRegistry | `0xcf02f3bf6c44964afb48f92acdbf0f95404a7d0d` |
+| Attestation | `0xd75c60e52f4311a4f632f6f41c6fe78b7e75314f` |
+| MachineWallet | `0x0c5279a4d92bb12f98012afa00317d637cdc1333` |
+| fUSD | `0x97143B771D34ddb9130b807b135Ae675A5a963CA` |
+
+Constructor params: Attestation challengeBlocks=600; MachineWallet freshness=3600s, token=fUSD. Daily cap per robot 50 fUSD. Charging-station payee `0x3db2aCa478Cb073F6e3b07aaB097e5704951ACDC` (relayer mnemonic index 1).
+
+### Demo ML-DSA-87 key hashes (keccak256 of the 2,592-byte public key; demo keys, seeds git-ignored)
+
+| Key | keccak256(pubkey) |
+|-----|-------------------|
+| maker | `0x6c0855b70942c823125e209d913b05e5b8ca4748ad20fb1b6997fff6fe8065a4` |
+| auditor | `0x4fb57848b1392acdd16961947367a464ea7ab1a13366b45e633457aed4e71f36` |
+| operator | `0x81837f37034ee339be0226645c5b4b6e16d75c43363409a40c0fc988d1949b3d` |
+| robot-1 (simulated) | `0x1c6723f6a52b62a79c06788a2bdafba81790684e47ae8ceb2abd8a8af3ab40b1` |
+| robot-2 (simulated) | `0xdb6e1100e33d50a2c9c9e9a32addca7ebb08a8c9c59530f41ed52345a8782e2b` |
+| robot-3 (simulated) | `0x98fd09781961ad61d223f96f18e1906b21975ec6b4d50f442149d153ad55e189` |
+| attacker | `0xc827969cc9b47859f13c634c79c5fa20171c279c11e331bedb8989481a7754d4` |
+
+### Windows
+| What | Cosmos tx | Scope |
+|------|-----------|-------|
+| Unscoped window for deployment (900 blocks, 8 txs, 4 QOR) | `DADDED7E5A20EB04886089DE95C57697D0EE7198D884278C4F4FD4D99BEF7AF2` | any (contract creation needs this) |
+| Scoped window (17,280 blocks, 200 txs, 30 QOR) | `D6BF2285A5B179140CF5D7EAF79F5FA062491A2CF0841A3489C39CC0B572CC94` | ReleaseRegistry, FleetRegistry, Attestation, MachineWallet, fUSD |
+
+### Deployment and setup transactions (all status success; each signed action verified with real ML-DSA-87 by pqcVerify)
+
+| Step | EVM tx hash | Cosmos tx hash (explorer) | Gas used |
+|------|-------------|---------------------------|----------|
+| deploy ReleaseRegistry | `0x1701a5fa708ea278209396debf42bad1336464f1f359e27afeb21762dc09a4cb` | `43BA68670C51C5298417DA59840479551AC36DEB96FEF7DCE7D8723E26ECA8E7` | 1,118,416 |
+| deploy FleetRegistry | `0xd006b3ec9f030c21aa8a7cbed492504fac1b336793ec88b6a510e606bd751d05` | `FF671B5D5354BC05CB0CD3026495F29306900C4314EA7795C1D45DE7EC7CF1D6` | 840,205 |
+| deploy Attestation | `0x635eb10d115586a7eb36165c83bc50b030231740f181b8089c1966f874c89549` | `5D850F4543E34B5FAFA44F1B7E611836B1EC8F62F6EE56B6A8D630F2BBF2E08B` | 666,393 |
+| deploy MachineWallet | `0x2fb710d016ae009a3c3325ebe54e3a0260063cd1e8c1b6b95a28c9995c3d64e9` | `4FCD634D15D093AA8D146801D52ECA4B34351C9C88D36187D8ED08B11104F7AD` | 1,219,542 |
+| registerRoleKey maker | `0x13131bd8c448e0ca338b1e94d3a7ecfe75d13f3ba026a34bfc7692ef8d9335a0` | `BF006A2BCE35E6805FFD3FFCFF41157B951276EE768D4EAE1E5653250B57DF31` | 264,699 |
+| registerRoleKey auditor | `0x3a501304d1290d842177d7967f58edf5f70ddb415a74d51dc21e6ce593450ccb` | `3114BC82C9B1555FC6F17E8C6B088267C73C9DFA33600FA05ED831DA36299D39` | 264,963 |
+| registerRoleKey operator | `0x9043cb114dbad087a2bdcc13fa94e62f898e0d1d7c7c166988c0bc8906c7789e` | `BD73F6717C048B5C4BB1B7DF6EF682B92CD13DACEAD9319B873E6648C300CEE7` | 264,975 |
+| lockRoles | `0x0656182a3573f6c04f41cc9a1d922bfe32e7eb40cc9becc0f40077ba3195ab27` | `7AD157C168B4250B14147246E6F729216165F99403F62307D2C9AF4E4B075CB9` | 51,142 |
+| registerMachine robot-1 | `0x730232e91cdce7cd0f966deba60123e7ff798ebc17c858d55c4568210adbfe39` | `87A947466D987E566A54DCFDD6A5FA10D6329747FDEF70597CB22AF6545E3D4A` | 590,070 |
+| registerMachine robot-2 | `0x1d5d102a1bb4e8612bb4a1550a44d7ab6df391b5b12cb091d431a769cc4b6d29` | `29603EF8E4B6D6E5E7E67528D40F0321FC3CAFA32279F6FB4ADC2E1CCDFA098B` | 573,006 |
+| registerMachine robot-3 | `0xb0f3cd07190847eefe98eb2fb3f62f62e9dd5215787008701b9b0578c9a94b6b` | `8432CC6DDE93FFFFD0C7C07E2CFC7547CB65C0D45EB8F769B68376393272C1C4` | 572,838 |
+| setPolicy robot-1 | `0x0e32d694f0991d539d729cdf9ebc15dccb254ca4713f03518680bfc2994900bb` | `A27718D2D56B42957982821063FC04BBA42B1E74DA20A09B612D165B2B60EAE4` | 347,075 |
+| setPolicy robot-2 | `0x413e0e0cd3663e5cf6ec54978206b5fa69ebc1c9a3e1f5923a87e3ad6bdf30c7` | `64CA850A5E12C49E45EB3A90C6C6B829D5EBD578942EC0848EA01407ED2F4D1A` | 347,183 |
+| setPolicy robot-3 | `0x958e71f0386ad927771ef7af8e362a4ce7bb7da6540e8791615aec05e8ebfdfa` | `E91B7B961CCE4E2F57A2E155283BA746ADEF77D7D9916BD097CFAB6A0169C1C2` | 347,195 |
+| fUSD approve 300000000 | `0xa94df2eb634ef60a1052d801cf133619502c35397868968c4ddd811d6261d9ce` | `FEE2B107ECDB94760DB97C566F30D3EF1B99E14425F58AAA0D4D3FC2FCAC0DC7` | 46,318 |
+| deposit 100 fUSD robot-1 | `0x2685c5c0b494d2e4bfe067a673b29d57fccadd4d4699e0b46d1bf0b289bba774` | `D7B369FBCD5682E1D7D319241DB785BA69FEB39F30A8E35C6E2DFDC0F019FF57` | 97,414 |
+| deposit 100 fUSD robot-2 | `0xa734bef4e39ed5f79810e8f348e88916f3812eafbd0781d8920728fbafa6aa83` | `C72DBC0EE669F3A8F13CD3A8ABE94125D08825E6B7BC07C16009BBB308534F31` | 80,314 |
+| deposit 100 fUSD robot-3 | `0xc9e5c6e6f8f539c9c9e41c59958a14d96b7bf776df3e29b96795c0a097863e2e` | `C0F16B82B2BFCC1F097352872A4760D5B51C10382CBF78F9C7B29D65C332DF7C` | 75,514 |
+
+Relayer balance after P2: 98,465,842 uqor.

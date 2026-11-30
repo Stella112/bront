@@ -24,6 +24,34 @@ importers:
         specifier: 7.0.2
         version: 7.0.2
 
+  scripts:
+    dependencies:
+      '@bront/pq':
+        specifier: workspace:*
+        version: link:../packages/pq
+      '@cosmjs/stargate':
+        specifier: 0.39.0
+        version: 0.39.0
+      '@qorechain/evm':
+        specifier: 0.14.0
+        version: 0.14.0(viem@2.58.8(typescript@7.0.2))
+      '@qorechain/sdk':
+        specifier: 0.14.0
+        version: 0.14.0(viem@2.58.8(typescript@7.0.2))
+      cosmjs-types:
+        specifier: 0.11.0
+        version: 0.11.0
+      viem:
+        specifier: 2.58.8
+        version: 2.58.8(typescript@7.0.2)
+    devDependencies:
+      '@types/node':
+        specifier: 26.6.11
+        version: 26.6.11
+      typescript:
+        specifier: 7.0.2
+        version: 7.0.2
+
   spikes:
     dependencies:
       '@cosmjs/stargate':

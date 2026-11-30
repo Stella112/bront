@@ -21,3 +21,6 @@ contracts/broadcast/**/dry-run/
 
 # misc
 .DS_Store
+
+# forge broadcast lock files
+**/*.recovery.lock

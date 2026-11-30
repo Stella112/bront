@@ -79,3 +79,17 @@ Helpers: spikes/chain.mjs (EthNativeSigner + cosmjs StargateClient 0.39.0 as bro
 ## 2026-11-30 — Fest page + GitHub App (done by Maris)
 - QoreChain Build GitHub App installed on @Stella112 (read-only code + metadata; "All repositories").
 - Project page live: https://build.qorechain.io/p/bront-machine-trust-network (category Post-Quantum dApp). Kits shown VERIFIED by the fest: QoreChain SDK, qorechain-pqc.
+
+## 2026-11-30 — P2 Deploy to Diana — real, on-chain
+- Plan approved (plan mode). New: contracts/script/Deploy.s.sol; scripts/ package `@bront/scripts` (TS: lib/chain.ts, demo-keys.ts, deployments.ts, contracts.ts, explorer.ts; keys.ts, window.ts, init-deployment.ts, setup.ts); deployments/diana.json; contracts/test/live/LiveDeployment.t.sol. foundry.toml fs read access to ../deployments.
+- `node scripts/dist/keys.js` → 7 demo ML-DSA-87 keys (maker, auditor, operator, robot-1..3 simulated, attacker); seeds only in git-ignored keys/demo-keys.json; key hashes in DEPLOYMENTS.md.
+- `node scripts/dist/window.js open 900 8 4000000` (unscoped, for contract creation) → Cosmos tx DADDED7E…7AF2.
+- `forge script script/Deploy.s.sol --rpc-url diana --broadcast` → "ONCHAIN EXECUTION COMPLETE & SUCCESSFUL", 4 contracts in block 11025042 (addresses + hashes in DEPLOYMENTS.md).
+- **Incident (secret hygiene):** a first attempt sourced .env in bash (`set -a; . ../.env`); the unquoted 24-word mnemonic was split and bash printed ONE word as "command not found" in the session output. Nothing was broadcast (window usedTxs 0), nothing written to git or sent to any service other than this session log. Risk judged low (1 of 24 words, testnet demo key); fixed by passing the variable quoted: `RELAYER_MNEMONIC="$(sed -n 's/^RELAYER_MNEMONIC=//p' ../.env)" forge script …`. Never source .env again.
+- `node scripts/dist/window.js scoped 17280 200 30000000` → Cosmos tx D6BF2285…CC94, allowedTargets = 4 BRONT contracts + fUSD.
+- `node scripts/dist/setup.js` → 14 txs, all success: registerRoleKey ×3 (real ML-DSA-87 PoP, ~265k gas each), lockRoles, registerMachine ×3 (maker credential + machine PoP = 2 real pqcVerify, ~573–590k gas), setPolicy ×3 (operator-signed, ~347k), fUSD approve exact 300 fUSD, deposit 100 fUSD ×3. Read-back: rolesLocked true, role/machine key hashes match, payee approved, each robot 100 fUSD, wallet holds 300 fUSD.
+- Explorer: explore.qore.network shows the contracts and txs only on its **Testnet** switch and only by **Cosmos** tx hash (EVM 0x hash → "invalid byte 'x'"/"not found"). Mapped every EVM hash via REST `ethereum_tx.ethereumTxHash` search (scripts/src/lib/explorer.ts). Example registerMachine robot-1 page: success, block 11,025,146, 590,070 gas, "Signed with a classical key. Its use was limited in advance by a window opened with a post-quantum signature", window tx #5.
+- Tests: `BRONT_LIVE=1 forge test --match-path "test/live/*" -vv` → 3 passed (real ML-DSA verify; roles locked with registered keys; robots registered + funded). `forge test` → 51 passed, 3 skipped (live without flag). `tsc` clean (scripts, packages/pq).
+- Relayer balance after P2: 98,465,842 uqor.
+- Real vs simulated: contracts, keys, signatures and txs are real; robots are simulated identities (no hardware).
+- **P2 exit criteria met.**

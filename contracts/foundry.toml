@@ -10,7 +10,7 @@ optimizer = true
 optimizer_runs = 200
 # via_ir: needed for the many calldata params (stack too deep otherwise)
 via_ir = true
-fs_permissions = [{ access = "read", path = "../test-vectors" }]
+fs_permissions = [{ access = "read", path = "../test-vectors" }, { access = "read", path = "../deployments" }]
 
 [rpc_endpoints]
 # docs.qorechain.io/getting-started/wallet-setup (testnet EVM RPC)
