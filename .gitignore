@@ -1,0 +1,23 @@
+# secrets
+.env
+.env.*
+!.env.example
+keys/
+*.key
+*.dilithium
+*.mnemonic
+
+# node
+node_modules/
+dist/
+.next/
+*.tsbuildinfo
+
+# foundry
+contracts/out/
+contracts/cache/
+contracts/broadcast/*/31337/
+contracts/broadcast/**/dry-run/
+
+# misc
+.DS_Store

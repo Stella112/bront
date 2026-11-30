@@ -1,0 +1,80 @@
+# Open questions
+
+Differences between the build prompt and live official sources, plus facts still unconfirmed.
+Source checked: https://build.qorechain.io/kits, /rules, /prizes — fetched 2026-11-30 (pages say rules "not final and may still change").
+
+## Q1 — PQC package name (resolved, prompt corrected)
+- Prompt says: `qorechain-pqc` ("confirm the exact package name in spike S1").
+- Kits page says: TypeScript package is **`@qorechain/pqc` 0.2.3** (`npm install @qorechain/pqc`), repo https://github.com/qorechain/qorechain-pqc/tree/main/js. `qorechain-pqc` is the PyPI / crates.io name.
+- Action: use `@qorechain/pqc` in packages/pq. S1 still must confirm the ML-DSA-87 API from the installed package's own types.
+
+## Q2 — EVM helper kit not in prompt
+- Kits page lists **`@qorechain/evm` 0.14.0** (`npm install @qorechain/evm viem`), part of the SDK. The prompt only mentions `@qorechain/sdk` and viem.
+- Action: inspect its types in Phase 0; it may wrap the pqcVerify / pqcKeyStatus precompiles or window calls. Only credit it if it ends up in the code.
+
+## Q3 — Kit verification method not published
+- Prompt says "judges verify kits from the repo". Kits, rules and prizes pages describe no detection method (no badge, marker file or import rule). Only rule: kits used "must be credited in the README".
+- Action: credit only kits that are real dependencies imported in code. Ask on Discord/FAQ if detection matters.
+
+## Q4 — Licence
+- Rules allow MIT **or** Apache-2.0 with a licence file. Prompt fixes MIT. No conflict; keep MIT.
+
+## Q5 — Facts from docs.qorechain.io (read 2026-11-30). Documented, still to be proven by spikes.
+
+### Precompiles — https://docs.qorechain.io/developer-guide/evm-precompiles
+- `pqcVerify(bytes pubkey, bytes signature, bytes message) external view returns (bool valid)` at `0x0000000000000000000000000000000000000a01`. ABI-encoded input. ML-DSA-87 only, no algorithm id. Gas 25,000 + 8/byte of input. Active on testnet (diana, 9800) since 27 Oct 2026 (gov prop 21); NOT active on mainnet.
+- `pqcKeyStatus(address account) external view returns (bool registered, uint8 algorithmId, bytes pubkey, bool possessionProven)` at `0x...0a02`. 2,500 gas flat. algorithmId 1 = ML-DSA-87. Docs warn: check `possessionProven`, not only `registered`.
+- An inactive precompile address returns success with empty data, not a revert — hand-rolled staticcalls must check return length. (Our PQAuth must treat empty return as failure.)
+- Testnet active list: `curl -s https://api-testnet.qore.host/cosmos/evm/vm/v1/params | jq .params.active_static_precompiles`.
+- `precompile_input_max_bytes` 16,384 (window reference). Our verify input ≈ 2592 + 4627 + message + ABI padding ≈ 7.6 KB, under the cap.
+
+### Sizes — /developer-guide/post-quantum-signing
+- ML-DSA-87 public key **2,592 bytes**, signature **4,627 bytes**. (Prompt's "1,568" is the ML-KEM-1024 key, not relevant to signatures.)
+
+### Endpoints — /getting-started/connecting-to-mainnet, /developer-guide/evm-development, /getting-started/wallet-setup
+- Testnet EVM RPC https://evm-testnet.qore.host, REST https://api-testnet.qore.host, Cosmos RPC https://rpc-testnet.qore.host. Block time ≈ 1.3 s.
+- Explorer: https://explore.qore.network
+- EIP-1559 gas; 30M gas cap per EVM tx; unprotected (pre-EIP-155) txs refused.
+
+### BIG DESIGN IMPACT — every EVM transaction needs a PQ key + open window
+- `eth_sendRawTransaction` is refused (pqc codes 26/27/28) unless the sender has (1) a registered ML-DSA-87 key and (2) an open EVM authorisation window. Applies to `forge create` / `cast send` too. Reads and `eth_call` don't need it.
+- Key must be `eth_secp256k1` (coin type 60).
+- Register: `qorechaind tx pqc gen-key <name>` then `qorechaind tx pqc register-key-v2 dilithium5 <pubkey-hex> hybrid --pqc-key <name> --from <key> ...` (docs example uses `--chain-id qorechain-vladi`; we use `qorechain-diana`). SDK alternative: `ensurePqcRegistered` in @qorechain/sdk (TS) — to verify in Phase 0.
+- Window: `qorechaind tx pqc open-evm-window <blocks> <max-txs> <max-value> [--allowed-targets 0xA,0xB] ... --generate-only > window.json` then `qorechaind tx pqc cosign window.json --pqc-key <name> ...`. Blocks 1–17,280, txs 1–1,000, up to 16 targets. A new window REPLACES the old one (that is "renew"). `--allowed-targets` refuses contract creation, so deploying needs an unscoped window first, then a scoped one for the relayer.
+- Standard precompiles (0x0800 staking etc.) are deny-by-default in a window. Docs don't say whether a contract's internal call to 0x0A01 is affected → **S4 must prove it**.
+- Each admitted tx uses one slot even if it reverts — every demo revert costs a window slot (fine: 1,000 max).
+- `qorechaind` is **not installed** on this machine (Windows). Need a binary or the SDK route. → Needs Maris / spike.
+
+### Faucet + fUSD — https://docs.qorechain.io/dashboard/faucet
+- Sign-in required at https://dashboard.qorechain.io/faucet; paste a qor1 address. 100 QOR per claim, one claim per 24h per account and per address. Fest tokens separate: 1000 fUSD / 0.5 fETH / 0.02 fBTC.
+- fUSD is ERC-20 on testnet EVM: **`0x97143B771D34ddb9130b807b135Ae675A5a963CA`, 6 decimals**. Faucet pays it as bank denom `erc20:0x9714...` — needs `MsgConvertCoin` to reach the ERC-20 balance. Docs say conversion was not tested end to end. → S6 decides fUSD vs BrontTestUSD.
+
+### QCAI audit — https://docs.qorechain.io/dashboard/contract-auditor
+- It is the dashboard "AI Audit" (Contract Auditor) at https://dashboard.qorechain.io/audit, powered by QCAIA. Paste source, click Run Security Audit. No CLI/API documented. (/qcaia itself is a Discord/Telegram Q&A bot.)
+- Report at `/audits/<id>`; toggle "This report is private" off → public link. PDF export available.
+- **First audit per UTC day is free**; extra testnet audits cost test QOR. Source-only (no compile), so multi-file contracts may need flattening (`forge flatten`).
+- Needs Maris signed in. With the 2 Dec deadline: audit 1 by 1 Dec, audit 2 on 2 Dec, or pay test QOR for the second.
+
+### Addresses — /getting-started/wallet-setup
+- One 20-byte account has three encodings: qor1 (bech32), 0x (EVM), base58 (SVM). No worked example in docs → S5 produces one.
+
+### Resolved by spikes (2026-11-30, see BUILD_LOG.md)
+- `@qorechain/pqc` API: `mldsa87.keygen/sign/verify` — S1 PASS.
+- No `qorechaind` needed: @qorechain/sdk `EthNativeSigner` + `buildRegisterPqcKeyMsg` + @qorechain/evm/window `openEvmWindowMessage` cover registration and windows.
+- pqcVerify live on testnet returns true/false correctly (eth_call).
+- pqcKeyStatus returns 4 values `(bool, uint8, bytes, bool)` — docs right. **@qorechain/evm `pqcKeyStatus` helper type and SDK comment list only 3 values** (no possessionProven): a kit-doc discrepancy; we decode 4 ourselves.
+- fUSD ERC-20 live (6 decimals).
+
+### Still unknown
+- Whether 0x0A01 calls from an allowed contract work inside a scoped window (S4) — needs funded relayer.
+- Whether evm_version above "paris" (PUSH0 etc.) is supported — test in S2 deploy.
+- Faucet fUSD (bank denom) → ERC-20 conversion via MsgConvertCoin (S6) — needs funds.
+- Docs home says "Mainnet live · v3.1.92", footer v3.2.6, inner pages v3.2.9/v3.2.10 — version labels inconsistent; inner pages trusted.
+
+## Q6 — Useful links confirmed
+- Faucet (QOR): https://dashboard.qorechain.io/faucet
+- Faucet test tokens (fUSD/fETH/fBTC): https://docs.qorechain.io/dashboard/faucet
+- MCP server docs: https://docs.qorechain.io/developer-tools/mcp (`npx -y @qorechain/mcp`, read-only)
+- QoreScan (stretch): `npx @qorechain/qorescan scan --network testnet --out cbom.json`
+- QoreSeal (stretch): `@qorechain/qoreseal` 0.1.0
+- Scaffold: `npx create-qorechain-dapp my-dapp` (0.14.0)

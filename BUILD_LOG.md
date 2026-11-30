@@ -1,0 +1,43 @@
+# BRONT build log
+
+Append-only. Each entry: what, files, commands, results, real vs simulated.
+
+## 2026-11-30 — P0 prep: kits + docs review
+- Read build.qorechain.io/kits, /rules, /prizes and docs.qorechain.io (precompiles, EVM development, window reference, PQ signing, faucet, contract auditor, MCP).
+- Findings recorded in OPEN_QUESTIONS.md (Q1–Q6). Key: TS package is `@qorechain/pqc`; every EVM tx needs a registered ML-DSA key + open window; QCAI audit = dashboard AI Audit.
+- Files: CLAUDE.md, OPEN_QUESTIONS.md. Nothing on-chain yet.
+
+## 2026-11-30 — P0.1 repo skeleton
+- git init (branch main); LICENSE (MIT), .gitignore, .env.example, package.json, pnpm-workspace.yaml, folders per section 4.
+- Tools: Foundry installed via official foundryup → `forge Version: 1.10.1` (7c15a1d, 2026-11-26). Node v26.4.0, pnpm 10.34.6. `forge init contracts --no-commit` → forge-std v1.17.0.
+- foundry.toml: solc 0.8.24, evm_version "paris" (conservative; docs don't state the fork), fs read access to ../test-vectors.
+
+## 2026-11-30 — P0.2 Spike S1 (PASS) — real, local
+- `pnpm add @qorechain/pqc@0.2.3 @qorechain/sdk@0.14.0 @qorechain/evm@0.14.0 viem` in spikes/ (viem 2.58.8).
+- `node spikes/s1-mldsa.mjs` → scheme ml-dsa-87, pk 2592 B, sk 4896 B, sig 4627 B, verifyGood true, verifyTampered false, deterministic true. **S1 PASS**.
+
+## 2026-11-30 — P0.3 SDK route for key registration + window (found, not yet run)
+- No `qorechaind` needed. From installed types:
+  - @qorechain/sdk: `deriveUnifiedAccount(mnemonic, i)` (HD m/44'/60'/0'/0/i, eth_secp256k1 + deterministic ML-DSA-87), `EthNativeSigner(account, { signMode: "classical" | "hybrid", rest })`, `buildRegisterPqcKeyMsg`, `signProofOfPossession`, `fetchPqcStatus`.
+  - @qorechain/evm/window: `openEvmWindowMessage({ sender, blocks, maxTxs, maxValue, allowedTargets })` → `/qorechain.pqc.v1.MsgOpenEVMWindow`, `evmWindowStatus`, `classifyEvmWindowRejection`.
+  - Registration is signed classical (bootstrap-exempt); window must be signed hybrid.
+
+## 2026-11-30 — P0.4 Spike S5 (PASS) + relayer demo account — real, local
+- `node spikes/s5-relayer-account.mjs` generated a 24-word demo mnemonic into .env (git-ignored, not printed).
+- Relayer/deployer: qor1 `qor17pyy5awzzkdvdyug83kj3pnva2wdtmzs75m0pv` = 0x `0xF0484a75c2159AC693883C6d28866CEA9CD5EC50` (same 20 bytes `f0484a75…ec50`). SDK `qoreAddresses` and @qorechain/evm `toEvmAddress`/`toQorAddress` all round-trip. **S5 PASS**.
+
+## 2026-11-30 — P0.4 Spike S8 (PASS) — real, local
+- `node spikes/s8-vector.mjs` writes test-vectors/s8-encoding.json (ApproveRelease, 320-byte message, public TEST seed 0x42×32).
+- `forge test --match-contract S8EncodingTest -vv` → `[PASS] test_S8_encodingMatchesTsVector() (gas: 411998)`. Solidity abi.encode == viem encodeAbiParameters byte for byte. **S8 PASS**.
+
+## 2026-11-30 — Spikes S2 (read part), S3 ABI, S6 token — real, testnet eth_call (block 11021927)
+- `curl api-testnet.qore.host/cosmos/evm/vm/v1/params` → active_static_precompiles 0x…0901, 0x…0C01, 0x…0a01, 0x…0a02.
+- `eth_chainId` → 0x2648 (9800). `/qorechain/pqc/v1/evm_limits` → tx_max_gas 30000000, precompile_input_max_bytes 16384.
+- `node spikes/s2-precompile-read.mjs`:
+  - pqcVerify (0x…0a01) with S8 vector: good → 0x…01 (true), tampered → 0x…00 (false). Also via @qorechain/evm `pqcVerify` helper. ABI input 7,744 B → formula gas 86,952. estimateGas for a direct tx to the precompile = 315,080 (most is calldata cost for ~7.7 KB).
+  - pqcKeyStatus (0x…0a02) for the unregistered relayer: 160-byte return = `(bool registered, uint8 algorithmId, bytes pubkey, bool possessionProven)` → (false, 0, 0x, false). Docs' 4-value ABI confirmed; SDK comment saying 3 values is outdated.
+  - fUSD 0x97143B771D34ddb9130b807b135Ae675A5a963CA: 1,798 B code, name "Fest USD", symbol fUSD, decimals 6, totalSupply 1e15.
+- Still to do with funds: S2 tx through a deployed PQProbe, S3 registration, S4 scoped window, S6 bank→ERC-20 conversion.
+
+## 2026-11-30 — S7 (audit method) — from docs, not yet run
+- QCAI audit = dashboard "AI Audit" (https://dashboard.qorechain.io/audit), docs /dashboard/contract-auditor. Paste source, Run Security Audit, report at /audits/<id>, toggle public. First audit per UTC day free. Needs Maris signed in.
