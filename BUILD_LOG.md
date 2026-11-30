@@ -53,3 +53,25 @@ Helpers: spikes/chain.mjs (EthNativeSigner + cosmjs StargateClient 0.39.0 as bro
 - Relayer balance after spikes: 99,451,602 uqor.
 - All spike work is real on-chain; nothing simulated in Phase 0.
 - **All Phase 0 spikes S1–S8 pass.** Remaining P0 exit item: push (needs Maris's GitHub repo).
+
+## 2026-11-30 — P0 exit: pushed
+- Maris asked for no Claude co-author/contributor in git. The two local, unpushed commits had a `Co-Authored-By: Claude` trailer; removed it with `git filter-branch --msg-filter` before the first push (author unchanged: Stella112). No pushed history was rewritten.
+- Secret scan of full history before push: relayer mnemonic 0 hits, relayer key 0 hits; literal `grep -i private` hits are identifiers/doc text only (privateKeyToAccount, "private": true).
+- `gh repo create Stella112/bront --public --source . --push` → https://github.com/Stella112/bront (main).
+- QoreChain Build GitHub App: installed from build.qorechain.io "My space"; needs Maris signed in (pending).
+- **Phase 0 exit criteria met** (all spikes pass and logged; first commit pushed).
+
+## 2026-11-30 — P1 Contracts (forge test green) — real code, mocked precompile in unit tests
+- Plan approved (plan mode). Files: contracts/src/{PQAuth,ReleaseRegistry,FleetRegistry,Attestation,MachineWallet}.sol, src/interfaces/IERC20.sol; tests in contracts/test/ (BrontBase utils with MockPQCVerify + MockERC20, one file per contract, EndToEnd, Typehash, EncodingParity, live/LivePrecompile); packages/pq (TS encoders + ML-DSA keys + vector generator); test-vectors/actions.json.
+- foundry.toml: `via_ir = true` (stack too deep with many calldata params).
+- Design changes vs build prompt §4 (smallest needed, documented in code):
+  - Role keys set via `registerRoleKey(role, pubkey, popSig)` + `lockRoles()` (PoP needs the full key) instead of `setRoles(hashes)`.
+  - `registerMachine` takes the full machine public key (PoP needs it); only the hash is stored.
+  - Release activation is a separate `activateRelease(id)` that needs 2 distinct role approvals (`NoQuorum`); revocation needs 2-of-3 revocation signatures.
+- Debug note: first run had 21 failures — test helpers called typehash getters before the target call, so `vm.expectRevert` hit the getter. Fixed by local typehash constants in BrontBase + a TypehashTest asserting they equal the contracts'.
+- `forge test` → `Ran 10 test suites: 51 tests passed, 0 failed, 1 skipped (52 total)` (skip = live test without BRONT_LIVE).
+- `forge test --match-contract EndToEnd -vv` → `[PASS] test_demoScenarios() (gas: 3554836)` — all 7 demo scenarios.
+- `pnpm -C packages/pq exec tsc -p tsconfig.json` clean (TypeScript 7.0.2); `node packages/pq/dist/vectors.js` → 9 action vectors with real ML-DSA-87 signatures (public test seeds), verified locally; `EncodingParity` → `[PASS] test_allActionsMatchTs()`.
+- LIVE: `BRONT_LIVE=1 forge test --match-path "test/live/*" -vv` → `[PASS] test_live_realMlDsaSignatureOnDiana()` — real PayService message + real ML-DSA-87 sig verified true by Diana's precompile via deployed PQProbe; tampered → false.
+- Gas report saved: contracts/gas-report.txt (mock precompile; header notes real ML-DSA cost).
+- Real vs simulated: contracts and signatures real; unit tests mock the precompile (labelled); live test uses the real precompile.
