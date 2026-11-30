@@ -148,4 +148,209 @@ Deploy agent version vN+1 to the VPS without approval. Its next attestation reve
 RedZone (Post-Quantum dApp) is a crash-test arena for AI robots. Keep BRONT clearly different: fleet trust, firmware approval and machine payments. Credit only its relayer pattern.
 
 ### 8.6 Order of work from now
-P4 VPS agent → P4b phone page → 8.4 demo → P5 dashboard → 8.5 items 1, 2, 6, 7, 8, 9 → P6 QCAIA ×2 → 8.5 items 3, 4, 5 if time → P7 submission pack. Report after each step in the section 6 format.
+P4 VPS agent → P4b phone page → 8.4 demo → P5 dashboard → 8.5 items 1, 2, 6, 7, 8, 9 → P6 QCAIA ×2 → 8.5 items 3, 4, 5 if time → P7 submission pack. Report after each step in the section 6 format. Section 9 below changes this order; follow 9.8.
+
+## 9. Change order 2 (30 Nov): product features
+
+Paste this section into Claude Code. It adds features to the product itself. It overrides earlier sections where they conflict. Add it to CLAUDE.md. Every feature below must follow the section 1 rules: ML-DSA signatures checked on-chain via PQAuth, named errors, a Foundry test per invariant, tx hashes in DEPLOYMENTS.md, and a row in EVIDENCE.md.
+
+Tier A (9.1–9.3) is required. Tier B (9.4–9.6) only after Tier A works on testnet and P6 (QCAIA ×2) and P7 (submission pack) are safe. Ask Maris before starting Tier B.
+
+### 9.1 Fleet recall (Tier A)
+What it is. The maker, auditor and operator can recall a software release. Every machine running it stops paying at once, even if its last health check was fresh, until it proves it runs a newer approved release.
+
+Contract changes (ReleaseRegistry, MachineWallet, Attestation):
+- recallRelease(releaseId, reasonHash, severity, role, pubkey, nonce, deadline, sig): needs 2 distinct roles out of maker/auditor/operator, same pattern as approveRelease. Sets recalled[releaseId] = true and recalledAt[releaseId] = block.timestamp; emits ReleaseRecalled(releaseId, reasonHash, severity). severity is 1 (advisory), 2 (stop payments). Only severity 2 blocks payments.
+- Attestation stores lastReleaseId[machineId]. Attesting to a recalled release reverts ReleaseRecalled().
+- MachineWallet.payService adds a sixth check at pay time: !recalled[lastReleaseId[machineId]], else revert ReleaseRecalled(). A fresh attestation does not save a recalled release.
+- A recalled release can never be approved again (RecalledForever()). Machines recover only by attesting a strictly newer approved release.
+
+Dashboard: a red recall banner with the release, reason, time, and the list of affected machines; each affected machine shows "Stopped by recall" until it re-attests.
+
+Demo (merge with 8.4): both VPS agents run vN and pay normally → recall vN (2 signatures) → the next payment from each agent reverts ReleaseRecalled (tx hashes) → approve vN+1 → deploy it to the VPS → agents re-attest and payments resume on their own. Script: scripts/demo/recall.sh.
+
+Tests: one role cannot recall; same role twice cannot recall; payment with a fresh attestation on a recalled release reverts; severity 1 does not block; a recalled release cannot be re-approved; attesting a newer approved release restores payments; attesting an older one does not.
+
+Exit: the full demo runs on testnet from the script, with every step's tx hash logged.
+
+### 9.2 Two-sided trust: providers must be trusted machines too (Tier A)
+What it is. A machine can only pay a service provider that is itself a registered, healthy machine on an approved, non-recalled release. The provider signs a delivery receipt, and the money is held until it does. This makes BRONT trust between machines, not just a check on the payer.
+
+Contract changes:
+- FleetRegistry: each machine has a kind: Consumer or Provider, and providers have a serviceCategory (CHARGING, COMPUTE, MAPS, REPAIR; stored as bytes32).
+- payService(machineId, providerId, category, amount, nonce, deadline, pubkey, sig) now also requires: provider is kind == Provider, active, not revoked, freshly attested, on an approved non-recalled release, and its serviceCategory == category. Otherwise revert ProviderNotTrusted(reason).
+- Escrow: the payment moves from the machine's balance into escrow with paymentId = keccak256(machineId, providerId, nonce). The provider calls confirmDelivery(paymentId, unitsDelivered, resultHash, nonce, deadline, providerPubkey, sig) to release it. If there's no receipt within RECEIPT_WINDOW blocks (set in .env, short for the demo), the paying machine can call reclaim(paymentId, sig). A payment is released or reclaimed exactly once.
+
+Real machine-to-machine on the VPS: VPS agent 2 becomes a COMPUTE provider. Agent 1 pays agent 2 for a small real job: agent 2 computes the SHA-256 of a payload agent 1 sends over HTTP, returns the result, and signs the receipt with resultHash = that hash. Agent 1 checks the result before treating the job as done. Your phone acts as a second consumer that can also buy the same job.
+
+Demo: (a) agent 1 pays agent 2 and the receipt releases escrow; (b) the operator revokes agent 2, and agent 1's next payment reverts ProviderNotTrusted; (c) agent 2 stops replying (kill the process), and agent 1 reclaims after the window.
+
+Tests: each provider failure reason reverts on its own; wrong category reverts; receipt from the wrong key reverts; double release or double reclaim reverts; reclaim before the window reverts; the daily cap counts escrowed amounts.
+
+### 9.3 Sealed fix channel (Tier A)
+What it is. When a release is recalled, the maker ships the fix as an encrypted bundle that only active, unrevoked machines of that device class can open (ML-KEM-1024 via QoreSeal). The bundle and delivery time are recorded on-chain as evidence of when the fix reached the fleet.
+
+Keys: each machine generates an ML-KEM-1024 key, registers it with MsgRegisterKEMKey, and binds it to its ML-DSA identity: FleetRegistry.bindKemKey(machineId, kemKeyHash, sig), signed by the machine's ML-DSA key. The phone machine does this in the browser.
+
+New contract FixChannel:
+- publishFix(releaseId, fixedReleaseId, envelopeHash, recipientsHash, vaultUri, role, pubkey, nonce, deadline, sig) needs 2-of-3 roles, the same as approvals. It records publishedAt and requires recalled[releaseId] and isApproved(fixedReleaseId).
+- ackFix(machineId, fixId, installedManifestHash, nonce, deadline, pubkey, sig): the machine confirms it opened and installed the fix. This stores ackedAt.
+- fixStats(fixId): number of recipients, number acked, time from recall to publish, and median time from publish to ack.
+
+Off-chain:
+- scripts/fix/publish.ts builds the real vN+1 agent bundle (tarball). It reads the recipient list from chain: active, unrevoked, matching class, with a bound KEM key. It seals the bundle with QoreSeal to those machines plus the auditor, signs the envelope hash with the maker's ML-DSA key, uploads the ciphertext to the vault on the VPS, then calls publishFix.
+- The VPS agent watches for FixPublished, downloads the envelope, checks the envelope signature, opens it with its own KEM key, checks that the bundle hash equals the approved vN+1 manifest hash, and installs it. Installing means unpacking to a new folder, switching a symlink and restarting via systemd. The agent then re-attests on vN+1 and calls ackFix.
+- A revoked machine (revoke the phone first) is not in the recipient list, and the dashboard shows its open attempt failing on the client.
+
+Compliance angle (README wording, VERIFY before using): the EU Cyber Resilience Act's reporting duties for actively exploited vulnerabilities; BRONT records recall time, fix publish time and per-machine install time. Do not claim BRONT makes anyone compliant. Say it produces timestamped evidence.
+
+Demo: recall vN (9.1) → publish the sealed fix → both VPS agents open it, install, re-attest and resume paying with no human on the VPS → the phone (revoked) cannot open it → the dashboard shows fixStats.
+
+Tests: publishFix needs 2 roles, a recalled release and an approved fixed release; an ack from an unregistered machine reverts; an ack with the wrong manifest hash reverts; double ack reverts. TS tests: a non-recipient key fails to open; a tampered envelope fails the signature check; a bundle-hash mismatch is refused before install.
+
+Exit: the full recall → fix → auto-install → resume loop runs on the VPS unattended, with tx hashes.
+
+### 9.4 Spending categories and operator override (Tier B)
+- The policy becomes per category: setPolicy(machineId, categories[], dailyCaps[], perTxMax[], operatorSig). payService checks the category's daily cap and per-transaction max.
+- Override: for one payment above a cap, the operator signs Override(machineId, paymentHash, expiresAt). payServiceWithOverride checks it (single use, expiring). This lets an emergency repair go through without raising caps.
+- Tests: each category is capped separately; per-tx max holds; override works once only; an expired override reverts; an override signed by a non-operator reverts.
+
+### 9.5 Machine trust passport page (Tier B)
+- A public page /m/<machineId> (plus a QR code) shows: the maker credential, device class, current release with its approvals, last attestation time, recall status, revocation status, provider category, KEM key bound (yes/no), today's spend per category, and the last 20 tx hashes with explorer links.
+- It reads only from chain plus the agent's /status endpoint. There's no login, so judges can open it from the README.
+
+### 9.6 Machine names with the Handles kit (Tier B, VERIFY)
+- Spike first: does @qorechain/handles register and resolve handles on testnet? Another entry flagged this as uncertain.
+- If yes, register @bront-node-1, @bront-node-2 and @bront-phone, and show the handles everywhere a machine id appears. Credit the kit.
+- If no, log it in OPEN_QUESTIONS.md and skip it. Never fake it.
+
+### 9.7 Updated demo video outline (3 minutes)
+1. 0:00 Problem: machines can pay, but nobody can trust them.
+2. 0:20 Fleet live on testnet: two VPS machines paying each other for compute.
+3. 0:45 Classical control drained vs BRONT refusing.
+4. 1:05 Unapproved update refused.
+5. 1:20 Recall → payments stop.
+6. 1:40 Sealed fix → machines install and resume by themselves; the revoked phone can't open it.
+7. 2:15 Provider revoked → payment refused; escrow reclaim.
+8. 2:35 Passport page and npm run judge all PASS.
+9. 2:50 Close.
+
+Every refusal shown must have a tx hash on screen.
+
+### 9.8 Order of work from now
+P4 VPS agents → P4b phone page → 9.2 (providers + escrow; agent 2 as compute provider) → 9.1 recall (with the 8.4 demo) → 9.3 sealed fix channel → P5 dashboard → 8.5 items 1, 2, 6, 7, 8, 9 → P6 QCAIA ×2 → P7 submission pack → ask Maris → Tier B (9.5, 9.4, 9.6) → 8.5 items 3, 4, 5.
+
+If time is short, keep 9.1 and 9.2 and cut 9.3 last, but only with Maris's approval. Never skip P6 or P7.
+
+## 10. Change order 3 (30 Nov): a real maker, hardware keys, insurer feed, cross-VM journal, public proof
+
+Paste this into Claude Code. It overrides earlier sections where they conflict. Add it to CLAUDE.md. Maris's goal: every claim BRONT makes is backed by a live testnet transaction anyone can click. Nothing is "done" without a tx hash.
+
+### 10.1 Proof rule (applies to everything)
+- Every feature, refusal and demo step must produce at least one testnet tx hash, logged to DEPLOYMENTS.md and EVIDENCE.md with: what it proves, the expected result (success, or revert with a named reason), and the explorer link.
+- Public proof page /proof on the dashboard, built automatically from chain events and the agents' /status. It shows, newest first: approvals, attestations, payments, receipts, reclaims, refusals (decoded revert reason), recalls, fixes, acknowledgements, insurer reports and cross-VM journal entries. Every row has an explorer link and filters by machine, feature and result.
+- npm run judge re-checks every row of EVIDENCE.md against the live chain and prints PASS/FAIL.
+- The video shows the tx hash on screen for every step.
+
+### 10.2 Bront Devices: our own demo manufacturer
+- Create a demo maker brand, Bront Devices, run by Maris. Always label it in the README, UI and video as "a demo manufacturer run by the BRONT team, not a third-party company". No real company names or logos.
+- Key ceremony (scripts/maker/ceremony.ts): generate separate ML-DSA-87 keys for maker, auditor and operator; register each on testnet with proof of possession; record the registration tx hashes. Keys are held as separate files. The README says who holds each (Maris, a second person if available, and an offline key) or states honestly if one person holds all three for the demo.
+- Products: (1) the Bront Node (the VPS agent, packaged as a versioned tarball with a hash), (2) the Bront Phone Node (the phone machine page).
+- Release pipeline (scripts/maker/release.ts): build → hash → proposeRelease → collect 2 approvals → publish release notes. Every new agent version goes through this pipeline; no manual installs.
+- Maker page /maker: public keys and their registration txs, products, every release with approvals (tx links), recalls, sealed fixes, and security advisories (one per recall, linking the recall and fix txs).
+- Open onboarding: any visitor (a judge) can open the phone page, generate a machine key, and request registration. The maker approves from /maker and the machine credential tx appears on /proof. Rate-limit and cap this; test tokens only.
+
+### 10.3 Hardware-backed second key (passkey) on the phone
+- The phone machine creates a WebAuthn passkey (P-256, kept in the phone's secure hardware). FleetRegistry.bindHardwareKey(machineId, p256PubX, p256PubY, mldsaSig) binds it to the machine's ML-DSA identity.
+- Phone payments need both: the ML-DSA signature (post-quantum) and the passkey signature (hardware-bound) over the same payment digest. Tell the WebAuthn challenge to be the digest.
+- On-chain verification, VERIFY first: check whether QoreChain's EVM has the P-256 precompile (RIP-7212, address 0x100). If yes, use it. If no, use an audited Solidity P-256 verifier library (pin version, credit it) and record the gas cost.
+- Parse WebAuthn authenticatorData and clientDataJSON correctly (challenge match, user presence flag). Test vectors from a real device recorded in test/fixtures.
+- Demo and proof: a payment with only the ML-DSA signature reverts HardwareKeyRequired; with both, it succeeds. Tx hashes for both.
+- VPS nodes have no secure hardware. Optional: a software TPM emulator (swtpm) labelled "emulated, not hardware". Never call it a real TPM.
+- Tests: a wrong passkey signature, a wrong challenge and a missing user-presence flag each revert; a hardware key cannot be rebound without the machine's ML-DSA signature.
+
+### 10.4 Insurer feed
+- Add an Insurer role (demo insurer, labelled) with its own ML-DSA and ML-KEM-1024 keys, registered and bound.
+- New contract IncidentFeed: on every recall, revocation, refused payment class (recorded by the relayer as it submits), fix publication and late fix acknowledgement, the dashboard backend builds an incident report (JSON: machine, release, event, tx hashes, timing). It seals it with QoreSeal to the insurer and auditor, signs it with the operator's ML-DSA key, and calls postIncident(machineId, kind, envelopeHash, refTxHash, sig).
+- Insurer view /insurer: opens reports in the browser with the insurer key and shows a per-machine risk summary: recalls hit, time to fix, refused payments, revocations.
+- Proof: each incident has an on-chain postIncident tx; an outsider key fails to open the envelope (shown on screen).
+- Tests: only the operator can post; a duplicate report for the same refTxHash reverts; the envelope hash must match the stored hash.
+
+### 10.5 Cross-VM trust journal
+- VERIFY first: the Cross-VM bridge precompile address and ABI on testnet. Use the official docs and workshop repo; other fest entries (VestCross, QoreVest, CargoDeed) use it, so read their READMEs for reference and credit any pattern used.
+- Deploy a small Native-lane (CosmWasm) journal contract that stores append-only entries: {kind, machineId, releaseId, evmTxRef, timestamp}.
+- ReleaseRegistry.recallRelease, FixChannel.publishFix and FleetRegistry.revokeMachine also write a journal entry through the Cross-VM precompile in the same transaction. If the Native write fails, the whole EVM call reverts (atomic).
+- Why: the trust record lives on both lanes, including the native lane where every transaction is already hybrid post-quantum signed.
+- Proof: for each recall, fix and revocation, show the EVM tx and the matching Native journal entry (query it on /proof).
+- Exit: a recall on testnet produces both records; a forced Native failure reverts the EVM side (test).
+- If the precompile is not usable on testnet, log it in OPEN_QUESTIONS.md, skip it, and tell Maris. Never fake it.
+
+### 10.6 Not in this build (say so honestly in the README)
+Mainnet (the precompiles are not live there), bridges (not available), and real third-party manufacturers. A payments rollup is possible on testnet but out of scope for this deadline unless Maris assigns it as a separate track.
+
+### 10.7 Order of work (replaces 9.8 from this point)
+P4 VPS agents → P4b phone page → 10.2 maker ceremony and release pipeline (use it for every release from now on) → 9.2 providers and escrow → 9.1 recall → 9.3 sealed fix → 10.1 proof page and judge script → 10.3 passkey → 10.4 insurer feed → P5 dashboard polish → 8.5 items 1, 2, 6, 7, 8, 9 → P6 QCAIA ×2 → P7 submission pack → ask Maris → 10.5 cross-VM → Tier B from section 9.
+
+If time is short, cut in this order, with Maris's approval: 10.5, Tier B, 10.4, 10.3. Never cut 10.1, 10.2, P6 or P7. Section 11 adds the rollup and replaces this order; follow 11.9.
+
+## 11. Change order 4 (30 Nov): BRONT machine payments rollup, bront-1
+
+Paste this into Claude Code. It overrides earlier sections where they conflict. Add it to CLAUDE.md. Maris is building this rollup. All section 1 rules and the 10.1 proof rule apply: every claim needs a testnet tx.
+
+### 11.1 Why
+Each on-chain ML-DSA check costs about 85–90k gas, which is too expensive for machines that check in and pay constantly. bront-1 is a rollup on QoreChain for high-volume machine payments and health check-ins. Batches are anchored to QoreChain under an ML-DSA-87 signature. A watchtower re-executes every batch and challenges wrong results, and providers withdraw earnings to QoreChain. Approvals, recalls, fixes and revocations stay on the EVM contracts; the rollup reads them.
+
+### 11.2 Facts and spikes (VERIFY before code)
+Known from other fest entries (Sealed Scouts, SkyProof, PharmaWatch, Vigil, Wicketgate), to confirm yourself:
+- @qorechain/rdk (0.9.0 seen in other repos) on QoreChain's x/rdk module: rollup creation, batches, anchors, settlement receipts, fraud proofs, withdrawals, ledger replay; qledger-v1 execution model.
+- Batches via MsgSubmitBatch with the creator's ML-DSA-87 anchor signature; withdrawals via MsgExecuteWithdrawal; verifySettlementReceipt checks a receipt against live chain state.
+- Reference flow: the Workshop 4 rollup example in https://github.com/qorechain/build-before-qday (PharmaWatch credits it). Read it first; credit anything adapted.
+
+| # | Spike | Pass condition |
+|---|---|---|
+| R1 | Install @qorechain/rdk, run the Workshop 4 example end to end on testnet | Rollup created, one batch anchored; tx hashes logged |
+| R2 | Create rollup bront-1 (optimistic, qledger-v1) | Creation tx; params recorded (challenge window, bond) |
+| R3 | Deposit, transfer in the inbox, batch, receipt check | verifySettlementReceipt passes all checks |
+| R4 | Withdrawal to QoreChain | MsgExecuteWithdrawal tx succeeds |
+| R5 | Fraud proof on a deliberately wrong root (local or testnet) | Challenge accepted; behaviour recorded |
+
+If R1 fails, stop and ask Maris. Do not invent RDK APIs; read the package types and docs.
+
+### 11.3 Design
+- Accounts: each machine and provider has a bront-1 ledger account controlled by its ML-DSA key. Machines deposit test QOR (or the token qledger supports; VERIFY) from QoreChain.
+- Inbox transactions (ML-DSA signed, posted to the rollup inbox on QoreChain, so the operator cannot drop or reorder them):
+  - PAY{machineId, providerId, amount, category, nonce}: a qledger transfer.
+  - CHECKIN{machineId, releaseId, manifestHash, challengeRef}: a health check, recorded in the batch data and not a balance change.
+- Trust rules applied by the batch submitter before including a PAY: using EVM registry state at the anchor height, the machine and provider must be active, not revoked, on an approved non-recalled release, and the machine must have a CHECKIN within the freshness window and be within its daily cap. Payments that fail are excluded and listed in the batch's rejected record with a reason code.
+- Batches: every N minutes (.env) or every K transactions. Each is anchored with the creator's ML-DSA-87 signature, and the batch data hash commits to included PAYs, CHECKINs and the rejected list.
+- Watchtower (apps/watchtower): runs on the VPS, needs no keys to verify, re-executes every batch from chain data with the qledger-v1 executor, and checks: (1) state root (on mismatch, files a qledger fraud proof), (2) every included PAY against the trust rules at the anchor height, (3) that no valid PAY was wrongly rejected, (4) ML-DSA signatures on all inbox transactions. It publishes a status feed (/watch) and signs its verdict per batch with its own ML-DSA key.
+- Withdrawals: providers withdraw earnings to QoreChain after finality (MsgExecuteWithdrawal). Machines can exit their unused balance.
+- Agents: VPS agents and the phone send PAY and CHECKIN to bront-1 for routine traffic. The EVM MachineWallet path stays for high-value payments, escrow and the demos in sections 9 and 10. The dashboard shows both lanes.
+
+### 11.4 Trust court (R-B, after the core rollup works)
+- RollupTrustCourt.sol on the EVM: anyone can submit a trust challenge, consisting of a batch id, the included PAY, a Merkle proof against the batch data hash, and the rule broken. The contract checks the rule against registry state at the anchor height. If the challenge is valid, it slashes the submitter's bond (held in the court) and pays the challenger and the victim machine's operator.
+- If the RDK's own challenge path can carry this, use it instead and say so. VERIFY first.
+- Proof: a deliberately bad batch, made by a test submitter that includes a payment from a recalled machine, is challenged and slashed on testnet, with tx hashes.
+
+### 11.5 Category requirements this also meets
+ML-DSA-signed batches, a verified settlement receipt, a watchtower, a withdrawal, ML-KEM data protection (seal CHECKIN details to the operator and insurer if time), and a threat model. BRONT stays entered in Post-Quantum dApp. The rollup is a deeper QoreChain integration, not a category change.
+
+### 11.6 Tests
+- TS: encoding of PAY and CHECKIN; submitter excludes each trust-rule failure with the right reason code; watchtower detects a tampered root, an included invalid PAY, and a wrongly rejected valid PAY; replay of an inbox nonce is rejected.
+- Foundry (if 11.4 is built): valid challenge slashes; invalid challenge reverts; double slash reverts; a Merkle proof for the wrong batch reverts.
+
+### 11.7 Proof and dashboard
+- EVIDENCE.md rows: rollup creation, deposit, at least 3 anchored batches, receipt verification output, at least one withdrawal, the watchtower verdict per batch, a rejected PAY with its reason, and (if 11.4) a slash.
+- /proof adds a rollup lane; /rollup shows batches, anchor txs, included and rejected payments, watchtower verdicts and withdrawals.
+- npm run judge adds rollup checks.
+- Video: add 15 seconds showing hundreds of cheap machine payments flowing, a batch anchored, a recalled machine's payment rejected, and a provider withdrawing.
+
+### 11.8 Docs
+ROLLUP.md covers the design, trust rules, reason codes, challenge window, bond, honest limits (an optimistic rollup with a challenge window, testnet only), and credits for the RDK and Workshop 4.
+
+### 11.9 Order of work (replaces 10.7)
+P4 VPS agents → P4b phone page → 10.2 maker → 9.2 providers and escrow → 9.1 recall → 9.3 sealed fix → 10.1 proof page and judge → R1–R5 spikes → rollup core (11.3) → P5 dashboard polish → 8.5 items 1, 2, 6, 7, 8, 9 → P6 QCAIA ×2 → P7 submission pack → 10.3 passkey → 10.4 insurer → 11.4 trust court → 10.5 cross-VM → Tier B.
+
+If time is short, cut in this order, with Maris's approval: 10.5, Tier B, 11.4, 10.4, 10.3. If the rollup core is not proven with testnet txs by 2 Dec 18:00 UTC, move it to "Future" in the README and do not claim it. Never cut 10.1, 10.2, P6 or P7.
+
+Note: AVEN is dropped. Do not create or reference AVEN in this repo.
