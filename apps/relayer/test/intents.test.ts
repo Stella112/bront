@@ -1,0 +1,40 @@
+// node:test unit tests for the relayer core (no network).
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { encodeErrorResult, type Abi } from "viem";
+import { ABI } from "@bront/scripts";
+import { ACTIONS, coerceArgs, decodeRevert, IntentError, submitIntent } from "../src/intents.js";
+
+test("allowlist covers exactly the ten BRONT actions", () => {
+  assert.deepEqual(Object.keys(ACTIONS).sort(), [
+    "activateRelease", "approveRelease", "payService", "proposeRelease", "registerMachine",
+    "requestChallenge", "revokeMachine", "revokeRelease", "setPolicy", "submitAttestation",
+  ]);
+});
+
+test("unknown actions are rejected with 400 before any network call", async () => {
+  await assert.rejects(submitIntent({ action: "registerRoleKey", args: [] }), (e: unknown) => e instanceof IntentError && e.status === 400);
+  await assert.rejects(submitIntent({ action: "transfer", args: [] }), (e: unknown) => e instanceof IntentError && e.status === 400);
+});
+
+test("args are coerced from JSON by ABI type", () => {
+  const out = coerceArgs("proposeRelease", ["0x" + "11".repeat(32), "1003000", "0x" + "22".repeat(32)]);
+  assert.equal(out[1], 1003000); // uint32 -> number
+  const pay = coerceArgs("payService", ["0x" + "11".repeat(32), "0x" + "33".repeat(20), "5000000", "7", "1800000000", "0xaa", "0xbb"]);
+  assert.equal(pay[2], 5000000n); // uint256 -> bigint
+});
+
+test("wrong arg count or shape is a 400", () => {
+  assert.throws(() => coerceArgs("approveRelease", ["1"]), (e: unknown) => e instanceof IntentError && e.status === 400);
+  assert.throws(() => coerceArgs("proposeRelease", ["0x1234", "1", "0x" + "22".repeat(32)]), (e: unknown) => e instanceof IntentError && e.status === 400);
+});
+
+test("reverts from any BRONT contract decode to named errors", () => {
+  const sigErr = encodeErrorResult({ abi: ABI.ReleaseRegistry as Abi, errorName: "InvalidPQSignature" });
+  assert.equal(decodeRevert(sigErr)?.name, "InvalidPQSignature");
+  const cap = encodeErrorResult({ abi: ABI.MachineWallet as Abi, errorName: "OverDailyCap", args: [30_000_000n, 25_000_000n, 50_000_000n] });
+  const d = decodeRevert(cap);
+  assert.equal(d?.name, "OverDailyCap");
+  assert.deepEqual(d?.args, [30_000_000n, 25_000_000n, 50_000_000n]);
+  assert.equal(decodeRevert("0x"), undefined);
+});

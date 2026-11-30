@@ -24,3 +24,6 @@ contracts/broadcast/**/dry-run/
 
 # forge broadcast lock files
 **/*.recovery.lock
+
+# relayer runtime log
+apps/relayer/data/

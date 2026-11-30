@@ -1,0 +1,22 @@
+{
+  "name": "@bront/relayer",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "start": "node dist/src/server.js",
+    "test": "node --test dist/test/*.test.js"
+  },
+  "dependencies": {
+    "@bront/pq": "workspace:*",
+    "@bront/scripts": "workspace:*",
+    "@qorechain/evm": "0.14.0",
+    "viem": "2.58.8"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.11",
+    "typescript": "7.0.2"
+  }
+}

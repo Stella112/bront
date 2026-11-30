@@ -90,3 +90,16 @@ Constructor params: Attestation challengeBlocks=600; MachineWallet freshness=360
 | deposit 100 fUSD robot-3 | `0xc9e5c6e6f8f539c9c9e41c59958a14d96b7bf776df3e29b96795c0a097863e2e` | `C0F16B82B2BFCC1F097352872A4760D5B51C10382CBF78F9C7B29D65C332DF7C` | 75,514 |
 
 Relayer balance after P2: 98,465,842 uqor.
+
+## Phase 3 — relayer proof (2026-11-30)
+
+Signed intents built by `apps/relayer/src/cli.ts` with the demo ML-DSA-87 keys, submitted by the relayer through the scoped window. Device class `relayer-selftest` (kept apart from the demo's robot class).
+
+| Step | Result | EVM tx hash | Cosmos tx hash (explorer) | Gas |
+|------|--------|-------------|---------------------------|-----|
+| proposeRelease relayer-selftest 1.0.0 → releaseId 0 | success | `0xb4a0e3d294acd7a63fdbea6df45f44d7456cb284f137047f3b3331600790c0ba` | `D4137674A2067798D5F1A3C7D05E6DF0D9551747A435C2C772D979A86630CFDD` | 118,413 |
+| approveRelease 0 by maker (signed intent from CLI) | **success**, ML-DSA-87 verified on-chain | `0xcaeca9dc68d0fab68e574253b2095cdc5f9361b2fb0c7e5295cc57f9cd1cb5d4` | `4F63B9259D51B3E26EE8E53D2D579C33401BDA1F8AF521F76340B34F66515E43` | 294,725 |
+| approveRelease 0 by auditor, **tampered** (deadline +1 s after signing), forced on-chain | **reverted: `InvalidPQSignature`** | `0xbcedbeb3b553df8c4b053fb25849d29cac1b577c3bd0a182b21072bcc51f47e9` | `1EE1752A634E74DAA9104D23AFC0D04497E878608D01467E5F167279B051F98F` | 450,000 (of 900,000 limit) |
+| same tampered intent without `submitIfReverts` | refused by relayer simulation (HTTP 422, `InvalidPQSignature`), nothing sent | — | — | — |
+
+**Reading reverts on the explorer:** a reverted EVM call is still a successful *Cosmos* transaction (code 0), so explore.qore.network shows "Status success" at the top. The EVM failure is in the tx's **Events**: `ethereum_tx` → `ethereumTxFailed: execution reverted` (and the EVM receipt `status` is `reverted`). The BRONT dashboard shows the EVM status and the decoded custom error.

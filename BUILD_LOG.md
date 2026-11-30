@@ -93,3 +93,12 @@ Helpers: spikes/chain.mjs (EthNativeSigner + cosmjs StargateClient 0.39.0 as bro
 - Relayer balance after P2: 98,465,842 uqor.
 - Real vs simulated: contracts, keys, signatures and txs are real; robots are simulated identities (no hardware).
 - **P2 exit criteria met.**
+
+## 2026-11-30 — P3 Relayer — real, on-chain
+- Plan approved (plan mode). New package apps/relayer (`@bront/relayer`, node:http, no framework): src/intents.ts (allowlist of 10 actions → one contract each; ABI-driven arg coercion + validation; simulate → send; `submitIfReverts` sends with fixed 900k gas for a real on-chain revert; custom-error decoding across all BRONT ABIs; single-sender queue; window guard, never auto-opens; jsonl log in apps/relayer/data/ (git-ignored)), src/server.ts (POST /intent, GET /health, GET /deployment; 127.0.0.1:8790; 256 KB body cap), src/cli.ts (builds ML-DSA-87-signed intents with demo keys), test/intents.test.ts. scripts/src/window.ts gains `renew [minBlocks] [minTxs]`; scripts lib now exports ABIs.
+- Change vs plan: `--tamper` alters the **deadline by +1 s after signing** (instead of the releaseId) — invalidates the signature without tripping an earlier check, so the revert is exactly `InvalidPQSignature`.
+- `tsc` clean (relayer, scripts, pq). `node --test dist/test/*.test.js` → 5 pass (Node 26 needs the glob, not the dir).
+- `node scripts/dist/window.js renew` → `renewed: false, window still healthy` (186 txs, 16,630 blocks left).
+- Live (hashes in DEPLOYMENTS.md): propose relayer-selftest 1.0.0 → success (releaseId 0); `cli.js approve 0 maker` → success (real ML-DSA verify on-chain); `cli.js approve 0 auditor --tamper` → **reverted, InvalidPQSignature**, tx 0xbcedbeb3…47e9; `--tamper --no-force` → HTTP 422 refused at simulation, nothing sent.
+- Findings: (1) explorer shows reverted EVM txs as Cosmos "Status success"; the failure is the `ethereumTxFailed: execution reverted` event (verified via REST `/cosmos/tx/v1beta1/txs/{hash}`); (2) a reverted tx was charged exactly 50% of its gas limit (450,000 / 900,000) — likely cosmos/evm's minimum gas charge; keep FORCED_GAS modest.
+- **P3 exit criteria met** (signed intent from CLI lands on-chain; tampered one refused on-chain with a tx hash).

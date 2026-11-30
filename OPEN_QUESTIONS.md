@@ -80,3 +80,6 @@ Source checked: https://build.qorechain.io/kits, /rules, /prizes — fetched 202
 - QoreScan (stretch): `npx @qorechain/qorescan scan --network testnet --out cbom.json`
 - QoreSeal (stretch): `@qorechain/qoreseal` 0.1.0
 - Scaffold: `npx create-qorechain-dapp my-dapp` (0.14.0)
+
+## Q7 — Explorer shows reverted EVM txs as "success" (found 2026-11-30, P3)
+- explore.qore.network status reflects the Cosmos wrapper (code 0). EVM revert visible only as event `ethereumTxFailed: execution reverted`. Not a blocker: dashboard shows EVM receipt status + decoded error; README/video will point judges to the event. Could be reported to QoreChain as explorer feedback.

@@ -1,0 +1,189 @@
+// BRONT relayer core: turn an ML-DSA-signed intent into exactly one allowed contract call.
+// The relayer holds NO ML-DSA keys and cannot forge actions: every signed action is checked on-chain
+// by the contract (PQAuth._verifyPQ -> pqcVerify 0x0A01). It only pays gas with its classical EVM key,
+// inside a scoped EVM window (DEPLOYMENTS.md). Relayer pattern credited to fest project RedZone (README).
+// viem APIs used: simulateContract, writeContract, sendTransaction, encodeFunctionData, decodeErrorResult,
+// parseEventLogs (https://viem.sh/docs).
+import { appendFileSync, mkdirSync } from "node:fs";
+import {
+  BaseError,
+  ContractFunctionRevertedError,
+  decodeErrorResult,
+  encodeFunctionData,
+  parseEventLogs,
+  type Abi,
+  type AbiFunction,
+  type Address,
+  type Hex,
+} from "viem";
+import { classifyEvmWindowRejection } from "@qorechain/evm/window";
+import { ABI, publicClient, walletClient, windowStatus, loadDeployment, cosmosHashOf, explorerTx, json } from "@bront/scripts";
+
+/** Allowlist: action -> contract. Nothing else can be called through the relayer. */
+export const ACTIONS = {
+  proposeRelease: "ReleaseRegistry",
+  approveRelease: "ReleaseRegistry",
+  activateRelease: "ReleaseRegistry",
+  revokeRelease: "ReleaseRegistry",
+  registerMachine: "FleetRegistry",
+  revokeMachine: "FleetRegistry",
+  requestChallenge: "Attestation",
+  submitAttestation: "Attestation",
+  setPolicy: "MachineWallet",
+  payService: "MachineWallet",
+} as const;
+export type Action = keyof typeof ACTIONS;
+
+/** Gas used when deliberately submitting an intent that simulation says will revert (real on-chain refusal). */
+export const FORCED_GAS = 900_000n;
+
+export class IntentError extends Error {
+  constructor(public status: number, public body: Record<string, unknown>) {
+    super(String(body.error ?? body.refused ?? "intent error"));
+  }
+}
+
+/** All custom errors of the four BRONT contracts, for decoding reverts from any of them. */
+const ERRORS_ABI: Abi = Object.values(ABI).flatMap((abi) => (abi as Abi).filter((i) => i.type === "error"));
+
+export function decodeRevert(data: Hex | undefined): { name: string; args: unknown[] } | undefined {
+  if (!data || data === "0x") return undefined;
+  try {
+    const r = decodeErrorResult({ abi: ERRORS_ABI, data });
+    return { name: r.errorName, args: (r.args ?? []) as unknown[] };
+  } catch {
+    return undefined;
+  }
+}
+
+function fnAbi(action: Action): AbiFunction {
+  const f = (ABI[ACTIONS[action]] as Abi).find((i) => i.type === "function" && i.name === action) as AbiFunction | undefined;
+  if (!f) throw new Error(`ABI has no function ${action}`);
+  return f;
+}
+
+/** JSON args -> viem args, driven by the ABI types (uint>48 bits -> bigint; small uints -> number). */
+export function coerceArgs(action: Action, raw: unknown): unknown[] {
+  const f = fnAbi(action);
+  if (!Array.isArray(raw) || raw.length !== f.inputs.length) {
+    throw new IntentError(400, { error: `args must be an array of ${f.inputs.length}`, inputs: f.inputs.map((i) => `${i.type} ${i.name}`) });
+  }
+  const conv = (type: string, v: unknown): unknown => {
+    if (type.endsWith("[]")) {
+      if (!Array.isArray(v)) throw new IntentError(400, { error: `${type} must be an array` });
+      return v.map((x) => conv(type.slice(0, -2), x));
+    }
+    const m = type.match(/^u?int(\d*)$/);
+    if (m) {
+      const bits = Number(m[1] || 256);
+      const b = BigInt(v as string | number);
+      return bits <= 48 ? Number(b) : b;
+    }
+    if (typeof v !== "string") throw new IntentError(400, { error: `${type} must be a 0x string` });
+    return v;
+  };
+  const out = f.inputs.map((inp, i) => conv(inp.type, raw[i]));
+  // full ABI validation (types, sizes) — throws on any mismatch
+  try {
+    encodeFunctionData({ abi: [f], functionName: action, args: out } as any);
+  } catch (e) {
+    throw new IntentError(400, { error: "args do not match the ABI", detail: (e as Error).message.split("\n")[0] });
+  }
+  return out;
+}
+
+export interface IntentResult {
+  action: Action;
+  status: "success" | "reverted";
+  evmHash: Hex;
+  cosmosHash?: string;
+  explorerUrl?: string;
+  gasUsed: string;
+  blockNumber: string;
+  error?: { name: string; args: unknown[] };
+  returnValue?: Record<string, unknown>;
+}
+
+// ----- single sender, one queue (one EVM nonce) -----
+let tail: Promise<unknown> = Promise.resolve();
+export function enqueue<T>(fn: () => Promise<T>): Promise<T> {
+  const run = tail.then(fn, fn);
+  tail = run.catch(() => undefined);
+  return run;
+}
+
+const LOG_DIR = new URL("../../data/", import.meta.url);
+function logIntent(entry: Record<string, unknown>) {
+  mkdirSync(LOG_DIR, { recursive: true });
+  appendFileSync(new URL("intents.jsonl", LOG_DIR), JSON.stringify({ at: new Date().toISOString(), ...entry }, (_k, v) => (typeof v === "bigint" ? v.toString() : v)) + "\n");
+}
+
+export async function submitIntent(body: { action?: string; args?: unknown; submitIfReverts?: boolean }): Promise<IntentResult> {
+  const action = body.action as Action;
+  if (!action || !(action in ACTIONS)) throw new IntentError(400, { error: "unknown action", allowed: Object.keys(ACTIONS) });
+  const args = coerceArgs(action, body.args);
+  const d = loadDeployment();
+  const contract = ACTIONS[action];
+  const address = d.contracts[contract] as Address;
+  const abi = ABI[contract] as Abi;
+
+  return enqueue(async () => {
+    const wallet = await walletClient();
+    // 1) simulate
+    let simError: { name: string; args: unknown[] } | undefined;
+    try {
+      await publicClient.simulateContract({ address, abi, functionName: action, args, account: wallet.account } as any);
+    } catch (e) {
+      const reverted = e instanceof BaseError ? (e.walk((x) => x instanceof ContractFunctionRevertedError) as ContractFunctionRevertedError | null) : null;
+      simError = reverted?.data
+        ? { name: reverted.data.errorName, args: (reverted.data.args ?? []) as unknown[] }
+        : decodeRevert((reverted as any)?.raw) ?? { name: "Unknown", args: [String((e as Error).message).split("\n")[0]] };
+      if (!body.submitIfReverts) {
+        logIntent({ action, refused: "simulation", error: simError });
+        throw new IntentError(422, { refused: "simulation", action, error: simError, hint: "set submitIfReverts:true to get a real on-chain revert" });
+      }
+    }
+    // 2) window guard (never opened automatically)
+    const w = await windowStatus();
+    if (!w.live || w.remainingTxs < 3n) {
+      throw new IntentError(503, { window: "exhausted-or-closed", remainingTxs: w.remainingTxs.toString(), remainingBlocks: w.remainingBlocks.toString(), fix: "node scripts/dist/window.js renew" });
+    }
+    // 3) send
+    let hash: Hex;
+    try {
+      hash = simError
+        ? await wallet.sendTransaction({ to: address, data: encodeFunctionData({ abi, functionName: action, args } as any), gas: FORCED_GAS })
+        : await wallet.writeContract({ address, abi, functionName: action, args } as any);
+    } catch (e) {
+      const kind = classifyEvmWindowRejection(e);
+      throw new IntentError(kind ? 503 : 502, { error: "broadcast refused", window: kind ?? null, detail: String((e as Error).message).split("\n")[0] });
+    }
+    const r = await publicClient.waitForTransactionReceipt({ hash });
+    const result: IntentResult = {
+      action,
+      status: r.status,
+      evmHash: hash,
+      gasUsed: r.gasUsed.toString(),
+      blockNumber: r.blockNumber.toString(),
+      ...(r.status === "reverted" ? { error: simError ?? { name: "Unknown", args: [] } } : {}),
+    };
+    if (r.status === "success") {
+      const logs = parseEventLogs({ abi, logs: r.logs }) as any[];
+      const proposed = logs.find((l) => l.eventName === "ReleaseProposed");
+      const challenge = logs.find((l) => l.eventName === "ChallengeIssued");
+      if (proposed) result.returnValue = { releaseId: proposed.args.releaseId.toString() };
+      if (challenge) result.returnValue = { challenge: challenge.args.challenge, expiresAtBlock: challenge.args.expiresAtBlock.toString() };
+    }
+    result.cosmosHash = await cosmosHashOf(hash);
+    if (result.cosmosHash) result.explorerUrl = explorerTx(result.cosmosHash);
+    logIntent(result as unknown as Record<string, unknown>);
+    return result;
+  });
+}
+
+export async function health() {
+  const d = loadDeployment();
+  const w = await windowStatus();
+  const bal = await publicClient.getBalance({ address: d.relayer.evm });
+  return JSON.parse(json({ relayer: d.relayer, balanceQOR: Number(bal) / 1e18, window: w, actions: Object.keys(ACTIONS) }));
+}
