@@ -250,6 +250,15 @@ contract ReleaseRegistry is PQAuth {
         return r.approved && !r.revoked;
     }
 
+    /// @notice Manifest hash of the approved, non-revoked release (deviceClass, version), or 0.
+    ///         Machines attest to exactly this hash (hash of the software they actually run).
+    function approvedManifest(bytes32 deviceClass, uint32 version) external view returns (bytes32) {
+        uint256 idPlus1 = _approvedId[deviceClass][version];
+        if (idPlus1 == 0) return bytes32(0);
+        Release storage r = _releases[idPlus1 - 1];
+        return (r.approved && !r.revoked) ? r.manifestHash : bytes32(0);
+    }
+
     function getRelease(uint256 releaseId) external view returns (Release memory) {
         if (releaseId >= releaseCount) revert UnknownRelease();
         return _releases[releaseId];
@@ -381,12 +390,14 @@ contract FleetRegistry is PQAuth {
 
 // src/Attestation.sol
 
-/// @title Attestation — on-chain challenge, ML-DSA-87 answer over (challenge, firmware version)
+/// @title Attestation — on-chain challenge, ML-DSA-87 answer over (challenge, firmware version, manifest hash)
 /// @notice The contract issues a single-use challenge that expires after `challengeBlocks` blocks. The machine
-///         answers with an ML-DSA-87 signature over the challenge and the firmware version it runs.
-///         In the BRONT demo the machines are SIMULATED; the signatures and checks are real.
+///         answers with an ML-DSA-87 signature over the challenge, the version it runs and the MANIFEST HASH of
+///         the software it actually runs (the VPS agents hash their own built artifact at start-up). Both must
+///         match an approved, non-revoked release of the machine's device class.
 contract Attestation is PQAuth {
-    bytes32 public constant ATTEST_TYPEHASH = keccak256("Attest(bytes32 machineId,uint32 version,bytes32 challenge)");
+    bytes32 public constant ATTEST_TYPEHASH =
+        keccak256("Attest(bytes32 machineId,uint32 version,bytes32 manifestHash,bytes32 challenge)");
 
     struct Challenge {
         bytes32 machineId;
@@ -402,6 +413,7 @@ contract Attestation is PQAuth {
     mapping(bytes32 => Challenge) public challenges;
     mapping(bytes32 => uint64) public lastFreshAt; // machineId => block.timestamp of last good attestation
     mapping(bytes32 => uint32) public firmwareVersion; // machineId => attested version
+    mapping(bytes32 => bytes32) public firmwareManifest; // machineId => attested manifest hash
 
     error UnknownMachine();
     error MachineRevoked();
@@ -411,7 +423,7 @@ contract Attestation is PQAuth {
     error FirmwareNotApproved(uint32 version);
 
     event ChallengeIssued(bytes32 indexed machineId, bytes32 challenge, uint64 expiresAtBlock);
-    event Attested(bytes32 indexed machineId, uint32 version, bytes32 challenge);
+    event Attested(bytes32 indexed machineId, uint32 version, bytes32 manifestHash, bytes32 challenge);
 
     constructor(ReleaseRegistry releases_, FleetRegistry fleet_, uint64 challengeBlocks_) {
         releases = releases_;
@@ -432,6 +444,7 @@ contract Attestation is PQAuth {
     function submitAttestation(
         bytes32 machineId,
         uint32 version,
+        bytes32 manifestHash,
         bytes32 challenge,
         bytes calldata machinePubkey,
         bytes calldata sig
@@ -443,17 +456,19 @@ contract Attestation is PQAuth {
         if (c.machineId != machineId) revert UnknownChallenge();
         if (c.used) revert ChallengeUsed();
         if (block.number > c.expiresAtBlock) revert ChallengeExpired(c.expiresAtBlock);
-        if (!releases.isApproved(m.deviceClass, version)) revert FirmwareNotApproved(version);
+        bytes32 approved = releases.approvedManifest(m.deviceClass, version);
+        if (approved == bytes32(0) || approved != manifestHash) revert FirmwareNotApproved(version);
         _verifyPQ(
             machinePubkey,
             m.machineKeyHash,
-            abi.encode(DOMAIN, block.chainid, address(this), ATTEST_TYPEHASH, machineId, version, challenge),
+            abi.encode(DOMAIN, block.chainid, address(this), ATTEST_TYPEHASH, machineId, version, manifestHash, challenge),
             sig
         );
         c.used = true;
         lastFreshAt[machineId] = uint64(block.timestamp);
         firmwareVersion[machineId] = version;
-        emit Attested(machineId, version, challenge);
+        firmwareManifest[machineId] = manifestHash;
+        emit Attested(machineId, version, manifestHash, challenge);
     }
 }
 
@@ -468,8 +483,10 @@ contract MachineWallet is PQAuth {
     bytes32 public constant SET_POLICY_TYPEHASH = keccak256(
         "SetPolicy(bytes32 machineId,uint256 dailyCap,address[] payees,uint256 nonce,uint256 deadline)"
     );
+    /// The machine signs the firmware it is RUNNING (version + manifest hash of its own artifact). It must equal
+    /// what it last attested, so a machine that silently switched to unapproved software cannot pay.
     bytes32 public constant PAY_SERVICE_TYPEHASH = keccak256(
-        "PayService(bytes32 machineId,address payee,uint256 amount,uint256 nonce,uint256 deadline)"
+        "PayService(bytes32 machineId,uint32 version,bytes32 manifestHash,address payee,uint256 amount,uint256 nonce,uint256 deadline)"
     );
 
     struct Policy {
@@ -494,6 +511,7 @@ contract MachineWallet is PQAuth {
     error MachineRevoked();
     error AttestationStale(uint64 lastFreshAt);
     error FirmwareNotApproved(uint32 version);
+    error FirmwareMismatch(uint32 runningVersion, uint32 attestedVersion);
     error NoPolicy();
     // policy details and money
     error PayeeNotApproved(address payee);
@@ -555,6 +573,8 @@ contract MachineWallet is PQAuth {
 
     function payService(
         bytes32 machineId,
+        uint32 version,
+        bytes32 manifestHash,
         address payee,
         uint256 amount,
         uint256 nonce,
@@ -570,9 +590,11 @@ contract MachineWallet is PQAuth {
         // (2) fresh attestation
         uint64 fresh = attestation.lastFreshAt(machineId);
         if (fresh == 0 || uint256(fresh) + freshness < block.timestamp) revert AttestationStale(fresh);
-        // (3) approved firmware, still not revoked
+        // (3) approved firmware: the attested release is still approved, and the machine runs exactly it
         uint32 fw = attestation.firmwareVersion(machineId);
-        if (!releases.isApproved(m.deviceClass, fw)) revert FirmwareNotApproved(fw);
+        bytes32 attestedManifest = attestation.firmwareManifest(machineId);
+        if (releases.approvedManifest(m.deviceClass, fw) != attestedManifest) revert FirmwareNotApproved(fw);
+        if (version != fw || manifestHash != attestedManifest) revert FirmwareMismatch(version, fw);
         // (4) valid spending policy
         Policy storage p = policies[machineId];
         if (!p.set) revert NoPolicy();
@@ -588,7 +610,10 @@ contract MachineWallet is PQAuth {
         _verifyPQ(
             machinePubkey,
             m.machineKeyHash,
-            abi.encode(DOMAIN, block.chainid, address(this), PAY_SERVICE_TYPEHASH, machineId, payee, amount, nonce, deadline),
+            abi.encode(
+                DOMAIN, block.chainid, address(this), PAY_SERVICE_TYPEHASH,
+                machineId, version, manifestHash, payee, amount, nonce, deadline
+            ),
             sig
         );
         spentOnDay[machineId][day] = spent + amount;

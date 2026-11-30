@@ -22,13 +22,27 @@ BRONT was built in about two days for the QoreChain Developer Fest by one person
    - S5: qor1↔0x mapping
    - S6: fUSD conversion
    - S8: byte-identical TS/Solidity encoding
-4. **Plan mode for every phase** (P1 contracts → P2 deploy → P3 relayer → P4 simulator → P5 dashboard → P6 audits → P7 docs). The AI proposed each plan, including any change from the original design and the reason, and Maris approved it before any code was written.
-5. **Tests before claims.** Every "it works" in the log is backed by a quoted test result or a tx hash. Every demo refusal is a real reverted transaction, not a UI message.
+4. **Plan mode for every phase** (P1 contracts → P2 deploy → P3 relayer → P4 machines → P5 dashboard → P6 audits → P7 docs). The AI proposed each plan, including any change from the original design and the reason, and Maris approved it before any code was written.
+5. **Change order mid-build.** After v1 worked with simulated robots, Maris issued *change order 1* (CLAUDE.md §8): no simulator, real machines on a VPS, a phone machine page, an unapproved-update demo, a classical control contract, a judge kit, docs and CI. The AI asked the four decisions it could not make alone (which VPS, where to host, when to delete the simulator, agent cadence), then:
+   - redesigned the contracts (v2) so attestation and payment bind to the **manifest hash of the software actually running**;
+   - redeployed;
+   - deployed the agents with systemd and Caddy on a **shared** VPS without touching other projects (no ufw; one validated Caddy block);
+   - deleted the simulator once the real flow worked.
+6. **Tests before claims.** Every "it works" in the log is backed by a quoted test result or a tx hash. Every demo refusal is a real reverted transaction, not a UI message.
 
 ## What the AI generated
 
 - **Solidity:** `PQAuth`, `ReleaseRegistry`, `FleetRegistry`, `Attestation`, `MachineWallet`, the deploy script, and 51 Foundry tests (unit, fuzz, end-to-end, TS/Solidity encoding parity) plus live tests against Diana.
-- **TypeScript:** `packages/pq` (encoders, ML-DSA keys), `scripts/` (account, window, deploy, setup), `apps/relayer` (intent API), `apps/sim` (simulated robots, attacker, the 7 scenarios, control service), `apps/web` (Next.js dashboard), and node:test suites.
+- **TypeScript:**
+  - `packages/pq`: encoders, ML-DSA keys
+  - `scripts/`: account, window, deploy, setup, **judge kit**
+  - `apps/relayer`: intent API with a public allowlist
+  - `apps/agent`: VPS machine agents
+  - `apps/control`: role actions, registration queue, refusal demos
+  - `apps/web`: Next.js dashboard and the phone page with in-browser ML-DSA-87
+  - node:test suites
+  - The v1 simulator (`apps/sim`) was built, then deleted by change order 1.
+- **Ops:** `scripts/vps/deploy.sh`, systemd units, the window-renewal timer, the Caddy site block, GitHub Actions CI.
 - **On-chain work**, all with generated demo keys and never a personal wallet: key registration, windows, deployment, setup, and the demo runs.
 - **Documentation:** README, this file, BUILD_LOG, DEPLOYMENTS, OPEN_QUESTIONS, the video script and the cover brief.
 
@@ -37,6 +51,7 @@ BRONT was built in about two days for the QoreChain Developer Fest by one person
 - Defined the product, the scope and the rules (the build prompt), and chose the category and demo story.
 - Approved every phase plan and every change of direction.
 - Funded the generated demo account from the faucet; created the GitHub repo access, installed the QoreChain Build GitHub App, and created the fest project page.
+- Issued change order 1 (real machines, phone page, upgrades) and chose the VPS, the hosting, and the agent cadence.
 - Ran the QCAI audits in the QoreChain dashboard (sign-in required).
 - Records the demo video and submits the project.
 - Asked that commits carry only Maris's identity, with no AI co-author lines. AI use is disclosed here instead.
@@ -53,9 +68,21 @@ BRONT was built in about two days for the QoreChain Developer Fest by one person
 | A forced revert is charged 50% of its gas limit | Gas used was exactly 450,000 of 900,000 | Documented; kept the forced gas limit modest. |
 | `MsgConvertCoin` missing from the SDK registry, and first try out of gas | On-chain error | Encoded it from the cosmos/evm v0.6.0 proto (the chain's build dependency); retried with more gas. |
 | `@qorechain/evm`'s `pqcKeyStatus` type lists 3 return values; the chain returns 4 | Raw `eth_call` decode | Decoded 4 values ourselves; logged as a kit-documentation difference. |
+| A revoked phone's payment would only be refused at the relayer's simulation, not on-chain | Design review of the public relayer | Public callers may force on-chain refusals for a machine's own actions only, within a capped hourly budget. |
+| The replay demo replayed a *revoked* machine's attestation (refused `MachineRevoked`, not `ChallengeUsed`) | The demo's own outcome check | Replay now targets the newest attestation of an active machine. |
+| VPS deploy failed: a stale `apps/sim` (tar never deletes) broke `pnpm install --frozen-lockfile` | Deploy output | `deploy.sh` removes it. |
+| The killer demo needs a real code change, since a version bump alone keeps the same manifest hash | Reasoning about `manifestHash = hash(dist/)` | A release note compiled into the agent build. |
+| Self-reported claims could drift from the chain | Rule "tests before claims" | `pnpm judge` re-derives every refusal reason by `eth_call` replay at the parent block. |
 
 ## What is real and what is simulated
 
 **Real:** contracts on Diana, ML-DSA-87 keys and signatures, on-chain `pqcVerify` checks, the scoped EVM window, fUSD payments, and every tx hash in DEPLOYMENTS.md.
 
-**Simulated:** the robots, the bundle server (a local folder) and firmware "installs". The demo keys for maker, auditor and operator are generated locally.
+**Real:** the two VPS machine agents and their software attestation, and the phone's in-browser ML-DSA-87 key.
+
+**Labelled limits:**
+- The phone's "firmware" is its web build hash.
+- There's no hardware root of trust.
+- The maker, auditor and operator demo keys live on one server.
+
+See [LIMITS.md](LIMITS.md). Nothing in the current build is simulated. The v1 simulated robots are kept only as history in [docs/history](docs/history).

@@ -11,7 +11,7 @@ Contracts (v2): see [deployments/diana.json](deployments/diana.json) and [DEPLOY
 | **Scoped EVM window** | The relayer's window is opened by a hybrid (secp256k1 + ML-DSA-87) native tx, limited to the 5 BRONT contracts + fUSD: [`C774EFA2B8…`](https://explore.qore.network/tx/C774EFA2B8AF0A62F75D2CE5EB87C6270A8FC109C36E0BCDF32B551B037E3DEA) (400 txs, 17,280 blocks). Renewed every 5 h by a systemd timer ([scripts/vps/systemd/bront-window-renew.timer](scripts/vps/systemd/bront-window-renew.timer)). `pnpm judge` checks it's live and scoped. Out-of-scope recipients are refused at broadcast (Phase 0 spike S4, DEPLOYMENTS.md). |
 | **pqcVerify used meaningfully** | Every sensitive action (role registration, release approval and revocation, machine registration and revocation, attestation, policy, payment) carries an ML-DSA-87 signature checked by `pqcVerify` in [PQAuth.sol](contracts/src/PQAuth.sol). Forged signatures are refused on-chain (`InvalidPQSignature`, below). The machine's own attestation and payment are signed on the VPS or **in the phone browser**. |
 | **Two-stage QCAI audit** | audits/ — links in README "Security audits" |
-| **Foundry tests** | [contracts/test](contracts/test): `forge test` → 61 passed (+3 live tests with `BRONT_LIVE=1`); CI runs them on every push ([.github/workflows/ci.yml](.github/workflows/ci.yml)). |
+| **Foundry tests** | [contracts/test](contracts/test): `forge test` → 61 passed (+3 live tests with `BRONT_LIVE=1`); CI runs them on every push — first run green ([.github/workflows/ci.yml](.github/workflows/ci.yml)). |
 
 ## Must-haves, live on Diana
 
