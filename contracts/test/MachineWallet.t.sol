@@ -116,25 +116,53 @@ contract MachineWalletTest is BrontBase {
         _pay(r2, charger, 6e6);
     }
 
+    function _payMsg(uint256 nonce, uint256 d) internal view returns (bytes memory) {
+        return abi.encode(
+            DOMAIN, block.chainid, address(wallet), T_PAY_SERVICE, R1, V1_3, _manifest(V1_3), charger, uint256(1e6), nonce, d
+        );
+    }
+
     function test_paymentNeedsMachineSignature() public {
         uint256 d = _deadline();
-        bytes memory m = abi.encode(
-            DOMAIN, block.chainid, address(wallet), wallet.PAY_SERVICE_TYPEHASH(), R1, charger, uint256(1e6), uint256(1), d
-        );
+        bytes memory m = _payMsg(1, d);
         bytes memory mpk = _machinePk(R1);
+        bytes32 man = _manifest(V1_3);
         vm.expectRevert(PQAuth.InvalidPQSignature.selector);
-        wallet.payService(R1, charger, 1e6, 1, d, mpk, _sig(attackerPk, m));
+        wallet.payService(R1, V1_3, man, charger, 1e6, 1, d, mpk, _sig(attackerPk, m));
     }
 
     function test_paymentNonceSingleUse() public {
         uint256 d = _deadline();
         bytes memory mpk = _machinePk(R1);
-        bytes memory m = abi.encode(
-            DOMAIN, block.chainid, address(wallet), wallet.PAY_SERVICE_TYPEHASH(), R1, charger, uint256(1e6), uint256(99), d
-        );
-        wallet.payService(R1, charger, 1e6, 99, d, mpk, _sig(mpk, m));
+        bytes memory m = _payMsg(99, d);
+        bytes32 man = _manifest(V1_3);
+        wallet.payService(R1, V1_3, man, charger, 1e6, 99, d, mpk, _sig(mpk, m));
         vm.expectRevert(abi.encodeWithSelector(PQAuth.NonceUsed.selector, keccak256(mpk), 99));
-        wallet.payService(R1, charger, 1e6, 99, d, mpk, _sig(mpk, m));
+        wallet.payService(R1, V1_3, man, charger, 1e6, 99, d, mpk, _sig(mpk, m));
+    }
+
+    // ----- v2: payments are bound to the software the machine RUNS -----
+
+    /// Machine attested v1.3, then (silently) switched to v1.4 — even an APPROVED v1.4 must re-attest first.
+    function test_runningDifferentVersionThanAttestedFails() public {
+        _approvedRelease(V1_4);
+        bytes32 m14 = _manifest(V1_4);
+        vm.expectRevert(abi.encodeWithSelector(MachineWallet.FirmwareMismatch.selector, V1_4, V1_3));
+        _payRunning(R1, V1_4, m14, charger, 1e6);
+    }
+
+    /// Same version number, different build (manifest hash) — an unapproved artifact cannot pay.
+    function test_runningDifferentBuildSameVersionFails() public {
+        bytes32 evil = keccak256("tampered build of v1.3");
+        vm.expectRevert(abi.encodeWithSelector(MachineWallet.FirmwareMismatch.selector, V1_3, V1_3));
+        _payRunning(R1, V1_3, evil, charger, 1e6);
+    }
+
+    function test_reattestAfterApprovedUpdateResumesPayments() public {
+        _approvedRelease(V1_4);
+        _attest(R1, V1_4);
+        _pay(R1, charger, 1e6);
+        assertEq(token.balanceOf(charger), 1e6);
     }
 
     function test_policyNeedsOperator() public {

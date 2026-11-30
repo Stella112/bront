@@ -68,11 +68,13 @@ abstract contract BrontBase is Test {
     );
     bytes32 internal constant T_MACHINE_POP = keccak256("MachinePoP(bytes32 machineId,bytes32 machineKeyHash)");
     bytes32 internal constant T_REVOKE_MACHINE = keccak256("RevokeMachine(bytes32 machineId,uint256 nonce,uint256 deadline)");
-    bytes32 internal constant T_ATTEST = keccak256("Attest(bytes32 machineId,uint32 version,bytes32 challenge)");
+    bytes32 internal constant T_ATTEST = keccak256("Attest(bytes32 machineId,uint32 version,bytes32 manifestHash,bytes32 challenge)");
     bytes32 internal constant T_SET_POLICY =
         keccak256("SetPolicy(bytes32 machineId,uint256 dailyCap,address[] payees,uint256 nonce,uint256 deadline)");
     bytes32 internal constant T_PAY_SERVICE =
-        keccak256("PayService(bytes32 machineId,address payee,uint256 amount,uint256 nonce,uint256 deadline)");
+        keccak256(
+            "PayService(bytes32 machineId,uint32 version,bytes32 manifestHash,address payee,uint256 amount,uint256 nonce,uint256 deadline)"
+        );
 
     struct Proposed {
         bytes32 deviceClass;
@@ -82,6 +84,8 @@ abstract contract BrontBase is Test {
 
     /// cached so helpers make no external call before the target call (vm.expectRevert hits the NEXT call)
     mapping(uint256 => Proposed) internal proposed;
+    /// firmware each test machine last attested (tracked locally for the same reason)
+    mapping(bytes32 => uint32) internal attestedVersion;
 
     ReleaseRegistry internal releases;
     FleetRegistry internal fleet;
@@ -168,8 +172,13 @@ abstract contract BrontBase is Test {
         proposed[id] = Proposed(ROBOT, version, manifestHash);
     }
 
+    /// manifest hash of the (test) software build for a version
+    function _manifest(uint32 version) internal pure returns (bytes32) {
+        return keccak256(abi.encode("manifest", version));
+    }
+
     function _approvedRelease(uint32 version) internal returns (uint256 id) {
-        id = _propose(version, keccak256(abi.encode("manifest", version)));
+        id = _propose(version, _manifest(version));
         _approve(id, 0, makerPk);
         _approve(id, 1, auditorPk);
         releases.activateRelease(id);
@@ -195,13 +204,18 @@ abstract contract BrontBase is Test {
     }
 
     function _attestMsg(bytes32 id, uint32 version, bytes32 ch) internal view returns (bytes memory) {
-        return abi.encode(DOMAIN, block.chainid, address(attestation), T_ATTEST, id, version, ch);
+        return _attestMsgM(id, version, _manifest(version), ch);
+    }
+
+    function _attestMsgM(bytes32 id, uint32 version, bytes32 manifest, bytes32 ch) internal view returns (bytes memory) {
+        return abi.encode(DOMAIN, block.chainid, address(attestation), T_ATTEST, id, version, manifest, ch);
     }
 
     function _attest(bytes32 id, uint32 version) internal returns (bytes32 ch) {
         ch = attestation.requestChallenge(id);
         bytes memory mpk = _machinePk(id);
-        attestation.submitAttestation(id, version, ch, mpk, _sig(mpk, _attestMsg(id, version, ch)));
+        attestation.submitAttestation(id, version, _manifest(version), ch, mpk, _sig(mpk, _attestMsg(id, version, ch)));
+        attestedVersion[id] = version;
     }
 
     function _setPolicy(bytes32 id, uint256 cap, address[] memory payees) internal {
@@ -219,14 +233,21 @@ abstract contract BrontBase is Test {
         wallet.deposit(id, amount);
     }
 
+    /// pay claiming to run the firmware the machine last attested
     function _pay(bytes32 id, address payee, uint256 amount) internal {
+        uint32 v = attestedVersion[id];
+        _payRunning(id, v, _manifest(v), payee, amount);
+    }
+
+    /// pay claiming to run (version, manifest) — used to test FirmwareMismatch
+    function _payRunning(bytes32 id, uint32 version, bytes32 manifest, address payee, uint256 amount) internal {
         uint256 n = _nonce();
         uint256 d = _deadline();
         bytes memory mpk = _machinePk(id);
         bytes memory m = abi.encode(
-            DOMAIN, block.chainid, address(wallet), T_PAY_SERVICE, id, payee, amount, n, d
+            DOMAIN, block.chainid, address(wallet), T_PAY_SERVICE, id, version, manifest, payee, amount, n, d
         );
-        wallet.payService(id, payee, amount, n, d, mpk, _sig(mpk, m));
+        wallet.payService(id, version, manifest, payee, amount, n, d, mpk, _sig(mpk, m));
     }
 
     function _payees() internal view returns (address[] memory p) {

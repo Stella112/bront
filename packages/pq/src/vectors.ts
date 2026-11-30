@@ -28,9 +28,10 @@ add("RevokeRelease", d(1), { releaseId: 3n, role: 2, nonce: 6n, deadline }, E.en
 add("RegisterMachine", d(2), { machineId, deviceClass, machineKeyHash: keyHash(machine), nonce: 7n, deadline }, E.encodeRegisterMachine);
 add("MachinePoP", d(2), { machineId, machineKeyHash: keyHash(machine) }, E.encodeMachinePoP);
 add("RevokeMachine", d(2), { machineId, nonce: 8n, deadline }, E.encodeRevokeMachine);
-add("Attest", d(3), { machineId, version: E.versionToUint(1, 3), challenge: keccak256(toBytes("challenge-1")) }, E.encodeAttest);
+const manifestHash = keccak256(toBytes("dist bundle of bront-agent v1.3.0"));
+add("Attest", d(3), { machineId, version: E.versionToUint(1, 3), manifestHash, challenge: keccak256(toBytes("challenge-1")) }, E.encodeAttest);
 add("SetPolicy", d(4), { machineId, dailyCap: 50_000_000n, payees: ["0x000000000000000000000000000000000000c4a6", "0x000000000000000000000000000000000000beef"] as Address[], nonce: 9n, deadline }, E.encodeSetPolicy);
-add("PayService", d(4), { machineId, payee: "0x000000000000000000000000000000000000c4a6" as Address, amount: 30_000_000n, nonce: 10n, deadline }, E.encodePayService);
+add("PayService", d(4), { machineId, version: E.versionToUint(1, 3), manifestHash, payee: "0x000000000000000000000000000000000000c4a6" as Address, amount: 30_000_000n, nonce: 10n, deadline }, E.encodePayService);
 
 const signer = (name: E.ActionName) => (["PayService", "Attest", "MachinePoP"].includes(name) ? machine : maker);
 const out = {

@@ -64,7 +64,7 @@ contract EncodingParityTest is BrontBase {
         }
         {
             (string memory a, uint256 c, address v, bytes32 t) = _head(6, T_ATTEST);
-            _check(6, abi.encode(a, c, v, t, _b32(6, "machineId"), uint32(_u(6, "version")), _b32(6, "challenge")));
+            _check(6, abi.encode(a, c, v, t, _b32(6, "machineId"), uint32(_u(6, "version")), _b32(6, "manifestHash"), _b32(6, "challenge")));
         }
         {
             (string memory a, uint256 c, address v, bytes32 t) = _head(7, T_SET_POLICY);
@@ -73,8 +73,8 @@ contract EncodingParityTest is BrontBase {
         }
         {
             (string memory a, uint256 c, address v, bytes32 t) = _head(8, T_PAY_SERVICE);
-            _check(8, abi.encode(a, c, v, t, _b32(8, "machineId"), vm.parseJsonAddress(json, _p(8, "params.payee")),
-                _u(8, "amount"), _u(8, "nonce"), _u(8, "deadline")));
+            _check(8, abi.encode(a, c, v, t, _b32(8, "machineId"), uint32(_u(8, "version")), _b32(8, "manifestHash"),
+                vm.parseJsonAddress(json, _p(8, "params.payee")), _u(8, "amount"), _u(8, "nonce"), _u(8, "deadline")));
         }
     }
 

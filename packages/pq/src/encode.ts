@@ -15,9 +15,10 @@ export const TYPES = {
     "RegisterMachine(bytes32 machineId,bytes32 deviceClass,bytes32 machineKeyHash,uint256 nonce,uint256 deadline)",
   MachinePoP: "MachinePoP(bytes32 machineId,bytes32 machineKeyHash)",
   RevokeMachine: "RevokeMachine(bytes32 machineId,uint256 nonce,uint256 deadline)",
-  Attest: "Attest(bytes32 machineId,uint32 version,bytes32 challenge)",
+  Attest: "Attest(bytes32 machineId,uint32 version,bytes32 manifestHash,bytes32 challenge)",
   SetPolicy: "SetPolicy(bytes32 machineId,uint256 dailyCap,address[] payees,uint256 nonce,uint256 deadline)",
-  PayService: "PayService(bytes32 machineId,address payee,uint256 amount,uint256 nonce,uint256 deadline)",
+  PayService:
+    "PayService(bytes32 machineId,uint32 version,bytes32 manifestHash,address payee,uint256 amount,uint256 nonce,uint256 deadline)",
 } as const;
 
 export type ActionName = keyof typeof TYPES;
@@ -72,10 +73,10 @@ export const encodeRevokeMachine = (d: Domain, p: { machineId: Hex; nonce: bigin
     [...h(d, "RevokeMachine"), p.machineId, p.nonce, p.deadline],
   );
 
-export const encodeAttest = (d: Domain, p: { machineId: Hex; version: number; challenge: Hex }): Hex =>
+export const encodeAttest = (d: Domain, p: { machineId: Hex; version: number; manifestHash: Hex; challenge: Hex }): Hex =>
   encodeAbiParameters(
-    [...head, { type: "bytes32" }, { type: "uint32" }, { type: "bytes32" }],
-    [...h(d, "Attest"), p.machineId, p.version, p.challenge],
+    [...head, { type: "bytes32" }, { type: "uint32" }, { type: "bytes32" }, { type: "bytes32" }],
+    [...h(d, "Attest"), p.machineId, p.version, p.manifestHash, p.challenge],
   );
 
 export const encodeSetPolicy = (
@@ -87,11 +88,12 @@ export const encodeSetPolicy = (
     [...h(d, "SetPolicy"), p.machineId, p.dailyCap, p.payees, p.nonce, p.deadline],
   );
 
+/** The machine signs the firmware it RUNS (version + manifest hash); MachineWallet checks it equals what it attested. */
 export const encodePayService = (
   d: Domain,
-  p: { machineId: Hex; payee: Address; amount: bigint; nonce: bigint; deadline: bigint },
+  p: { machineId: Hex; version: number; manifestHash: Hex; payee: Address; amount: bigint; nonce: bigint; deadline: bigint },
 ): Hex =>
   encodeAbiParameters(
-    [...head, { type: "bytes32" }, { type: "address" }, { type: "uint256" }, { type: "uint256" }, { type: "uint256" }],
-    [...h(d, "PayService"), p.machineId, p.payee, p.amount, p.nonce, p.deadline],
+    [...head, { type: "bytes32" }, { type: "uint32" }, { type: "bytes32" }, { type: "address" }, { type: "uint256" }, { type: "uint256" }, { type: "uint256" }],
+    [...h(d, "PayService"), p.machineId, p.version, p.manifestHash, p.payee, p.amount, p.nonce, p.deadline],
   );

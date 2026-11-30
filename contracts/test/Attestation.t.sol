@@ -24,9 +24,9 @@ contract AttestationTest is BrontBase {
         bytes32 ch = attestation.requestChallenge(R1);
         bytes memory mpk = _machinePk(R1);
         bytes memory sig = _sig(mpk, _attestMsg(R1, V1_3, ch));
-        attestation.submitAttestation(R1, V1_3, ch, mpk, sig);
+        attestation.submitAttestation(R1, V1_3, _manifest(V1_3), ch, mpk, sig);
         vm.expectRevert(Attestation.ChallengeUsed.selector);
-        attestation.submitAttestation(R1, V1_3, ch, mpk, sig);
+        attestation.submitAttestation(R1, V1_3, _manifest(V1_3), ch, mpk, sig);
     }
 
     function test_expiredChallengeFails() public {
@@ -35,14 +35,28 @@ contract AttestationTest is BrontBase {
         bytes memory mpk = _machinePk(R1);
         vm.roll(exp + 1);
         vm.expectRevert(abi.encodeWithSelector(Attestation.ChallengeExpired.selector, exp));
-        attestation.submitAttestation(R1, V1_3, ch, mpk, _sig(mpk, _attestMsg(R1, V1_3, ch)));
+        attestation.submitAttestation(R1, V1_3, _manifest(V1_3), ch, mpk, _sig(mpk, _attestMsg(R1, V1_3, ch)));
     }
 
     function test_unapprovedFirmwareFails() public {
         bytes32 ch = attestation.requestChallenge(R1);
         bytes memory mpk = _machinePk(R1);
         vm.expectRevert(abi.encodeWithSelector(Attestation.FirmwareNotApproved.selector, V1_4));
-        attestation.submitAttestation(R1, V1_4, ch, mpk, _sig(mpk, _attestMsg(R1, V1_4, ch)));
+        attestation.submitAttestation(R1, V1_4, _manifest(V1_4), ch, mpk, _sig(mpk, _attestMsg(R1, V1_4, ch)));
+    }
+
+    /// v2: approved version, but the machine runs a different build (manifest hash) → refused
+    function test_wrongManifestForApprovedVersionFails() public {
+        bytes32 ch = attestation.requestChallenge(R1);
+        bytes memory mpk = _machinePk(R1);
+        bytes32 evil = keccak256("unapproved build claiming v1.3");
+        vm.expectRevert(abi.encodeWithSelector(Attestation.FirmwareNotApproved.selector, V1_3));
+        attestation.submitAttestation(R1, V1_3, evil, ch, mpk, _sig(mpk, _attestMsgM(R1, V1_3, evil, ch)));
+    }
+
+    function test_attestationRecordsManifest() public {
+        _attest(R1, V1_3);
+        assertEq(attestation.firmwareManifest(R1), _manifest(V1_3));
     }
 
     function test_challengeBoundToMachine() public {
@@ -51,13 +65,13 @@ contract AttestationTest is BrontBase {
         bytes32 ch = attestation.requestChallenge(R1);
         bytes memory mpk = _machinePk(R2);
         vm.expectRevert(Attestation.UnknownChallenge.selector);
-        attestation.submitAttestation(R2, V1_3, ch, mpk, _sig(mpk, _attestMsg(R2, V1_3, ch)));
+        attestation.submitAttestation(R2, V1_3, _manifest(V1_3), ch, mpk, _sig(mpk, _attestMsg(R2, V1_3, ch)));
     }
 
     function test_wrongMachineKeyFails() public {
         bytes32 ch = attestation.requestChallenge(R1);
         vm.expectRevert(PQAuth.WrongKeyHash.selector);
-        attestation.submitAttestation(R1, V1_3, ch, attackerPk, _sig(attackerPk, _attestMsg(R1, V1_3, ch)));
+        attestation.submitAttestation(R1, V1_3, _manifest(V1_3), ch, attackerPk, _sig(attackerPk, _attestMsg(R1, V1_3, ch)));
     }
 
     function test_revokedMachineCannotAttest() public {

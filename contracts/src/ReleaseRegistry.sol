@@ -190,6 +190,15 @@ contract ReleaseRegistry is PQAuth {
         return r.approved && !r.revoked;
     }
 
+    /// @notice Manifest hash of the approved, non-revoked release (deviceClass, version), or 0.
+    ///         Machines attest to exactly this hash (hash of the software they actually run).
+    function approvedManifest(bytes32 deviceClass, uint32 version) external view returns (bytes32) {
+        uint256 idPlus1 = _approvedId[deviceClass][version];
+        if (idPlus1 == 0) return bytes32(0);
+        Release storage r = _releases[idPlus1 - 1];
+        return (r.approved && !r.revoked) ? r.manifestHash : bytes32(0);
+    }
+
     function getRelease(uint256 releaseId) external view returns (Release memory) {
         if (releaseId >= releaseCount) revert UnknownRelease();
         return _releases[releaseId];

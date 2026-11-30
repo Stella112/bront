@@ -16,8 +16,10 @@ contract MachineWallet is PQAuth {
     bytes32 public constant SET_POLICY_TYPEHASH = keccak256(
         "SetPolicy(bytes32 machineId,uint256 dailyCap,address[] payees,uint256 nonce,uint256 deadline)"
     );
+    /// The machine signs the firmware it is RUNNING (version + manifest hash of its own artifact). It must equal
+    /// what it last attested, so a machine that silently switched to unapproved software cannot pay.
     bytes32 public constant PAY_SERVICE_TYPEHASH = keccak256(
-        "PayService(bytes32 machineId,address payee,uint256 amount,uint256 nonce,uint256 deadline)"
+        "PayService(bytes32 machineId,uint32 version,bytes32 manifestHash,address payee,uint256 amount,uint256 nonce,uint256 deadline)"
     );
 
     struct Policy {
@@ -42,6 +44,7 @@ contract MachineWallet is PQAuth {
     error MachineRevoked();
     error AttestationStale(uint64 lastFreshAt);
     error FirmwareNotApproved(uint32 version);
+    error FirmwareMismatch(uint32 runningVersion, uint32 attestedVersion);
     error NoPolicy();
     // policy details and money
     error PayeeNotApproved(address payee);
@@ -103,6 +106,8 @@ contract MachineWallet is PQAuth {
 
     function payService(
         bytes32 machineId,
+        uint32 version,
+        bytes32 manifestHash,
         address payee,
         uint256 amount,
         uint256 nonce,
@@ -118,9 +123,11 @@ contract MachineWallet is PQAuth {
         // (2) fresh attestation
         uint64 fresh = attestation.lastFreshAt(machineId);
         if (fresh == 0 || uint256(fresh) + freshness < block.timestamp) revert AttestationStale(fresh);
-        // (3) approved firmware, still not revoked
+        // (3) approved firmware: the attested release is still approved, and the machine runs exactly it
         uint32 fw = attestation.firmwareVersion(machineId);
-        if (!releases.isApproved(m.deviceClass, fw)) revert FirmwareNotApproved(fw);
+        bytes32 attestedManifest = attestation.firmwareManifest(machineId);
+        if (releases.approvedManifest(m.deviceClass, fw) != attestedManifest) revert FirmwareNotApproved(fw);
+        if (version != fw || manifestHash != attestedManifest) revert FirmwareMismatch(version, fw);
         // (4) valid spending policy
         Policy storage p = policies[machineId];
         if (!p.set) revert NoPolicy();
@@ -136,7 +143,10 @@ contract MachineWallet is PQAuth {
         _verifyPQ(
             machinePubkey,
             m.machineKeyHash,
-            abi.encode(DOMAIN, block.chainid, address(this), PAY_SERVICE_TYPEHASH, machineId, payee, amount, nonce, deadline),
+            abi.encode(
+                DOMAIN, block.chainid, address(this), PAY_SERVICE_TYPEHASH,
+                machineId, version, manifestHash, payee, amount, nonce, deadline
+            ),
             sig
         );
         spentOnDay[machineId][day] = spent + amount;

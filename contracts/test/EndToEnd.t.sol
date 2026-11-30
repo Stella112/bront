@@ -21,7 +21,7 @@ contract EndToEndTest is BrontBase {
         _registerMachine(R3);
 
         // 1. maker, auditor and operator approve v1.3 (2-of-3 needed) -> approved; robots install it
-        uint256 v13 = _propose(V1_3, keccak256("bundle v1.3"));
+        uint256 v13 = _propose(V1_3, _manifest(V1_3));
         _approve(v13, 0, makerPk);
         _approve(v13, 1, auditorPk);
         _approve(v13, 2, operatorPk);
@@ -56,9 +56,9 @@ contract EndToEndTest is BrontBase {
         bytes32 ch = attestation.requestChallenge(R1);
         bytes memory pk1 = _machinePk(R1);
         bytes memory sig = _sig(pk1, _attestMsg(R1, V1_3, ch));
-        attestation.submitAttestation(R1, V1_3, ch, pk1, sig);
+        attestation.submitAttestation(R1, V1_3, _manifest(V1_3), ch, pk1, sig);
         vm.expectRevert(Attestation.ChallengeUsed.selector);
-        attestation.submitAttestation(R1, V1_3, ch, pk1, sig);
+        attestation.submitAttestation(R1, V1_3, _manifest(V1_3), ch, pk1, sig);
 
         // 5. revoked robot requests charging -> reverts: revoked
         _revokeMachine(R3);

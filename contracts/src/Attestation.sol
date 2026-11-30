@@ -5,12 +5,14 @@ import {PQAuth} from "./PQAuth.sol";
 import {ReleaseRegistry} from "./ReleaseRegistry.sol";
 import {FleetRegistry} from "./FleetRegistry.sol";
 
-/// @title Attestation — on-chain challenge, ML-DSA-87 answer over (challenge, firmware version)
+/// @title Attestation — on-chain challenge, ML-DSA-87 answer over (challenge, firmware version, manifest hash)
 /// @notice The contract issues a single-use challenge that expires after `challengeBlocks` blocks. The machine
-///         answers with an ML-DSA-87 signature over the challenge and the firmware version it runs.
-///         In the BRONT demo the machines are SIMULATED; the signatures and checks are real.
+///         answers with an ML-DSA-87 signature over the challenge, the version it runs and the MANIFEST HASH of
+///         the software it actually runs (the VPS agents hash their own built artifact at start-up). Both must
+///         match an approved, non-revoked release of the machine's device class.
 contract Attestation is PQAuth {
-    bytes32 public constant ATTEST_TYPEHASH = keccak256("Attest(bytes32 machineId,uint32 version,bytes32 challenge)");
+    bytes32 public constant ATTEST_TYPEHASH =
+        keccak256("Attest(bytes32 machineId,uint32 version,bytes32 manifestHash,bytes32 challenge)");
 
     struct Challenge {
         bytes32 machineId;
@@ -26,6 +28,7 @@ contract Attestation is PQAuth {
     mapping(bytes32 => Challenge) public challenges;
     mapping(bytes32 => uint64) public lastFreshAt; // machineId => block.timestamp of last good attestation
     mapping(bytes32 => uint32) public firmwareVersion; // machineId => attested version
+    mapping(bytes32 => bytes32) public firmwareManifest; // machineId => attested manifest hash
 
     error UnknownMachine();
     error MachineRevoked();
@@ -35,7 +38,7 @@ contract Attestation is PQAuth {
     error FirmwareNotApproved(uint32 version);
 
     event ChallengeIssued(bytes32 indexed machineId, bytes32 challenge, uint64 expiresAtBlock);
-    event Attested(bytes32 indexed machineId, uint32 version, bytes32 challenge);
+    event Attested(bytes32 indexed machineId, uint32 version, bytes32 manifestHash, bytes32 challenge);
 
     constructor(ReleaseRegistry releases_, FleetRegistry fleet_, uint64 challengeBlocks_) {
         releases = releases_;
@@ -56,6 +59,7 @@ contract Attestation is PQAuth {
     function submitAttestation(
         bytes32 machineId,
         uint32 version,
+        bytes32 manifestHash,
         bytes32 challenge,
         bytes calldata machinePubkey,
         bytes calldata sig
@@ -67,16 +71,18 @@ contract Attestation is PQAuth {
         if (c.machineId != machineId) revert UnknownChallenge();
         if (c.used) revert ChallengeUsed();
         if (block.number > c.expiresAtBlock) revert ChallengeExpired(c.expiresAtBlock);
-        if (!releases.isApproved(m.deviceClass, version)) revert FirmwareNotApproved(version);
+        bytes32 approved = releases.approvedManifest(m.deviceClass, version);
+        if (approved == bytes32(0) || approved != manifestHash) revert FirmwareNotApproved(version);
         _verifyPQ(
             machinePubkey,
             m.machineKeyHash,
-            abi.encode(DOMAIN, block.chainid, address(this), ATTEST_TYPEHASH, machineId, version, challenge),
+            abi.encode(DOMAIN, block.chainid, address(this), ATTEST_TYPEHASH, machineId, version, manifestHash, challenge),
             sig
         );
         c.used = true;
         lastFreshAt[machineId] = uint64(block.timestamp);
         firmwareVersion[machineId] = version;
-        emit Attested(machineId, version, challenge);
+        firmwareManifest[machineId] = manifestHash;
+        emit Attested(machineId, version, manifestHash, challenge);
     }
 }
