@@ -83,3 +83,8 @@ Source checked: https://build.qorechain.io/kits, /rules, /prizes — fetched 202
 
 ## Q7 — Explorer shows reverted EVM txs as "success" (found 2026-11-30, P3)
 - explore.qore.network status reflects the Cosmos wrapper (code 0). EVM revert visible only as event `ethereumTxFailed: execution reverted`. Not a blocker: dashboard shows EVM receipt status + decoded error; README/video will point judges to the event. Could be reported to QoreChain as explorer feedback.
+
+## Q8 — Change order 8.5-3: can x/abstractaccount spending rules cap the relayer's own gas account? (spike, 30 Nov 2026)
+- Source: installed `@qorechain/sdk` 0.14.0 types (dist/index.d.ts: `SpendingRule`, `MsgUpdateSpendingRules`, `MsgExecuteEVM`, `fetchSpendingRules`; REST `/qorechain/abstractaccount/v1/accounts/{address}/spending_rules`, chain v3.2.5).
+- Finding: a `SpendingRule` (daily/per-tx limits, allowed denoms incl. `erc20/<contract>`, `allowedEvmCalls`) bounds **linked authenticator keys** whose actions go through `MsgExecuteEVM` / `MsgExecuteCosmos` ("The relayer submits + pays fees"). It does **not** bound the account's own root-key EVM transactions (eth_sendRawTransaction), which is how BRONT's relayer submits, and fees are not counted as outflow.
+- Decision: **not built** before the deadline. It would require re-routing every relayer submission through `MsgExecuteEVM` with a linked authenticator key (≈1 day). BRONT's caps stay in its own contracts (MachineWallet daily cap per machine) plus the scoped EVM window (targets, tx count, value incl. max fee). Proposed in IDEAS.md.

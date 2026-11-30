@@ -18,4 +18,4 @@
 | Change order: killer demo (unapproved update) | ⏳ | `scripts/demo/unapproved-update.sh 1.1.0` — after the 2h run |
 | Change order: classical control contract, judge kit, EVIDENCE, THREAT_MODEL, LIMITS, MESSAGE_FORMAT, CI | ✅ | `pnpm judge` 21/21 PASS · CI green |
 | Change order (if time): QoreScan CBOM | ✅ | evidence/cbom.json + README summary |
-| Change order (if time): native spending rules spike | ⏳ | — |
+| Change order (if time): native spending rules spike | ✅ spiked, not built | OPEN_QUESTIONS Q8 (rules bind linked authenticators via MsgExecuteEVM, not the relayer root key) |
