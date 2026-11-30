@@ -123,3 +123,8 @@ Helpers: spikes/chain.mjs (EthNativeSigner + cosmjs StargateClient 0.39.0 as bro
 - P6 prep: audits/flat/BRONT-all.flat.sol (`forge flatten src/MachineWallet.sol`: IERC20, PQAuth, ReleaseRegistry, FleetRegistry, Attestation, MachineWallet in one file) for the dashboard AI Audit.
 - Relayer 96.52 QOR; window 123 txs left.
 - **P5 exit criteria met** (every scenario runs from the UI against testnet).
+
+## 2026-11-30 — P7 Submission pack (in parallel with P6 audit #1, which Maris runs)
+- P6 status: dashboard.qorechain.io sign-in fails from this PC — `auth.qorechain.io/login` → HTTP 403 (curl from this machine too; egress country NL, likely a VPN/WAF block). Built-in browser shows the same 403. Maris can log in on the phone and runs audit #1 there; source is in the public repo (audits/flat/BRONT-all.flat.sol, 25,635 B via raw.githubusercontent.com).
+- Plan approved (plan mode). Files: README.md (problem, how it works, precise PQ vs classical statement, Mermaid architecture, demo table generated from docs/demo-run-diana.json, explorer-reading note, Built-and-live vs Future, addresses, how to run, tests/evidence, audits placeholders, kits used = only imported kits, credits incl. RedZone as prior art, MIT), AI_USAGE.md (workflow, AI vs Maris, mistakes caught), docs/VIDEO_SCRIPT.md (≤3 min shot list), docs/COVER_BRIEF.md, docs/cover/cover.html → docs/cover.png (1600×900, 369 KB, headless Edge `--screenshot`), docs/SUBMISSION.md (checklist).
+- Checks: kits listed = imports found by grep (`@qorechain/pqc`, `@qorechain/sdk`, `@qorechain/evm`); every 64-hex hash and 0x address in README found in DEPLOYMENTS.md / docs/demo-run-diana.json / deployments/diana.json.

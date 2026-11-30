@@ -1,0 +1,63 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  html, body { margin: 0; width: 1600px; height: 900px; overflow: hidden; background: #0b0d12; font-family: "Segoe UI", system-ui, sans-serif; color: #e6e9f0; }
+  .bg { position: absolute; inset: 0; background:
+      radial-gradient(900px 500px at 82% 30%, rgba(124,92,255,0.35), transparent 60%),
+      radial-gradient(700px 400px at 10% 95%, rgba(47,191,113,0.12), transparent 60%); }
+  .grid { position: absolute; inset: 0; background-image: linear-gradient(rgba(255,255,255,0.035) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.035) 1px, transparent 1px); background-size: 48px 48px; }
+  .text { position: absolute; left: 110px; top: 210px; width: 820px; }
+  .tag { font-size: 22px; letter-spacing: 0.22em; color: #2fbf71; font-weight: 600; }
+  h1 { font-size: 112px; line-height: 1; margin: 22px 0 10px; letter-spacing: -0.03em; font-weight: 800; }
+  h2 { font-size: 46px; margin: 0 0 34px; font-weight: 600; color: #c9c2ff; }
+  p { font-size: 28px; line-height: 1.45; color: #a7afc0; margin: 0; }
+  .chips { margin-top: 40px; display: flex; gap: 14px; }
+  .chip { border: 1px solid #3a3360; background: rgba(124,92,255,0.14); color: #e6e9f0; padding: 10px 18px; border-radius: 999px; font-size: 22px; }
+  svg { position: absolute; right: 90px; top: 150px; }
+  .foot { position: absolute; left: 110px; bottom: 60px; font-size: 20px; color: #6f788a; }
+</style>
+</head>
+<body>
+<div class="bg"></div><div class="grid"></div>
+<div class="text">
+  <div class="tag">POST-QUANTUM dAPP · QORECHAIN DIANA TESTNET</div>
+  <h1>BRONT</h1>
+  <h2>Machine Trust Network</h2>
+  <p>Trust is built into every machine. Firmware approved 2-of-3 with ML-DSA-87, attestation on-chain, and machines that can only pay while they stay trusted.</p>
+  <div class="chips"><span class="chip">ML-DSA-87</span><span class="chip">pqcVerify on-chain</span><span class="chip">2-of-3 release quorum</span></div>
+</div>
+<svg width="600" height="600" viewBox="0 0 600 600" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#9b84ff"/><stop offset="1" stop-color="#5b3fe0"/></linearGradient>
+  </defs>
+  <!-- links -->
+  <g stroke="#3a3360" stroke-width="3" fill="none">
+    <path d="M300 300 L120 470"/><path d="M300 300 L300 520"/><path d="M300 300 L480 470"/>
+    <path d="M300 300 L140 110"/><path d="M300 300 L300 70"/><path d="M300 300 L460 110"/>
+  </g>
+  <!-- shield -->
+  <path d="M300 170 L405 210 L405 300 C405 370 360 415 300 440 C240 415 195 370 195 300 L195 210 Z" fill="url(#g)" opacity="0.95"/>
+  <path d="M300 205 L380 235 L380 300 C380 352 348 388 300 408 C252 388 220 352 220 300 L220 235 Z" fill="#0b0d12" opacity="0.35"/>
+  <rect x="268" y="290" width="64" height="52" rx="8" fill="#e6e9f0"/>
+  <path d="M280 290 V270 a20 20 0 0 1 40 0 V290" stroke="#e6e9f0" stroke-width="10" fill="none"/>
+  <!-- keys: 2 of 3 lit -->
+  <g font-family="Segoe UI" font-size="18" text-anchor="middle">
+    <circle cx="140" cy="110" r="34" fill="#7c5cff"/><text x="140" y="116" fill="#fff">maker</text>
+    <circle cx="300" cy="70" r="34" fill="#7c5cff"/><text x="300" y="76" fill="#fff">auditor</text>
+    <circle cx="460" cy="110" r="34" fill="#181d29" stroke="#3a3360" stroke-width="2"/><text x="460" y="115" fill="#8d96a8" font-size="14">operator</text>
+  </g>
+  <!-- robots -->
+  <g fill="#12161f" stroke="#2fbf71" stroke-width="3">
+    <rect x="85" y="450" width="70" height="60" rx="12"/><rect x="265" y="500" width="70" height="60" rx="12"/><rect x="445" y="450" width="70" height="60" rx="12"/>
+  </g>
+  <g fill="#2fbf71">
+    <circle cx="105" cy="475" r="6"/><circle cx="135" cy="475" r="6"/>
+    <circle cx="285" cy="525" r="6"/><circle cx="315" cy="525" r="6"/>
+    <circle cx="465" cy="475" r="6"/><circle cx="495" cy="475" r="6"/>
+  </g>
+</svg>
+<div class="foot">QoreChain Developer Fest · Build Before Q-Day · github.com/Stella112/bront</div>
+</body>
+</html>
