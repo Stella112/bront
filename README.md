@@ -117,7 +117,7 @@ flowchart LR
 - **Role keys in three organisations' HSMs** instead of one demo server.
 - **QoreX signing EVM transactions directly**, removing the relayer.
 - **Sealed fix channel** with **QoreSeal** (ML-KEM-1024); maker key rotation and a recovery authority; bug-bounty escrow.
-- **QoreScan** CBOM per release; native x/abstractaccount spending rules under the contract caps.
+- **QoreScan** CBOM attached per release on-chain (today: one CBOM for the deployment, below); native x/abstractaccount spending rules under the contract caps.
 - Mainnet once QoreChain activates the PQ precompiles there (testnet only today).
 
 ## Addresses (Diana testnet, v2)
@@ -159,6 +159,18 @@ To run your own deployment, use a **new demo mnemonic, never a personal wallet**
 
 [EVIDENCE.md](EVIDENCE.md) · [MESSAGE_FORMAT.md](MESSAGE_FORMAT.md) · [THREAT_MODEL.md](THREAT_MODEL.md) · [LIMITS.md](LIMITS.md) · [DEPLOYMENTS.md](DEPLOYMENTS.md) · [BUILD_LOG.md](BUILD_LOG.md) · [OPEN_QUESTIONS.md](OPEN_QUESTIONS.md) · [AI_USAGE.md](AI_USAGE.md) · v1 history (simulated robots, replaced): [docs/history](docs/history)
 
+## Cryptographic inventory (QoreScan CBOM)
+
+`npx @qorechain/qorescan@0.1.0 scan --network testnet --address qor17pyy5awzzkdvdyug83kj3pnva2wdtmzs75m0pv --solidity contracts/src --tls bront.38-49-209-149.sslip.io:443 --out evidence/cbom.json` produced [evidence/cbom.json](evidence/cbom.json) (CycloneDX 1.6, 24 components). The honest picture:
+
+| Where | Crypto found | Quantum-safe? |
+|---|---|---|
+| Every sensitive BRONT action; relayer's registered PQC key | **ML-DSA-87** | ✅ |
+| Dashboard / API TLS (Caddy) | TLS 1.3 key exchange **X25519MLKEM768** (hybrid) | ✅ (key exchange) |
+| Relayer's EVM transaction key; QoreChain EVM lane | ECDSA secp256k1 | ❌ by design, bounded by the PQ-opened window ([LIMITS.md](LIMITS.md)) |
+| TLS certificate chain (Let's Encrypt) | ECDSA P-256/P-384, RSA PKCS#1 | ❌ (web PKI today) |
+| Hashing | Keccak-256, SHA-256 | ✅ |
+
 ## Security audits (QoreChain QCAI, two-stage)
 
 | Stage | Report |
@@ -177,6 +189,7 @@ Only kits actually imported in this repo:
 | **qorechain-pqc**: `@qorechain/pqc` 0.2.3 | ML-DSA-87 keygen, sign and verify: role keys, VPS agents, **in-browser phone keys**, local release verification, test vectors | `packages/pq` → agents, control, web |
 | **QoreChain SDK**: `@qorechain/sdk` 0.14.0 | Unified account; ML-DSA-87 key registration with proof of possession; hybrid-signed `MsgOpenEVMWindow` | `scripts/src/lib/chain.ts`, control |
 | **QoreChain SDK (EVM)**: `@qorechain/evm` 0.14.0 | EVM window status, refusal classification, qor1↔0x | relayer, scripts |
+| **QoreScan**: `@qorechain/qorescan` 0.1.0 (CLI, run via npx) | CycloneDX CBOM of the deployment | [evidence/cbom.json](evidence/cbom.json) |
 
 QoreChain network features:
 - `pqcVerify` precompile (every signed action)
