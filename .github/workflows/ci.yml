@@ -1,0 +1,51 @@
+name: CI
+on:
+  push:
+  pull_request:
+
+jobs:
+  contracts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: foundry-rs/foundry-toolchain@v1
+      - name: forge build
+        working-directory: contracts
+        run: forge build
+      - name: forge test (unit, fuzz, end-to-end, encoding parity; live tests skip without BRONT_LIVE)
+        working-directory: contracts
+        run: forge test
+      - uses: actions/upload-artifact@v4
+        with:
+          name: contracts-out
+          path: contracts/out
+
+  typescript:
+    runs-on: ubuntu-latest
+    needs: contracts
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: contracts-out
+          path: contracts/out
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: build (type-check) all TS packages
+        run: |
+          pnpm -C packages/pq build
+          pnpm -C scripts build
+          pnpm -C apps/relayer build
+          pnpm -C apps/control build
+          pnpm -C apps/agent build
+          pnpm -C apps/web build
+      - name: relayer tests (node:test)
+        run: pnpm -C apps/relayer test
