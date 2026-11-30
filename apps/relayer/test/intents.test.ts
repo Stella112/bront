@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { encodeErrorResult, type Abi } from "viem";
 import { ABI } from "@bront/scripts";
-import { ACTIONS, coerceArgs, decodeRevert, IntentError, submitIntent } from "../src/intents.js";
+import { ACTIONS, coerceArgs, decodeRevert, IntentError, submitIntent, takePublicForced, PUBLIC_FORCED_PER_HOUR } from "../src/intents.js";
 
 test("allowlist covers exactly the BRONT actions plus the weak-control withdraw", () => {
   assert.deepEqual(Object.keys(ACTIONS).sort(), [
@@ -12,14 +12,17 @@ test("allowlist covers exactly the BRONT actions plus the weak-control withdraw"
   ].concat(["approve", "deposit"]).sort());
 });
 
-test("public callers may only submit a machine's own actions, never forced", async () => {
+test("public callers may only submit a machine's own actions", async () => {
   const pub = { public: true };
   await assert.rejects(submitIntent({ action: "revokeMachine", args: [] }, pub), (e: unknown) => e instanceof IntentError && e.status === 403);
   await assert.rejects(submitIntent({ action: "withdraw", args: [] }, pub), (e: unknown) => e instanceof IntentError && e.status === 403);
-  await assert.rejects(
-    submitIntent({ action: "payService", args: [], submitIfReverts: true }, pub),
-    (e: unknown) => e instanceof IntentError && e.status === 403,
-  );
+  await assert.rejects(submitIntent({ action: "approve", args: [] }, pub), (e: unknown) => e instanceof IntentError && e.status === 403);
+});
+
+test("public forced submissions share a capped hourly budget", () => {
+  let granted = 0;
+  for (let i = 0; i < PUBLIC_FORCED_PER_HOUR + 5; i++) if (takePublicForced()) granted++;
+  assert.equal(granted, PUBLIC_FORCED_PER_HOUR);
 });
 
 test("unknown actions are rejected with 400 before any network call", async () => {

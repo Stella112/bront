@@ -39,8 +39,19 @@ export const ACTIONS = {
 } as const;
 export type Action = keyof typeof ACTIONS;
 
-/** What a PUBLIC caller (internet, via Caddy) may submit: a machine's own signed actions, never forced. */
+/** What a PUBLIC caller (internet, via Caddy) may submit: a machine's own signed actions only. */
 export const PUBLIC_ACTIONS = new Set<Action>(["requestChallenge", "submitAttestation", "payService"]);
+
+/** Global budget for public forced (on-chain refusal) submissions. */
+export const PUBLIC_FORCED_PER_HOUR = Number(process.env.PUBLIC_FORCED_PER_HOUR ?? 20);
+let forcedTimes: number[] = [];
+export function takePublicForced(): boolean {
+  const now = Date.now();
+  forcedTimes = forcedTimes.filter((t) => now - t < 3_600_000);
+  if (forcedTimes.length >= PUBLIC_FORCED_PER_HOUR) return false;
+  forcedTimes.push(now);
+  return true;
+}
 
 /** Gas used when deliberately submitting an intent that simulation says will revert (real on-chain refusal). */
 export const FORCED_GAS = 900_000n;
@@ -134,7 +145,11 @@ export async function submitIntent(
   if (!action || !(action in ACTIONS)) throw new IntentError(400, { error: "unknown action", allowed: Object.keys(ACTIONS) });
   if (opts.public) {
     if (!PUBLIC_ACTIONS.has(action)) throw new IntentError(403, { error: "action not allowed from the public internet", allowed: [...PUBLIC_ACTIONS] });
-    if (body.submitIfReverts) throw new IntentError(403, { error: "forced submission is not allowed from the public internet" });
+    // A machine (e.g. the phone page) may ask for its refusal to be recorded ON-CHAIN, but forced reverts
+    // cost real gas, so the whole internet shares a small hourly budget.
+    if (body.submitIfReverts && !takePublicForced()) {
+      throw new IntentError(429, { error: "public forced-submission budget used up for this hour", budgetPerHour: PUBLIC_FORCED_PER_HOUR });
+    }
   }
   const args = coerceArgs(action, body.args);
   const d = loadDeployment();
