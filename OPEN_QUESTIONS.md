@@ -65,10 +65,12 @@ Source checked: https://build.qorechain.io/kits, /rules, /prizes — fetched 202
 - pqcKeyStatus returns 4 values `(bool, uint8, bytes, bool)` — docs right. **@qorechain/evm `pqcKeyStatus` helper type and SDK comment list only 3 values** (no possessionProven): a kit-doc discrepancy; we decode 4 ourselves.
 - fUSD ERC-20 live (6 decimals).
 
+- S4: contract → 0x0A01 calls work inside a window scoped with allowedTargets (tested 2026-11-30).
+- S6: fUSD conversion works via MsgConvertCoin (cosmos/evm v0.6.0 proto; needs ~450k gas, 300k runs out). Use fUSD.
+- `@qorechain/evm` `classifyEvmWindowRejection` returns "exhausted" for an out-of-scope recipient (kit quirk, logged).
+
 ### Still unknown
-- Whether 0x0A01 calls from an allowed contract work inside a scoped window (S4) — needs funded relayer.
-- Whether evm_version above "paris" (PUSH0 etc.) is supported — test in S2 deploy.
-- Faucet fUSD (bank denom) → ERC-20 conversion via MsgConvertCoin (S6) — needs funds.
+- Whether evm_version above "paris" (PUSH0 etc.) is supported — paris works; not needed, stay on paris.
 - Docs home says "Mainnet live · v3.1.92", footer v3.2.6, inner pages v3.2.9/v3.2.10 — version labels inconsistent; inner pages trusted.
 
 ## Q6 — Useful links confirmed

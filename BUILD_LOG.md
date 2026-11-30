@@ -41,3 +41,15 @@ Append-only. Each entry: what, files, commands, results, real vs simulated.
 
 ## 2026-11-30 — S7 (audit method) — from docs, not yet run
 - QCAI audit = dashboard "AI Audit" (https://dashboard.qorechain.io/audit), docs /dashboard/contract-auditor. Paste source, Run Security Audit, report at /audits/<id>, toggle public. First audit per UTC day free. Needs Maris signed in.
+
+## 2026-11-30 — Funded spikes (S3, S2, S4, S6) — real, Diana testnet
+Maris funded the relayer from the faucet: 100 QOR + 1000 fUSD, 0.5 fETH, 0.02 fBTC (bank coins). Account #22465.
+Helpers: spikes/chain.mjs (EthNativeSigner + cosmjs StargateClient 0.39.0 as broadcaster), spikes/window.mjs.
+- **S3 PASS** `node spikes/s3-register.mjs`: MsgRegisterPQCKeyV2 with proof of possession, classical-signed → tx FDB4419E…FAAFE (h 11022446, code 0). REST: registered, algorithmId 1, possessionProven true. Precompile 0x0a02: same, pubkey 2592 B equals local key.
+- **S2 PASS** `node spikes/window.mjs 600 10 3000000` (tx 373AFC9E…6393) → `node spikes/s2-probe-tx.mjs deploy` → PQProbe 0xd592a9d54fad6540f4103ecf11896c8755ec58bb (evm_version paris works) → `node spikes/s2-probe-tx.mjs call …`: valid sig tx success (gas 274,800; precompile call ≈110,630 gas measured inside the contract), tampered tx reverted on-chain (0x680957…cd9b). Contract-side pqcKeyStatus decode works.
+- **S4 PASS** `node spikes/window.mjs 300 5 2000000 0xd592…58bb` (tx 91A446FC…F8FD, allowedTargets = [PQProbe]): contract → 0x0A01 works inside the scoped window (valid success 0xa43ef0…, tampered reverted 0x821091…). `node spikes/s4-negative.mjs`: tx to fUSD refused at broadcast ("does not list … as an allowed recipient"). Note: @qorechain/evm classifyEvmWindowRejection labels this "exhausted", though the cause is scope.
+- **S6 PASS** `node spikes/s6-convert-fusd.mjs`: MsgConvertCoin (cosmos.evm.erc20.v1, proto from cosmos/evm v0.6.0 — the chain's build dep) is not in @qorechain/sdk's registry; registered a minimal encoder. First try with gas 300k failed out of gas (tx 1E5AC240…DD6C, fee spent); retry with gas 1M → tx 833BC02B…A222, gas 443,509; fUSD ERC-20 balanceOf 0 → 1,000,000,000. **Decision: use real fUSD; no BrontTestUSD.**
+- S7 (audit method) is documented (dashboard AI Audit); runs in P6.
+- Relayer balance after spikes: 99,451,602 uqor.
+- All spike work is real on-chain; nothing simulated in Phase 0.
+- **All Phase 0 spikes S1–S8 pass.** Remaining P0 exit item: push (needs Maris's GitHub repo).
