@@ -147,8 +147,13 @@ export async function demoReplay(): Promise<Step[]> {
   for (let span = 2_000n; span <= 64_000n && logs.length === 0; span *= 4n) {
     logs = await publicClient.getLogs({ address: dep.contracts.Attestation as Address, event: ev, fromBlock: head > span ? head - span : 0n, toBlock: head });
   }
-  if (!logs.length) return [{ title: "no attestation found yet to replay", ok: false, note: "wait for an agent cycle" }];
-  const last = logs[logs.length - 1];
+  // newest attestation of a machine that is still ACTIVE (a revoked machine is refused earlier: MachineRevoked)
+  let last: any;
+  for (const l of [...logs].reverse()) {
+    const m = await read<any>("FleetRegistry", "getMachine", [l.args.machineId]);
+    if (m.registered && !m.revoked) { last = l; break; }
+  }
+  if (!last) return [{ title: "no attestation of an active machine found yet to replay", ok: false, note: "wait for an agent cycle" }];
   const tx = await publicClient.getTransaction({ hash: last.transactionHash });
   const { args } = decodeFunctionData({ abi: ABI.Attestation, data: tx.input });
   return [step(`replay the attestation from tx ${last.transactionHash.slice(0, 12)}… (copied from public calldata)`,

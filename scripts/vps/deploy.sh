@@ -30,6 +30,7 @@ ssh "$HOST" "test -f $DEST/keys/demo-keys.json" || { ssh "$HOST" "mkdir -p $DEST
 ssh "$HOST" "test -f $DEST/apps/control/control.env" || ssh "$HOST" "umask 077; echo CONTROL_ADMIN_TOKEN=\$(openssl rand -hex 24) > $DEST/apps/control/control.env; echo '   control admin token generated (read it on the VPS: $DEST/apps/control/control.env)'"
 
 echo "==> install + build on the VPS"
+ssh "$HOST" "rm -rf $DEST/apps/sim"   # removed from the repo (change order 8.1); tar never deletes stale dirs
 ssh "$HOST" "cd $DEST && pnpm install --frozen-lockfile --reporter=silent \
   && pnpm -C packages/pq build && pnpm -C scripts build && pnpm -C apps/relayer build \
   && pnpm -C apps/control build $( [ $AGENTS = 1 ] && echo '&& pnpm -C apps/agent build' ) $( [ $WEB = 1 ] && echo '&& NEXT_PUBLIC_CONTROL_URL=/api/control NEXT_PUBLIC_RELAYER_URL=/api/relayer pnpm -C apps/web build' )"

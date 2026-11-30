@@ -1,0 +1,72 @@
+[
+  {
+    "name": "machine attests an UNAPPROVED build",
+    "action": "submitAttestation",
+    "evmHash": "0xaddf47466ba45bec248850b464a895037342153f626ea6f42ee1a0c6abd65591",
+    "cosmosHash": "D978BB4D3E72803BAB7879EEA2BC065AE99A14D596027689E01CBE51F81F7F08",
+    "expectedError": "FirmwareNotApproved"
+  },
+  {
+    "name": "machine pays without a fresh attestation",
+    "action": "payService",
+    "evmHash": "0x2b623cdc4d1849f83b3110a2fe8dff1aa63b836f459b31005e102c3c58ad0344",
+    "cosmosHash": "60CECA4D8E6F9DA0D5B1F15AB7F6BC91D848205FB3EC07D37D59CA876D72A38F",
+    "expectedError": "AttestationStale"
+  },
+  {
+    "name": "revoked machine (phone) tries to pay",
+    "action": "payService",
+    "evmHash": "0x8ad8fc8a3d2349be4299e2a14a6a79ec8ae6ef1276aed5ee97aaf7a2cb4e2307",
+    "cosmosHash": "75021C5DE28C734C7CAC0EB3D596B795FC8275B877065AE86BFAA79A14FEEF4E",
+    "expectedError": "MachineRevoked"
+  },
+  {
+    "name": "attacker activates a release with a classical key only (no ML-DSA quorum)",
+    "action": "activateRelease",
+    "evmHash": "0x5997ab5a3ed85a92174320161f385a61cd0817cd1fabb1e6cc4ee0cb5aa44046",
+    "cosmosHash": "4F6018962F555E569FCDEF679C787FA5BC915180F0115DFCA07CAF5D176F5D55",
+    "expectedError": "NoQuorum"
+  },
+  {
+    "name": "attacker forges a maker ML-DSA-87 approval",
+    "action": "approveRelease",
+    "evmHash": "0xa50a9e9be456ae6fe91ad1751e33f53fe802cd3c31a2a58f48cbec8a80ef983f",
+    "cosmosHash": "CBF5550B157F065CB129D0EDBCE85D8D3C8C10976AB1747E0EE0BF277B6C6994",
+    "expectedError": "InvalidPQSignature"
+  },
+  {
+    "name": "push an older version (rollback)",
+    "action": "proposeRelease",
+    "evmHash": "0x08698f9e036f40ff6b7b28d784032b754a2f2bed1e3d67c02d462f297c929f33",
+    "cosmosHash": "1B8C31047966971759BED6F1B328B35B949D5B78E506088249EC6A3C87C78D43",
+    "expectedError": "VersionRollback"
+  },
+  {
+    "name": "replay of a REVOKED phone's old attestation (copied from the chain)",
+    "action": "submitAttestation",
+    "evmHash": "0x11aba51516f56c32a3c85a71a10aa7be56e927c873aaf3bd3b4e7283818102a7",
+    "cosmosHash": "82D1729E9676AA429D3C3797C422A913A001A33AEC38DE89FE52F35467C7E43B",
+    "expectedError": "MachineRevoked"
+  },
+  {
+    "name": "machine exceeds its daily cap",
+    "action": "payService",
+    "evmHash": "0xd104d93781bdd7f303673e5a8361b99f801aecf9c30a0303ad10abd602458ec0",
+    "cosmosHash": "594F7F9D4FEF7B141F841C9E4E9D2E24C01D5491FB6BCEA8D5609C26CD4CBDF2",
+    "expectedError": "OverDailyCap"
+  },
+  {
+    "name": "stolen classical key forges the operator's ML-DSA-87 signature on BRONT",
+    "action": "setPolicy",
+    "evmHash": "0x4614fa179ecc6b1bc346957bb1a61c9bcbf01fb3da693a0bc3d7f66f3545537c",
+    "cosmosHash": "6B9B1DD4238A34C63F9C38E0984C248601639BF231A85107DB08CA6E426DBABF",
+    "expectedError": "InvalidPQSignature"
+  },
+  {
+    "name": "replay a real attestation copied from the chain",
+    "action": "submitAttestation",
+    "evmHash": "0xc1815ecbb8c9b89bf0201f5c04dd71a843ccb40711e6e122c6073c0d18549a42",
+    "cosmosHash": "E7CDA1828E5CA43A6324EAF3902A7F1F3D4276A92EC47A46E81E15C80A712AD0",
+    "expectedError": "ChallengeUsed"
+  }
+]
