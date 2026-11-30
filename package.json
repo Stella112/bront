@@ -2,5 +2,9 @@
   "name": "bront",
   "private": true,
   "license": "MIT",
-  "scripts": {}
+  "scripts": {
+    "build": "pnpm -C packages/pq build && pnpm -C scripts build && pnpm -C apps/relayer build && pnpm -C apps/sim build",
+    "demo": "pnpm -C apps/sim demo",
+    "test": "pnpm -C apps/relayer build && pnpm -C apps/relayer test && pnpm -C apps/sim build && pnpm -C apps/sim test"
+  }
 }

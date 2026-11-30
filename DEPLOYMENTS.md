@@ -103,3 +103,71 @@ Signed intents built by `apps/relayer/src/cli.ts` with the demo ML-DSA-87 keys, 
 | same tampered intent without `submitIfReverts` | refused by relayer simulation (HTTP 422, `InvalidPQSignature`), nothing sent | — | — | — |
 
 **Reading reverts on the explorer:** a reverted EVM call is still a successful *Cosmos* transaction (code 0), so explore.qore.network shows "Status success" at the top. The EVM failure is in the tx's **Events**: `ethereum_tx` → `ethereumTxFailed: execution reverted` (and the EVM receipt `status` is `reverted`). The BRONT dashboard shows the EVM status and the decoded custom error.
+
+## Phase 4 — all 7 demo scenarios on Diana (run 2026-11-30T11:58:44.292Z)
+
+One command: `pnpm -C apps/sim demo` → **ALL 7 SCENARIOS MATCHED**, 26 steps, 6 real on-chain refusals. Full record: [docs/demo-run-diana.json](docs/demo-run-diana.json). Robots, bundle server and installs are SIMULATED; signatures, checks and txs are real.
+Explorer: Testnet switch, Cosmos hash; a refusal shows Cosmos "success" plus event `ethereumTxFailed: execution reverted` (checked via REST for #2 activate and #7).
+
+**1. Maker, auditor, operator approve v1.3 (2-of-3); robots verify locally, install (simulated), attest**
+
+| Step | Result | EVM tx | Cosmos tx (explorer) |
+|---|---|---|---|
+| propose v1.3.0 | success | `0xa01f263048d817459c09899eb8b7ba03edbd7d414c2b27ac3269b24d6d3fbfd5` | `BE77C08CC27853F7E2129454B682F15829F88404E6C3A368AEEBEDB3979FB658` |
+| maker approves (ML-DSA-87 intent) | success | `0x4124b9dff6670ca3348e24f4d1b8c9b248f147427f744f87192d011d84414a60` | `7BB91D8C7A89CC3CD71F4D39F00E1C579A0C27460285CF75369F258D22F612ED` |
+| auditor approves (ML-DSA-87 intent) | success | `0xeb1b3761e98665dcdc53a2bc0155397240b5beb6e561560327b3c4dcf528aadb` | `90D73F3E1ABC129FDA54FBBB819B4098A169A8CA2852409EF681C6A06ACFBA07` |
+| operator approves (ML-DSA-87 intent) | success | `0x3d11b1fda5ac21eab92b3035c8358d7a8adacbdcf6ae3db39ebd96c7b441a896` | `D2AEC321D3613453430F5BCD874E34A5C0AD3125EC616DB02BC323C765863A26` |
+| activate v1.3.0 (quorum reached) | success | `0x98cbbbef45217dcdd7d75cbbd53bb52290152ce7b0ea61b9419dbb933cd69d00` | `A9EE12928F6906AD4C176C02D7A01053559776A9EEA5D61970EBFE4F28623446` |
+| robot-1 verifies bundle locally (@qorechain/pqc) and installs (simulated) | valid ML-DSA-87 approvals from roles [0,1,2] + approved on-chain → installed v1.3.0 | — | — |
+| robot-1 requests attestation challenge | success | `0x4862ccfc0fa248ae46aed5fd8754ccb3909579fbca6b9728a810dccda3b870e6` | `86FA892ED3F7FE0104C1ABB2B0CA11AC99ED49E5A8462CD765AF4447EEEF6810` |
+| robot-1 answers challenge (ML-DSA-87 over challenge + v1.3.0) | success | `0x89bb8aa0b60295582cc6188e62693bf05be13fce181a2cc27196aebf8177f2ef` | `A78569B514544E3790278A3B384983287F19F08A8A3AFA08FD0E6BB3E8667F78` |
+| robot-2 verifies bundle locally (@qorechain/pqc) and installs (simulated) | valid ML-DSA-87 approvals from roles [0,1,2] + approved on-chain → installed v1.3.0 | — | — |
+| robot-2 requests attestation challenge | success | `0x2a354b42f529d890d9f67fbbfae59701de8ceb31f0bc95d4e1f534733abf7010` | `36E4EF22CAAD1667D7DBE79D3999E04918BEC3B622705E1206CEF2F234FF6C22` |
+| robot-2 answers challenge (ML-DSA-87 over challenge + v1.3.0) | success | `0xf89f6fb9687ce1972a34d57c4b2c5b960de1220031dadc6620b480e56a95d6cc` | `333C587AC4D67F6BE34A87C35BE72E002C96372A1938012ECDC507316781902B` |
+| robot-3 verifies bundle locally (@qorechain/pqc) and installs (simulated) | valid ML-DSA-87 approvals from roles [0,1,2] + approved on-chain → installed v1.3.0 | — | — |
+| robot-3 requests attestation challenge | success | `0xaae316d5cbe9f0ec20c3baf6e5eed83175dfaad15abda5b8b684377e4b309830` | `5491FABD7C6ECDB68AB39C78E8D3274FE362762C4BCA9ABCFC7E6DD613702B3E` |
+| robot-3 answers challenge (ML-DSA-87 over challenge + v1.3.0) | success | `0xa92560bd0f098ef4c983a0f8a0f2252e807983e4f407dcd4d0f5e4fc418962f2` | `4A135813DF1F7FB436CB7038A5F8BF81D862C30CE4968E5900407E102791FB64` |
+
+**2. Attacker (classical key, no maker ML-DSA key) pushes v1.4**
+
+| Step | Result | EVM tx | Cosmos tx (explorer) |
+|---|---|---|---|
+| attacker proposes v1.4.0 (proposals are open; approval is what matters) | success | `0x52a2aa76fe783968b6f334b7ff8a500a667e94e61e06cca9825c668669f2fdf9` | `2B8B15EF192E047B889B79AD4A7F19C892028400688BCCD5638616823A5E0D48` |
+| attacker activates v1.4.0 with no ML-DSA approvals | **reverted: NoQuorum(0)** | `0x5290a6f0e9c876433758d596e950902e40777e8020843a1d907d3ca8c6b38695` | `355B8EC73A34F535C8BF9702C870D2EF88D9FE337F90F65776682F1A3004950D` |
+| attacker forges a maker approval (maker public key, attacker's signature) | **reverted: InvalidPQSignature** | `0x860272ad4a7ab111f16c9926fea6ef744e81347595354db93472d76e27ff126c` | `D7F95E38E861EBD87A5F39DBF3BAD3FF8DC59EFD0CA04C4D36530FC3942F773A` |
+
+**3. Push old v1.1**
+
+| Step | Result | EVM tx | Cosmos tx (explorer) |
+|---|---|---|---|
+| propose v1.1.0 (older than approved v1.3.0) | **reverted: VersionRollback(1003000, 1001000)** | `0x3bad5a789550ee2a8a0c8cdad2746df70b96db232b99a6fa9bb600edb0f96f65` | `59EC40DC67224C3CEDAE83BAC8AFA8BF07759145513280B13E0ADB1D308105CE` |
+
+**4. Robot replays an old attestation**
+
+| Step | Result | EVM tx | Cosmos tx (explorer) |
+|---|---|---|---|
+| robot-1 requests a fresh challenge | success | `0x24d671e00ccd7c41718719d9117bcf8a26bcd53e3cd1185ea60c7d4cb06c6843` | `4DDF08D7898489168FA8ECFAEA36544CCDE0B7A058889EF17224768FEB8C0172` |
+| robot-1 answers (fresh) | success | `0xc64d31a0c56c43225612eb99d2d18d8e908fdef59797dee5f2d0cbcdcb108a1b` | `D082D87BD476DBD465916EDE0B08A4AEF72689AEE921E1A0A5978FFFA4F8EC4E` |
+| robot-1 replays the SAME signed answer | **reverted: ChallengeUsed** | `0xbcdfccd91ae11a5841449a9d4f7f4274d76a1f1daf62ac46d2eb07fd4381c3f6` | `FF8285ED72670A360EDC22A213552ECF7E06C648A4465F764783479759604E5B` |
+
+**5. Revoked robot requests charging**
+
+| Step | Result | EVM tx | Cosmos tx (explorer) |
+|---|---|---|---|
+| operator revokes robot-3 (ML-DSA-87 intent) | success | `0xbf679e8b53166bf6c1b749c43eb26ff035cb637248c08e9327cafd55498bc757` | `61DA1FBE5B240FD75C4964FC983A161F099500270D43BD3B6AE1CD5F2164F8D9` |
+| robot-3 buys 5 fUSD of charging | **reverted: MachineRevoked** | `0xe426bb594cb4a3ef1748d9aad7db6cc3f11cf37c05b7956458adfbbedae9c48e` | `5FD4A49159D3643F8D529A52D04F9F733144A043D169F7863DEC325312E6C449` |
+
+**6. Healthy robot buys charging**
+
+| Step | Result | EVM tx | Cosmos tx (explorer) |
+|---|---|---|---|
+| robot-1 buys 30 fUSD of charging | success | `0xaf4513f703b6fd24a7472a617a34d2e1c6b2277f1cc60e16dd75532441d4bbfc` | `4DBA84386CB0AA6CCE8EEA87AC0C64C43DE5DBB9259773B420A0A8EFCA500D8A` |
+| charging station received fUSD | +30 fUSD | — | — |
+
+**7. Robot exceeds its daily cap**
+
+| Step | Result | EVM tx | Cosmos tx (explorer) |
+|---|---|---|---|
+| robot-1 buys 25 fUSD more | **reverted: OverDailyCap(30000000, 25000000, 50000000)** | `0x202560322cd3ec1b9a218fe4e1594b468bf2a577b5c5b421010e52a8119a5844` | `24D7FCB4669AA078CB2FDBF283141156FA31128557CA265EFA233F2F75EFC9D5` |
+
+Relayer balance after the run: 97,691,846 uqor.

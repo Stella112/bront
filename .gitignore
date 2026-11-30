@@ -27,3 +27,6 @@ contracts/broadcast/**/dry-run/
 
 # relayer runtime log
 apps/relayer/data/
+
+# simulator runtime state (SIMULATED robots, bundles, runs)
+apps/sim/data/

@@ -30,6 +30,25 @@ importers:
         specifier: 7.0.2
         version: 7.0.2
 
+  apps/sim:
+    dependencies:
+      '@bront/pq':
+        specifier: workspace:*
+        version: link:../../packages/pq
+      '@bront/scripts':
+        specifier: workspace:*
+        version: link:../../scripts
+      viem:
+        specifier: 2.58.8
+        version: 2.58.8(typescript@7.0.2)
+    devDependencies:
+      '@types/node':
+        specifier: 26.6.11
+        version: 26.6.11
+      typescript:
+        specifier: 7.0.2
+        version: 7.0.2
+
   packages/pq:
     dependencies:
       '@qorechain/pqc':
