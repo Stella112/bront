@@ -107,3 +107,45 @@ Not done or risky: <honest list>
 Next: <next task from the plan>
 Needs Maris: <decision or action, or "nothing">
 ```
+
+## 8. Change order 1 (30 Nov): real machines on a VPS, no simulator, upgrades
+
+Pasted by Maris into the running session; copied verbatim. It overrides anything earlier that conflicts.
+
+### 8.1 Remove the simulator
+- Phase P4 "Simulator" is cancelled. Delete apps/sim if it exists. No simulated robots anywhere in code, UI, README or video.
+- Replace it with two real machines: a machine agent running on a VPS, and a machine page running on Maris's phone.
+
+### 8.2 New P4: machine agent on the VPS (apps/agent)
+- A Node/TS service. One process = one machine, with its own ML-DSA-87 key in a git-ignored .env on the VPS. Present it as an edge compute node, not a robot.
+- Real software attestation: the agent hashes its own built artifact (dist/ bundle) at start-up. That hash is its manifestHash; its version comes from package.json. It attests to exactly what it is running.
+- Loop: request challenge → sign attestation → every N minutes (.env, default 10) pay a registered service provider for a service through MachineWallet.payService, inside its daily cap. Log every tx hash to agent.log and expose GET /status (machine id, version, last attestation, spend today, last 20 tx hashes).
+- Run 2 agents on the VPS. Keep amounts tiny so faucet limits are never hit.
+- scripts/vps/deploy.sh: rsync, pnpm install --frozen-lockfile, build, install systemd units with Restart=always. Also run the relayer on the VPS and a systemd timer that renews the EVM window every 5 hours.
+- Firewall: only the relayer API and /status are public. No key ever leaves the VPS.
+
+Exit criteria: both agents have run unattended for 2+ hours with attestations and payments on the explorer; tx hashes in DEPLOYMENTS.md.
+
+### 8.3 New P4b: phone machine page (apps/web/machine)
+- Opens on a phone (normal browser and QoreX dApp browser). Generates an ML-DSA key in the browser (testnet only, stored locally), shows a QR the maker approves from the dashboard to register it, then answers challenges and pays for a service with one tap.
+- Used live in the video: the operator revokes the phone mid-demo, and the next payment is refused on-chain.
+
+### 8.4 Killer demo: unapproved update
+Deploy agent version vN+1 to the VPS without approval. Its next attestation reverts (firmware not approved) and payments stop. Approve vN+1 with 2-of-3 signatures; the agent resumes by itself. Script it as scripts/demo/unapproved-update.sh and show it in the video.
+
+### 8.5 Upgrades (from reviewing other fest entries)
+1. Fail closed. If the 0x0A01 precompile returns empty data or is inactive, revert. Add a test.
+2. Classical control contract. Deploy ClassicalMachineWallet that trusts msg.sender only. Show a stolen classical key draining it while BRONT's wallet refuses the same attack. Both on testnet, side by side on the dashboard, with tx hashes. Label it clearly as a deliberately weak control.
+3. Native spending rules: VERIFY. Spike whether x/abstractaccount spending rules (used by another entry via @qorechain/sdk 0.14) can cap the relayer's own gas account. If yes, add them as a second layer under the contract caps.
+4. Hybrid ML-DSA-87 Cosmos transactions via @qorechain/sdk for key registration and window renewal, so BRONT uses the chain's native PQ transactions, not only pqcVerify.
+5. QoreScan CBOM: run npx @qorechain/qorescan scan --network testnet --out cbom.json (VERIFY the command), commit cbom.json and summarise it in the README.
+6. Judge kit: npm run judge checks every claim against the live chain (contracts deployed, keys registered, the latest agent attestation is fresh, each refusal tx reverted for the stated reason) and prints PASS/FAIL. Add EVIDENCE.md mapping each category requirement to a tx hash or file.
+7. "Try it in 5 minutes" at the top of the README: open the live dashboard (Vercel), watch the VPS machines live, open the phone page, trigger a refusal.
+8. Docs: THREAT_MODEL.md, LIMITS.md (honest limits: classical EVM lane, testnet-only precompiles, no real hardware root of trust), MESSAGE_FORMAT.md (exact signed byte layout).
+9. CI: GitHub Actions running forge test and the TS tests on every push; badge in README.
+10. Reference: official workshop apps at https://github.com/qorechain/build-before-qday (credit anything adapted).
+
+RedZone (Post-Quantum dApp) is a crash-test arena for AI robots. Keep BRONT clearly different: fleet trust, firmware approval and machine payments. Credit only its relayer pattern.
+
+### 8.6 Order of work from now
+P4 VPS agent → P4b phone page → 8.4 demo → P5 dashboard → 8.5 items 1, 2, 6, 7, 8, 9 → P6 QCAIA ×2 → 8.5 items 3, 4, 5 if time → P7 submission pack. Report after each step in the section 6 format.
