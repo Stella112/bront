@@ -13,7 +13,7 @@
 2. **Watch a machine live:** [/agents/1/status](https://bront.38-49-209-149.sslip.io/agents/1/status) · [/agents/2/status](https://bront.38-49-209-149.sslip.io/agents/2/status). This shows the build it runs (manifest hash), whether that build is approved on-chain, its last attestation and payment, and its last 20 tx hashes.
 3. **Make your phone a machine:** open **https://bront.38-49-209-149.sslip.io/machine**. Your phone generates an ML-DSA-87 key in the browser and shows a QR code. Once the maker approves it on the dashboard, tap *Attest* and *Pay*.
 4. **Trigger a refusal:** on the dashboard, press any "Try a refusal" button. Each one is a **real reverted transaction** on Diana, shown with its decoded contract error and an explorer link.
-5. **Check everything yourself:** `pnpm install && pnpm build && pnpm judge`. It prints PASS/FAIL for every claim against the live chain (last run: **21/21 PASS**). Every hash is listed in [EVIDENCE.md](EVIDENCE.md).
+5. **Check everything yourself:** `pnpm install && pnpm build && pnpm judge`. It prints PASS/FAIL for every claim against the live chain (last run: **25/25 PASS**). Every hash is listed in [EVIDENCE.md](EVIDENCE.md).
 
 ![BRONT dashboard, live](docs/screenshots/dashboard-v2-live.jpg)
 
@@ -90,7 +90,7 @@ flowchart LR
 |---|---|---|
 | Maker + auditor approve agent build v1.0.0 (2-of-3 ML-DSA-87) | approved; agents attest and pay | [EVIDENCE.md](EVIDENCE.md) |
 | Agents run a build **before** it is approved | `FirmwareNotApproved` (attest), `AttestationStale` (pay) | EVIDENCE |
-| **Killer demo:** ship an unapproved update to the VPS ([script](scripts/demo/unapproved-update.sh)) | attestation `FirmwareNotApproved`, payment `FirmwareMismatch`; after 2-of-3 approval the agents resume by themselves | EVIDENCE |
+| **Killer demo:** ship an unapproved update (v1.1.0) to the VPS ([script](scripts/demo/unapproved-update.sh)) | attestation `FirmwareNotApproved`, payment `FirmwareMismatch` on both agents; after 2-of-3 approval they resumed **by themselves** on the next cycle. Then v1.2.0 was approved *before* deploy: zero downtime. | [EVIDENCE.md § Killer demo](EVIDENCE.md#killer-demo-an-unapproved-update-change-order-84-30-nov-2026-22022219-utc) |
 | Attacker with only a classical key pushes a release | `NoQuorum`; forged maker approval `InvalidPQSignature` | EVIDENCE |
 | Push an older version | `VersionRollback` | EVIDENCE |
 | Replay a real attestation copied from the chain | `ChallengeUsed` | EVIDENCE |

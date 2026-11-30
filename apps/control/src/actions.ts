@@ -144,8 +144,9 @@ export async function demoReplay(): Promise<Step[]> {
   const head = await publicClient.getBlockNumber();
   const ev = (ABI.Attestation as any[]).find((x) => x.type === "event" && x.name === "Attested");
   let logs: any[] = [];
-  for (let span = 2_000n; span <= 64_000n && logs.length === 0; span *= 4n) {
-    logs = await publicClient.getLogs({ address: dep.contracts.Attestation as Address, event: ev, fromBlock: head > span ? head - span : 0n, toBlock: head });
+  // Diana's RPC rejects eth_getLogs ranges above ~10k blocks: scan backwards in 9,000-block chunks
+  for (let to = head; logs.length === 0 && to > 0n && head - to < 90_000n; to -= 9_000n) {
+    logs = await publicClient.getLogs({ address: dep.contracts.Attestation as Address, event: ev, fromBlock: to > 9_000n ? to - 8_999n : 0n, toBlock: to });
   }
   // newest attestation of a machine that is still ACTIVE (a revoked machine is refused earlier: MachineRevoked)
   let last: any;

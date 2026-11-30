@@ -157,3 +157,16 @@ Helpers: spikes/chain.mjs (EthNativeSigner + cosmjs StargateClient 0.39.0 as bro
 - **CI** (.github/workflows/ci.yml): first run green — forge build + test; pnpm install, all TS builds incl. `next build`; relayer node tests.
 - **QoreScan CBOM:** `npx @qorechain/qorescan@0.1.0 scan --network testnet --address qor17pyy… --solidity contracts/src --tls bront.38-49-209-149.sslip.io:443 --out evidence/cbom.json` → CycloneDX 1.6, 24 components (ML-DSA-87; TLS 1.3 X25519MLKEM768; classical secp256k1 + web-PKI certs flagged).
 - **Spike 8.5-3 (spending rules):** documented in OPEN_QUESTIONS Q8 — rules bind linked authenticators via MsgExecuteEVM, not the relayer's root EVM key; not built.
+
+## 2026-11-30 — Killer demo (change order 8.4) + approved update path — real, on-chain
+- Maris: "Run it now" (accepting that the agents' 2 h unattended clock restarts).
+- First attempt: SSH to the VPS timed out before anything shipped (VPS untouched; agents stayed on v1.0.0). Second attempt `bash scripts/demo/unapproved-update.sh 1.1.0`:
+  - v1.1.0 (release note changed → real new build, manifest 0x08be69a1…49e7) deployed WITHOUT approval.
+  - agent-1: submitAttestation **reverted FirmwareNotApproved** (0x348a8391…), payService **reverted FirmwareMismatch** (0x2e883b70…); agent-2: 0xe5fe0e39… / 0xa34049c0… (same errors).
+  - maker + auditor approved v1.1.0 2-of-3 (Cosmos 94CCDFE8…, 610C2D93…, 4646153F…, AF018736…).
+  - The script's final polling loop failed on another SSH timeout; checked via the public HTTPS status instead: both agents **resumed by themselves** at their 22:18 cycle — attest + pay success (agent-1 0x970607cc… / 0x5767e6d9…, agent-2 0x5e78512d… / 0x07c0c974…).
+- Bug found: local release verification failed "Missing or invalid parameters" — Diana's RPC rejects eth_getLogs ranges > ~10k blocks (tested: 5k/10k ok, 20k/60k error). Fixed in agent + control (9,000-block chunks).
+- **Reproducible builds checked:** locally built v1.1.0 dist hashed to exactly the VPS manifest 0x08be69a1…49e7. So v1.2.0 (the fix) was **approved before deploy**: manifest 0x0b272770…eec0 approved 2-of-3 (Cosmos 6D7AD195…, 84474B5A…, 9CEF67DB…, 7F93AEE7…), then deployed → both agents attested + paid on the first cycle (zero downtime); agent-2 `localReleaseVerification.ok=true` ("2-of-3 ML-DSA-87 approvals verified locally with @qorechain/pqc", maker+auditor, release 4). agent-1's first local check still errored once at start-up; it retries each cycle (to confirm).
+- deploy.sh / demo script: SSH connect timeout + 4 attempts per connection.
+- evidence/refusals.json +4 (FirmwareNotApproved ×2, FirmwareMismatch ×2). `pnpm judge` → **25/25 PASS** (FirmwareMismatch re-derived by replay).
+- Agents restarted 22:21 UTC on v1.2.0; the 2 h unattended window now ends ≈ 00:21 UTC.

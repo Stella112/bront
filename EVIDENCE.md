@@ -27,7 +27,7 @@ Contracts (v2): see [deployments/diana.json](deployments/diana.json) and [DEPLOY
 
 ## Every refusal is a real reverted transaction
 
-These come from [evidence/refusals.json](evidence/refusals.json). `pnpm judge` re-derived each reason from the chain (21/21 PASS, 30 Nov 2026).
+These come from [evidence/refusals.json](evidence/refusals.json). `pnpm judge` re-derived each reason from the chain (25/25 PASS, 30 Nov 2026).
 
 | Refusal | Contract error | Explorer (Testnet) | EVM tx |
 |---|---|---|---|
@@ -48,3 +48,19 @@ These come from [evidence/refusals.json](evidence/refusals.json). `pnpm judge` r
 |---|---|
 | `ClassicalMachineWallet` (deliberately weak, trusts msg.sender) | **drained**: [`B42F8D9FC7…`](https://explore.qore.network/tx/B42F8D9FC7F7E36DAB48D44FDF9C3A0FCBA12898A4027EF5235A202CE743410B) |
 | BRONT `MachineWallet` (same key forges the operator's signature) | **refused**, `InvalidPQSignature` (table above) |
+
+## Killer demo: an unapproved update (change order 8.4), 30 Nov 2026 22:02–22:19 UTC
+
+`scripts/demo/unapproved-update.sh 1.1.0` shipped agent v1.1.0 (a real code change, manifest `0x08be69a1…49e7`) to the VPS **without approval**:
+
+| Step | Result | EVM tx |
+|---|---|---|
+| agent-1 attests v1.1.0 | **reverted `FirmwareNotApproved`** | `0x348a8391b19b1580532a5593fd24c95ea3140a0b73c0276095aa769843d8254e` |
+| agent-1 pays (running v1.1.0, attested v1.0.0) | **reverted `FirmwareMismatch`** | `0x2e883b7068ffe70a24764fbc35e1b35ccf34e85920cb8b380021f4ae58a14b9e` |
+| agent-2 attests v1.1.0 | **reverted `FirmwareNotApproved`** | `0xe5fe0e391fd137903b37a56fa28d371791044099d1b43c32130c292c53debd2b` |
+| agent-2 pays | **reverted `FirmwareMismatch`** | `0xa34049c08320ed68b46de11c64268544a12d8f72934ecad15007154759dd5c56` |
+| maker + auditor approve v1.1.0 (2-of-3 ML-DSA-87) | success: propose [`94CCDFE811…`](https://explore.qore.network/tx/94CCDFE8110C0D424A4B0670B2BA02F0A92597537EE9DE7B87ED4F06857F1540) · maker [`610C2D9395…`](https://explore.qore.network/tx/610C2D93954D0C0A644925A32109976B0F4C4D16A59F90ACFBC226C46F1BF665) · auditor [`4646153F82…`](https://explore.qore.network/tx/4646153F82F65208B3E02F2CE9BE4B12C0A557A68C7BD877885180BA2B43B263) · activate [`AF0187361C…`](https://explore.qore.network/tx/AF0187361C74176A0E6007BA43232FFB8256C68DCBFB44929A14EB1A304A5F2A) | |
+| agent-1 resumes **by itself** at its next cycle (22:18:56) | attest success, pay success | `0x970607ccd5de393ca02a11773c341ae463f008b5b1dbe23927a5fae29aeb8bed`, `0x5767e6d92fe754a72b8a331d9f5f05f8d5c3266ff4624a11abe275b45704b0cb` |
+| agent-2 resumes by itself (22:18:58) | attest success, pay success | `0x5e78512dd67dafa6b5845efcb915271969712c7f809fb5988bd5de493e55a3f1`, `0x07c0c974ea59ed17fcf1714deea59aa2c633593c55b9fbe966953b4af91ab916` |
+
+**The right way, for contrast: approve first, then deploy (zero downtime).** v1.2.0 was built locally (builds are reproducible: the local and VPS v1.1.0 manifests matched exactly), its manifest `0x0b272770…eec0` was approved 2-of-3 ([`6D7AD19567…`](https://explore.qore.network/tx/6D7AD195671A29AA2A249ABFD5C2C229FADCD0F72AC08289FC50A572B2CD54A8), [`84474B5A5C…`](https://explore.qore.network/tx/84474B5A5CFE0CC5E19D0057822115761064BD06F1C2C7FA38C9517F8FC39DBB), [`9CEF67DBA6…`](https://explore.qore.network/tx/9CEF67DBA61C6E91515C6799768AC4F64C60E3C1C5C44F0FDA5E49C6EFF73A3C), [`7F93AEE742…`](https://explore.qore.network/tx/7F93AEE74209A9B8C63BC0E4DFF91BE1087407768F20E3E6CBEBE2624FF40F23)) and then deployed. Both agents attested and paid on the first cycle (agent-1 `0xee2a8148…5fca` / `0xdc95cef8…b16a`, agent-2 `0x066ab8f6…e57a` / `0x8bdbe4f4…5a6b`), and agent-2 reported *"2-of-3 ML-DSA-87 approvals verified locally with @qorechain/pqc"* (maker + auditor, release 4).

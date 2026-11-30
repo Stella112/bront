@@ -13,9 +13,9 @@
 | AI_USAGE.md | ✅ | [AI_USAGE.md](../AI_USAGE.md) |
 | "Built and live on testnet" vs "Future integration" | ✅ | README |
 | Category: scoped window · pqcVerify · 2-stage audit · Foundry tests | ✅ ✅ ⏳ ✅ | [EVIDENCE.md](../EVIDENCE.md) |
-| Change order: real VPS machines (2h+ unattended) | ⏳ running | agents up since 30 Nov 21:31 UTC; check at 23:31 |
+| Change order: real VPS machines (2h+ unattended) | ⏳ running | agents restarted 30 Nov 22:21 UTC on v1.2.0 (killer demo); check after 00:21 UTC |
 | Change order: phone page, revoke → on-chain refusal | ✅ | screenshot docs/screenshots/phone-revoked-payment-refused.jpg; redo live on Maris's phone for the video |
-| Change order: killer demo (unapproved update) | ⏳ | `scripts/demo/unapproved-update.sh 1.1.0` — after the 2h run |
-| Change order: classical control contract, judge kit, EVIDENCE, THREAT_MODEL, LIMITS, MESSAGE_FORMAT, CI | ✅ | `pnpm judge` 21/21 PASS · CI green |
+| Change order: killer demo (unapproved update) | ✅ | v1.1.0 refused (FirmwareNotApproved + FirmwareMismatch), approved 2-of-3, agents resumed by themselves; v1.2.0 approved before deploy (EVIDENCE.md) |
+| Change order: classical control contract, judge kit, EVIDENCE, THREAT_MODEL, LIMITS, MESSAGE_FORMAT, CI | ✅ | `pnpm judge` 25/25 PASS · CI green |
 | Change order (if time): QoreScan CBOM | ✅ | evidence/cbom.json + README summary |
 | Change order (if time): native spending rules spike | ✅ spiked, not built | OPEN_QUESTIONS Q8 (rules bind linked authenticators via MsgExecuteEVM, not the relayer root key) |

@@ -123,23 +123,32 @@ async function freshNonce(c: "MachineWallet", signer: Hex): Promise<bigint> {
 import { decodeFunctionData, parseAbiItem } from "viem";
 import { encodeApproveRelease, verify } from "@bront/pq";
 const localCheck = { ok: false, roles: [] as string[], releaseId: null as null | string, checkedAt: "", reason: "" };
+/** Diana's RPC rejects eth_getLogs ranges above ~10k blocks ("Missing or invalid parameters", tested 30 Nov):
+ *  scan backwards in 9,000-block chunks (up to `maxBack`). */
+async function getLogsChunked(q: any, maxBack = 120_000n): Promise<any[]> {
+  const head = await publicClient.getBlockNumber();
+  const out: any[] = [];
+  for (let to = head; to + maxBack > head && to > 0n; to -= 9_000n) {
+    const from = to > 9_000n ? to - 8_999n : 0n;
+    out.unshift(...(await publicClient.getLogs({ ...q, fromBlock: from, toBlock: to })));
+  }
+  return out;
+}
 async function verifyReleaseLocally() {
   const ROLE_NAMES = ["maker", "auditor", "operator"];
   try {
-    const head = await publicClient.getBlockNumber();
-    const from = head > 60_000n ? head - 60_000n : 0n;
-    const proposed = await publicClient.getLogs({
+    const proposed = await getLogsChunked({
       address: dep.contracts.ReleaseRegistry as Address,
       event: parseAbiItem("event ReleaseProposed(uint256 indexed releaseId, bytes32 indexed deviceClass, uint32 version, bytes32 manifestHash)"),
-      args: { deviceClass: DEVICE_CLASS }, fromBlock: from, toBlock: head,
+      args: { deviceClass: DEVICE_CLASS },
     });
     const mine = proposed.filter((l) => Number(l.args.version) === VERSION && String(l.args.manifestHash).toLowerCase() === MANIFEST.toLowerCase());
     if (!mine.length) return Object.assign(localCheck, { ok: false, roles: [], releaseId: null, checkedAt: new Date().toISOString(), reason: "no release proposed for this exact build" });
     const releaseId = mine[mine.length - 1].args.releaseId!;
-    const added = await publicClient.getLogs({
+    const added = await getLogsChunked({
       address: dep.contracts.ReleaseRegistry as Address,
       event: parseAbiItem("event ReleaseApprovalAdded(uint256 indexed releaseId, uint8 indexed role)"),
-      args: { releaseId }, fromBlock: from, toBlock: head,
+      args: { releaseId },
     });
     const roleHashes = await Promise.all([0n, 1n, 2n].map((r) => read<Hex>("ReleaseRegistry", "roleKeyHash", [r])));
     const valid = new Set<number>();

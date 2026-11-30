@@ -68,5 +68,29 @@
     "evmHash": "0xc1815ecbb8c9b89bf0201f5c04dd71a843ccb40711e6e122c6073c0d18549a42",
     "cosmosHash": "E7CDA1828E5CA43A6324EAF3902A7F1F3D4276A92EC47A46E81E15C80A712AD0",
     "expectedError": "ChallengeUsed"
+  },
+  {
+    "name": "killer demo: agent-1 attests UNAPPROVED v1.1.0 build",
+    "action": "submitAttestation",
+    "evmHash": "0x348a8391b19b1580532a5593fd24c95ea3140a0b73c0276095aa769843d8254e",
+    "expectedError": "FirmwareNotApproved"
+  },
+  {
+    "name": "killer demo: agent-1 pays while running v1.1.0 but attested v1.0.0",
+    "action": "payService",
+    "evmHash": "0x2e883b7068ffe70a24764fbc35e1b35ccf34e85920cb8b380021f4ae58a14b9e",
+    "expectedError": "FirmwareMismatch"
+  },
+  {
+    "name": "killer demo: agent-2 attests UNAPPROVED v1.1.0 build",
+    "action": "submitAttestation",
+    "evmHash": "0xe5fe0e391fd137903b37a56fa28d371791044099d1b43c32130c292c53debd2b",
+    "expectedError": "FirmwareNotApproved"
+  },
+  {
+    "name": "killer demo: agent-2 pays while running v1.1.0 but attested v1.0.0",
+    "action": "payService",
+    "evmHash": "0xa34049c08320ed68b46de11c64268544a12d8f72934ecad15007154759dd5c56",
+    "expectedError": "FirmwareMismatch"
   }
 ]

@@ -15,7 +15,7 @@ HOST="${BRONT_VPS:-hbar-vps}"
 cd "$(dirname "$0")/../.."
 
 j() { node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{const j=JSON.parse(s);console.log($1)})"; }
-status() { ssh "$HOST" "curl -s http://127.0.0.1:$1/status"; }
+status() { ssh -o ConnectTimeout=20 -o ConnectionAttempts=4 "$HOST" "curl -s http://127.0.0.1:$1/status"; }
 
 echo "== 1. build agent v$NEW (unapproved) =="
 node -e "const f='apps/agent/package.json';const p=require('./'+f);p.version='$NEW';require('fs').writeFileSync(f,JSON.stringify(p,null,2)+'\n')"
@@ -34,7 +34,7 @@ for p in 8811 8812; do status $p | j "'agent :$p attestation: '+JSON.stringify(j
 MANIFEST=$(status 8811 | j "j.running.manifestHash")
 
 echo "== 4. maker + auditor approve v$NEW for manifest $MANIFEST (2-of-3, ML-DSA-87) =="
-ssh "$HOST" "curl -s -m 400 -X POST -H 'content-type: application/json' -d '{\"deviceClass\":\"bront-edge-node\",\"version\":\"$NEW\",\"manifestHash\":\"$MANIFEST\"}' http://127.0.0.1:8791/release/approve" \
+ssh -o ConnectTimeout=20 -o ConnectionAttempts=4 "$HOST" "curl -s -m 400 -X POST -H 'content-type: application/json' -d '{\"deviceClass\":\"bront-edge-node\",\"version\":\"$NEW\",\"manifestHash\":\"$MANIFEST\"}' http://127.0.0.1:8791/release/approve" \
   | j "j.steps.map(x=>(x.ok?'  ✓ ':'  ✗ ')+x.title+' | '+x.status+' | '+(x.explorerUrl||'')).join('\n')"
 
 echo "== 5. waiting for the agents to resume by themselves (next 15-min cycle) =="
