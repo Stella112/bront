@@ -3,11 +3,10 @@
   "private": true,
   "license": "MIT",
   "scripts": {
-    "build": "pnpm -C packages/pq build && pnpm -C scripts build && pnpm -C apps/relayer build && pnpm -C apps/sim build && pnpm -C apps/web build",
-    "demo": "pnpm -C apps/sim demo",
-    "test": "pnpm -C apps/relayer build && pnpm -C apps/relayer test && pnpm -C apps/sim build && pnpm -C apps/sim test",
-    "relayer": "node apps/relayer/dist/src/server.js",
-    "control": "node apps/sim/dist/src/control.js",
-    "web": "pnpm -C apps/web dev"
+    "build": "pnpm -C packages/pq build && pnpm -C scripts build && pnpm -C apps/relayer build && pnpm -C apps/control build && pnpm -C apps/agent build && pnpm -C apps/web build",
+    "test": "cd contracts && forge test && cd .. && pnpm -C apps/relayer build && pnpm -C apps/relayer test",
+    "demo": "node scripts/dist/demo.js",
+    "judge": "node scripts/dist/judge.js",
+    "deploy:vps": "bash scripts/vps/deploy.sh --web"
   }
 }

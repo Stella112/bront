@@ -5,11 +5,14 @@
 #   - pnpm install --frozen-lockfile, builds, creates the 2 agent identities (ML-DSA-87 seeds generated ON the VPS)
 #   - installs systemd units (Restart=always) + the 5-hourly window-renewal timer
 #   - appends ONE Caddy site block (backup + `caddy validate` first; rollback on failure). Never touches ufw or other sites.
-# Usage: scripts/vps/deploy.sh [--web]      (--web also builds and runs the Next.js dashboard)
+# Usage: scripts/vps/deploy.sh [--web] [--no-agent-restart]
+#   --web               also build + run the Next.js dashboard
+#   --no-agent-restart  do not rebuild/restart the machine agents (keeps their running build + uptime)
 set -euo pipefail
 HOST="${BRONT_VPS:-hbar-vps}"
 DEST=/opt/bront
-WEB=0; [ "${1:-}" = "--web" ] && WEB=1
+WEB=0; AGENTS=1
+for a in "$@"; do case "$a" in --web) WEB=1;; --no-agent-restart) AGENTS=0;; esac; done
 cd "$(dirname "$0")/../.."
 
 echo "==> shipping code to $HOST:$DEST"
@@ -18,6 +21,7 @@ tar -czf - \
   --exclude=apps/agent/env --exclude=apps/control/control.env --exclude=apps/web/.next \
   --exclude=contracts/lib --exclude=contracts/cache --exclude=contracts/broadcast --exclude='*.tsbuildinfo' \
   --exclude=apps/sim/data --exclude=spikes/node_modules \
+  $( [ $AGENTS = 0 ] && echo '--exclude=apps/agent' ) \
   . | ssh "$HOST" "mkdir -p $DEST && tar -xzf - -C $DEST"
 
 echo "==> secrets (copied only if missing; never printed)"
@@ -28,7 +32,7 @@ ssh "$HOST" "test -f $DEST/apps/control/control.env" || ssh "$HOST" "umask 077; 
 echo "==> install + build on the VPS"
 ssh "$HOST" "cd $DEST && pnpm install --frozen-lockfile --reporter=silent \
   && pnpm -C packages/pq build && pnpm -C scripts build && pnpm -C apps/relayer build \
-  && pnpm -C apps/control build && pnpm -C apps/agent build $( [ $WEB = 1 ] && echo '&& NEXT_PUBLIC_CONTROL_URL=/api/control NEXT_PUBLIC_RELAYER_URL=/api/relayer pnpm -C apps/web build' )"
+  && pnpm -C apps/control build $( [ $AGENTS = 1 ] && echo '&& pnpm -C apps/agent build' ) $( [ $WEB = 1 ] && echo '&& NEXT_PUBLIC_CONTROL_URL=/api/control NEXT_PUBLIC_RELAYER_URL=/api/relayer pnpm -C apps/web build' )"
 
 echo "==> agent identities (ML-DSA-87 keys generated on the VPS; only public data printed)"
 ssh "$HOST" "cd $DEST && node apps/agent/dist/src/agent.js init agent-1 8811 && node apps/agent/dist/src/agent.js init agent-2 8812"
@@ -37,7 +41,7 @@ echo "==> systemd"
 ssh "$HOST" "cp $DEST/scripts/vps/systemd/* /etc/systemd/system/ && systemctl daemon-reload \
   && systemctl enable --now bront-relayer bront-control bront-window-renew.timer \
   && systemctl restart bront-relayer bront-control \
-  && systemctl enable bront-agent@agent-1 bront-agent@agent-2 && systemctl restart bront-agent@agent-1 bront-agent@agent-2 \
+  && systemctl enable bront-agent@agent-1 bront-agent@agent-2 $( [ $AGENTS = 1 ] && echo '&& systemctl restart bront-agent@agent-1 bront-agent@agent-2' ) \
   $( [ $WEB = 1 ] && echo '&& systemctl enable bront-web && systemctl restart bront-web' )"
 
 echo "==> caddy (one site block, validated)"

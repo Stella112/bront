@@ -19,7 +19,8 @@ import { concat, keccak256, toBytes, toHex, type Address, type Hex } from "viem"
 import {
   encodeAttest, encodeMachinePoP, encodePayService, keyFromSeed, keyHash, pubHex, sign, versionToUint, type PQKey,
 } from "@bront/pq";
-import { ABI, loadDeployment, publicClient, explorerTx } from "@bront/scripts";
+import { ABI, loadDeployment, publicClient } from "@bront/scripts";
+import { RELEASE_NOTE } from "./release.js";
 
 const ROOT = fileURLToPath(new URL("../../", import.meta.url)); // apps/agent/
 const DIST = join(ROOT, "dist");
@@ -115,6 +116,50 @@ async function freshNonce(c: "MachineWallet", signer: Hex): Promise<bigint> {
   for (let n = BigInt(Date.now()); ; n++) if (!(await read<boolean>(c, "nonceUsed", [signer, n]))) return n;
 }
 
+// ------------------------------------------------------------------ local verification of OUR release (verifier client)
+// The machine does not just trust the contract: it fetches the approveRelease transactions for the release it
+// runs, re-encodes each approval message and verifies every ML-DSA-87 signature LOCALLY with @qorechain/pqc
+// (via @bront/pq), checking each signer against the on-chain role key hash. Needs 2 distinct valid roles.
+import { decodeFunctionData, parseAbiItem } from "viem";
+import { encodeApproveRelease, verify } from "@bront/pq";
+const localCheck = { ok: false, roles: [] as string[], releaseId: null as null | string, checkedAt: "", reason: "" };
+async function verifyReleaseLocally() {
+  const ROLE_NAMES = ["maker", "auditor", "operator"];
+  try {
+    const head = await publicClient.getBlockNumber();
+    const from = head > 60_000n ? head - 60_000n : 0n;
+    const proposed = await publicClient.getLogs({
+      address: dep.contracts.ReleaseRegistry as Address,
+      event: parseAbiItem("event ReleaseProposed(uint256 indexed releaseId, bytes32 indexed deviceClass, uint32 version, bytes32 manifestHash)"),
+      args: { deviceClass: DEVICE_CLASS }, fromBlock: from, toBlock: head,
+    });
+    const mine = proposed.filter((l) => Number(l.args.version) === VERSION && String(l.args.manifestHash).toLowerCase() === MANIFEST.toLowerCase());
+    if (!mine.length) return Object.assign(localCheck, { ok: false, roles: [], releaseId: null, checkedAt: new Date().toISOString(), reason: "no release proposed for this exact build" });
+    const releaseId = mine[mine.length - 1].args.releaseId!;
+    const added = await publicClient.getLogs({
+      address: dep.contracts.ReleaseRegistry as Address,
+      event: parseAbiItem("event ReleaseApprovalAdded(uint256 indexed releaseId, uint8 indexed role)"),
+      args: { releaseId }, fromBlock: from, toBlock: head,
+    });
+    const roleHashes = await Promise.all([0n, 1n, 2n].map((r) => read<Hex>("ReleaseRegistry", "roleKeyHash", [r])));
+    const valid = new Set<number>();
+    for (const l of added) {
+      const tx = await publicClient.getTransaction({ hash: l.transactionHash! });
+      const { args } = decodeFunctionData({ abi: ABI.ReleaseRegistry, data: tx.input }) as { args: readonly unknown[] };
+      const [rid, role, pubkey, nonce, deadline, sig] = args as [bigint, number, Hex, bigint, bigint, Hex];
+      const msg = encodeApproveRelease(dom("ReleaseRegistry"), { releaseId: rid, deviceClass: DEVICE_CLASS, version: VERSION, manifestHash: MANIFEST, role: Number(role), nonce, deadline });
+      if (keccak256(pubkey).toLowerCase() === roleHashes[Number(role)].toLowerCase() && verify(pubkey, msg, sig)) valid.add(Number(role));
+    }
+    Object.assign(localCheck, {
+      ok: valid.size >= 2, roles: [...valid].sort().map((r) => ROLE_NAMES[r]), releaseId: releaseId.toString(), checkedAt: new Date().toISOString(),
+      reason: valid.size >= 2 ? "2-of-3 ML-DSA-87 approvals verified locally with @qorechain/pqc" : `only ${valid.size} valid role approval(s)`,
+    });
+  } catch (e) {
+    Object.assign(localCheck, { ok: false, checkedAt: new Date().toISOString(), reason: "check failed: " + String((e as Error).message).split("\n")[0] });
+  }
+  log({ action: "local-release-verification", ...localCheck });
+}
+
 // ------------------------------------------------------------------ registration (maker credential via control service)
 async function ensureRegistered() {
   for (;;) {
@@ -171,6 +216,7 @@ async function cycle() {
       log({ action: "cycle", note: "machine is revoked; not acting" });
       return;
     }
+    if (!localCheck.ok) await verifyReleaseLocally(); // re-check until our build is verified locally
     await attest();
     await pay(PAY_AMOUNT); // even when attestation was refused: the chain must refuse the payment too
   } catch (e) {
@@ -192,7 +238,8 @@ async function statusJson() {
   const approved = await read<Hex>("ReleaseRegistry", "approvedManifest", [DEVICE_CLASS, VERSION]);
   return {
     machine: NAME, kind: "edge compute node (VPS)", machineId: MACHINE_ID, keyHash: keyHash(KEY),
-    running: { version: pkg.version, versionUint: VERSION, manifestHash: MANIFEST, approvedOnChain: approved.toLowerCase() === MANIFEST.toLowerCase() },
+    running: { version: pkg.version, versionUint: VERSION, manifestHash: MANIFEST, releaseNote: RELEASE_NOTE, approvedOnChain: approved.toLowerCase() === MANIFEST.toLowerCase() },
+    localReleaseVerification: localCheck,
     onChain: {
       registered: m.registered, revoked: m.revoked,
       attestedVersion: Number(fw), lastAttestationUnix: Number(fresh),
