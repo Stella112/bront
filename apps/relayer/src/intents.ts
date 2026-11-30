@@ -31,8 +31,16 @@ export const ACTIONS = {
   submitAttestation: "Attestation",
   setPolicy: "MachineWallet",
   payService: "MachineWallet",
+  /** Funding a machine (local callers only): approve the EXACT amount, then deposit. */
+  approve: "fUSD",
+  deposit: "MachineWallet",
+  /** DELIBERATELY WEAK control contract: the relayer's classical key IS its owner (the "stolen key" demo). */
+  withdraw: "ClassicalMachineWallet",
 } as const;
 export type Action = keyof typeof ACTIONS;
+
+/** What a PUBLIC caller (internet, via Caddy) may submit: a machine's own signed actions, never forced. */
+export const PUBLIC_ACTIONS = new Set<Action>(["requestChallenge", "submitAttestation", "payService"]);
 
 /** Gas used when deliberately submitting an intent that simulation says will revert (real on-chain refusal). */
 export const FORCED_GAS = 900_000n;
@@ -118,9 +126,16 @@ function logIntent(entry: Record<string, unknown>) {
   appendFileSync(new URL("intents.jsonl", LOG_DIR), JSON.stringify({ at: new Date().toISOString(), ...entry }, (_k, v) => (typeof v === "bigint" ? v.toString() : v)) + "\n");
 }
 
-export async function submitIntent(body: { action?: string; args?: unknown; submitIfReverts?: boolean }): Promise<IntentResult> {
+export async function submitIntent(
+  body: { action?: string; args?: unknown; submitIfReverts?: boolean },
+  opts: { public?: boolean } = {},
+): Promise<IntentResult> {
   const action = body.action as Action;
   if (!action || !(action in ACTIONS)) throw new IntentError(400, { error: "unknown action", allowed: Object.keys(ACTIONS) });
+  if (opts.public) {
+    if (!PUBLIC_ACTIONS.has(action)) throw new IntentError(403, { error: "action not allowed from the public internet", allowed: [...PUBLIC_ACTIONS] });
+    if (body.submitIfReverts) throw new IntentError(403, { error: "forced submission is not allowed from the public internet" });
+  }
   const args = coerceArgs(action, body.args);
   const d = loadDeployment();
   const contract = ACTIONS[action];

@@ -1,0 +1,13 @@
+[Unit]
+Description=BRONT relayer (signed intents -> Diana EVM via scoped window)
+After=network-online.target
+
+[Service]
+WorkingDirectory=/opt/bront
+Environment=RELAYER_HOST=127.0.0.1 RELAYER_PORT=8790 NODE_ENV=production
+ExecStart=/usr/bin/node apps/relayer/dist/src/server.js
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

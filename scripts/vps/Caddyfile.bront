@@ -1,0 +1,29 @@
+# BRONT (appended to /etc/caddy/Caddyfile by scripts/vps/deploy.sh). All BRONT services bind 127.0.0.1;
+# only these routes are public. X-Bront-Public is set by the proxy (clients cannot remove it) so the
+# services apply their public allowlists, admin token checks and rate limits.
+bront.38-49-209-149.sslip.io {
+	encode gzip
+	handle /api/relayer/* {
+		reverse_proxy 127.0.0.1:8790 {
+			header_up X-Bront-Public 1
+		}
+	}
+	handle /api/control/* {
+		reverse_proxy 127.0.0.1:8791 {
+			header_up X-Bront-Public 1
+		}
+	}
+	handle /agents/1/status {
+		reverse_proxy 127.0.0.1:8811 {
+			header_up X-Bront-Public 1
+		}
+	}
+	handle /agents/2/status {
+		reverse_proxy 127.0.0.1:8812 {
+			header_up X-Bront-Public 1
+		}
+	}
+	handle {
+		reverse_proxy 127.0.0.1:47800
+	}
+}

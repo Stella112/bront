@@ -1,0 +1,7 @@
+[Unit]
+Description=BRONT: renew the relayer's scoped EVM window (hybrid ML-DSA-87 native tx) when low
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/bront
+ExecStart=/usr/bin/node scripts/dist/window.js renew 4000 120

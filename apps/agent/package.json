@@ -1,0 +1,21 @@
+{
+  "name": "@bront/agent",
+  "version": "1.0.0",
+  "private": true,
+  "license": "MIT",
+  "description": "BRONT machine agent: an edge compute node that attests to the exact build it runs and pays for a service",
+  "type": "module",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "start": "node dist/src/agent.js run"
+  },
+  "dependencies": {
+    "@bront/pq": "workspace:*",
+    "@bront/scripts": "workspace:*",
+    "viem": "2.58.8"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.11",
+    "typescript": "7.0.2"
+  }
+}

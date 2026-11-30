@@ -5,11 +5,21 @@ import { encodeErrorResult, type Abi } from "viem";
 import { ABI } from "@bront/scripts";
 import { ACTIONS, coerceArgs, decodeRevert, IntentError, submitIntent } from "../src/intents.js";
 
-test("allowlist covers exactly the ten BRONT actions", () => {
+test("allowlist covers exactly the BRONT actions plus the weak-control withdraw", () => {
   assert.deepEqual(Object.keys(ACTIONS).sort(), [
     "activateRelease", "approveRelease", "payService", "proposeRelease", "registerMachine",
-    "requestChallenge", "revokeMachine", "revokeRelease", "setPolicy", "submitAttestation",
-  ]);
+    "requestChallenge", "revokeMachine", "revokeRelease", "setPolicy", "submitAttestation", "withdraw",
+  ].concat(["approve", "deposit"]).sort());
+});
+
+test("public callers may only submit a machine's own actions, never forced", async () => {
+  const pub = { public: true };
+  await assert.rejects(submitIntent({ action: "revokeMachine", args: [] }, pub), (e: unknown) => e instanceof IntentError && e.status === 403);
+  await assert.rejects(submitIntent({ action: "withdraw", args: [] }, pub), (e: unknown) => e instanceof IntentError && e.status === 403);
+  await assert.rejects(
+    submitIntent({ action: "payService", args: [], submitIfReverts: true }, pub),
+    (e: unknown) => e instanceof IntentError && e.status === 403,
+  );
 });
 
 test("unknown actions are rejected with 400 before any network call", async () => {
@@ -20,8 +30,11 @@ test("unknown actions are rejected with 400 before any network call", async () =
 test("args are coerced from JSON by ABI type", () => {
   const out = coerceArgs("proposeRelease", ["0x" + "11".repeat(32), "1003000", "0x" + "22".repeat(32)]);
   assert.equal(out[1], 1003000); // uint32 -> number
-  const pay = coerceArgs("payService", ["0x" + "11".repeat(32), "0x" + "33".repeat(20), "5000000", "7", "1800000000", "0xaa", "0xbb"]);
-  assert.equal(pay[2], 5000000n); // uint256 -> bigint
+  const pay = coerceArgs("payService", [
+    "0x" + "11".repeat(32), "1003000", "0x" + "44".repeat(32), "0x" + "33".repeat(20), "5000000", "7", "1800000000", "0xaa", "0xbb",
+  ]);
+  assert.equal(pay[1], 1003000); // uint32 version -> number
+  assert.equal(pay[4], 5000000n); // uint256 amount -> bigint
 });
 
 test("wrong arg count or shape is a 400", () => {

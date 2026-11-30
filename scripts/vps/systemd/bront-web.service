@@ -1,0 +1,13 @@
+[Unit]
+Description=BRONT dashboard + phone machine page (Next.js)
+After=bront-control.service
+
+[Service]
+WorkingDirectory=/opt/bront/apps/web
+Environment=NODE_ENV=production PORT=47800 HOSTNAME=127.0.0.1
+ExecStart=/usr/bin/env pnpm exec next start -p 47800 -H 127.0.0.1
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

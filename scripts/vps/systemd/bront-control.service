@@ -1,0 +1,14 @@
+[Unit]
+Description=BRONT control service (maker/auditor/operator ML-DSA-87 actions, registration queue, demo refusals)
+After=bront-relayer.service
+
+[Service]
+WorkingDirectory=/opt/bront
+Environment=CONTROL_PORT=8791 AGENT_PORTS=8811,8812 RELAYER_URL=http://127.0.0.1:8790 NODE_ENV=production
+EnvironmentFile=/opt/bront/apps/control/control.env
+ExecStart=/usr/bin/node apps/control/dist/src/control.js
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

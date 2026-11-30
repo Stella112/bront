@@ -34,3 +34,10 @@ apps/sim/data/
 # next.js
 apps/web/.next/
 apps/web/next-env.d.ts
+
+# agent secrets + runtime
+apps/agent/env/
+apps/agent/data/
+
+# control runtime state
+apps/control/data/
