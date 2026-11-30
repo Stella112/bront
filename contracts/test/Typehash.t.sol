@@ -1,0 +1,19 @@
+// SPDX-License-Identifier: MIT
+pragma solidity ^0.8.24;
+
+import {BrontBase} from "./utils/BrontBase.sol";
+
+/// The test base duplicates every typehash string; these must equal the contracts' constants.
+contract TypehashTest is BrontBase {
+    function test_typehashesMatchContracts() public view {
+        assertEq(releases.REGISTER_ROLE_KEY_TYPEHASH(), T_REGISTER_ROLE_KEY);
+        assertEq(releases.APPROVE_RELEASE_TYPEHASH(), T_APPROVE_RELEASE);
+        assertEq(releases.REVOKE_RELEASE_TYPEHASH(), T_REVOKE_RELEASE);
+        assertEq(fleet.REGISTER_MACHINE_TYPEHASH(), T_REGISTER_MACHINE);
+        assertEq(fleet.MACHINE_POP_TYPEHASH(), T_MACHINE_POP);
+        assertEq(fleet.REVOKE_MACHINE_TYPEHASH(), T_REVOKE_MACHINE);
+        assertEq(attestation.ATTEST_TYPEHASH(), T_ATTEST);
+        assertEq(wallet.SET_POLICY_TYPEHASH(), T_SET_POLICY);
+        assertEq(wallet.PAY_SERVICE_TYPEHASH(), T_PAY_SERVICE);
+    }
+}
