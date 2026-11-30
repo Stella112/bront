@@ -30,3 +30,7 @@ apps/relayer/data/
 
 # simulator runtime state (SIMULATED robots, bundles, runs)
 apps/sim/data/
+
+# next.js
+apps/web/.next/
+apps/web/next-env.d.ts

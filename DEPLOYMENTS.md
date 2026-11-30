@@ -171,3 +171,36 @@ Explorer: Testnet switch, Cosmos hash; a refusal shows Cosmos "success" plus eve
 | robot-1 buys 25 fUSD more | **reverted: OverDailyCap(30000000, 25000000, 50000000)** | `0x202560322cd3ec1b9a218fe4e1594b468bf2a577b5c5b421010e52a8119a5844` | `24D7FCB4669AA078CB2FDBF283141156FA31128557CA265EFA233F2F75EFC9D5` |
 
 Relayer balance after the run: 97,691,846 uqor.
+
+## Phase 5 — every scenario run from the dashboard UI (2026-11-30)
+
+Each scenario was started with its button on the Next.js dashboard (apps/web → demo control service → relayer → Diana). Full records: [docs/dashboard-runs-diana.json](docs/dashboard-runs-diana.json); screenshots in docs/screenshots/. State had moved on since P4, so versions are v1.4 (approved) / v1.5 (attack) / v1.2 (rollback).
+
+| # | Step | Result (EVM receipt) | Cosmos tx (explorer) |
+|---|---|---|---|
+| 1 | propose v1.4.0 | success | `E1FD6FD980D2B6652AA0E77280BA6FEA063541ACC1DF3FDC7CFA208FC7BAA035` |
+| 1 | maker approves (ML-DSA-87 intent) | success | `BEDF4B6521B395CEEE2420D60C74E88565DF80BAB4C6F87ADA3EB99A2E768C1D` |
+| 1 | auditor approves (ML-DSA-87 intent) | success | `2AA672A725980AAB09C28BACCDF36555AF0FB9EB9F9178EB6C4798F1E058E7FC` |
+| 1 | operator approves (ML-DSA-87 intent) | success | `6E93E92DF2CA06E610373174B62F0E8BACE9C5EF7119AAC1C38CE4D4377C390F` |
+| 1 | activate v1.4.0 (quorum reached) | success | `219B4017A8D31BAD38F6D6D4AA0B7F7D4E5A88479969609F1541B95EC0ABBDDA` |
+| 1 | robot-1 verifies bundle locally (@qorechain/pqc) and installs (simulated) | valid ML-DSA-87 approvals from roles [0,1,2] + approved on-chain → installed v1.4.0 | — |
+| 1 | robot-1 requests attestation challenge | success | `17A468BA083A1F5C69A52345CCB9C37008B4F6428A91896FE6EE245B5D9BF7BE` |
+| 1 | robot-1 answers challenge (ML-DSA-87 over challenge + v1.4.0) | success | `2AEFF5FF8109457B3B2B39B189D0791B2251C0F4CDD3F398D7964784615821D6` |
+| 1 | robot-2 verifies bundle locally (@qorechain/pqc) and installs (simulated) | valid ML-DSA-87 approvals from roles [0,1,2] + approved on-chain → installed v1.4.0 | — |
+| 1 | robot-2 requests attestation challenge | success | `7710E3775CA487D084AABDC48907AEEDBD9EFA3F3CAAE6A306E2F9D495233CD8` |
+| 1 | robot-2 answers challenge (ML-DSA-87 over challenge + v1.4.0) | success | `78CA2143F223B714890EFB1F9EEFDFB5B595D55C5D7A4A624ADBF15897279AE0` |
+| 1 | robot-3 install | skipped: robot is revoked (revocation is permanent) | — |
+| 2 | attacker proposes v1.5.0 (proposals are open; approval is what matters) | success | `FBCCE7AC7C722326576FA4DA1993501CA4E1B2077CF369B4C0E8CBCCE842DD55` |
+| 2 | attacker activates v1.5.0 with no ML-DSA approvals | **reverted: NoQuorum(0)** | `B6650C71416FD0E6C5FC42EE067A67FCC153C2A9172EDD5EA5648F3A5DCF8A25` |
+| 2 | attacker forges a maker approval (maker public key, attacker's signature) | **reverted: InvalidPQSignature** | `DADAF323181111A04B689CBCEA070168311DFA1A27852E67D8CB3DDF5729CDC7` |
+| 3 | propose v1.2.0 (older than approved v1.4.0) | **reverted: VersionRollback(1004000, 1002000)** | `F544250E12075B40718E1655171B240DECEC62AE9C132A8145253A53D753B6C7` |
+| 4 | robot-1 requests a fresh challenge | success | `D87BE1E110667B57F405226A70DC47C0A3FF501E501699E806A9CB3A0237BE93` |
+| 4 | robot-1 answers (fresh) | success | `3939FCF569C861FC12098AC882DD04505FA70824C6BB96783273A605302E0D5F` |
+| 4 | robot-1 replays the SAME signed answer | **reverted: ChallengeUsed** | `0A40113B8ACD53FD9A032FEE1B3B02C9340678E49E666C1B25727AD9EE5CE7FD` |
+| 5 | operator revokes robot-3 | already revoked (revocation is permanent) | — |
+| 5 | robot-3 buys 5 fUSD of charging | **reverted: MachineRevoked** | `4C4F87F23E8A0AF7092A95FC3F08740EFD64973F5A045BFACBA45002FF066E53` |
+| 6 | robot-1 buys 15 fUSD of charging | success | `ED489B6A755AF2A3FFE1AE14CD56BB917E7C5E681530BADEF5D8DAAB1C40242D` |
+| 6 | charging station received fUSD | +15 fUSD | — |
+| 7 | robot-1 buys 10 fUSD more | **reverted: OverDailyCap(45000000, 10000000, 50000000)** | `1F1B27F1E02EEE90103E4650A6F9D95BF49F87183CAA487EDF9BA7A6EEE0ECF4` |
+
+All 7 dashboard runs: allMatched = true.

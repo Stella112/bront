@@ -3,8 +3,11 @@
   "private": true,
   "license": "MIT",
   "scripts": {
-    "build": "pnpm -C packages/pq build && pnpm -C scripts build && pnpm -C apps/relayer build && pnpm -C apps/sim build",
+    "build": "pnpm -C packages/pq build && pnpm -C scripts build && pnpm -C apps/relayer build && pnpm -C apps/sim build && pnpm -C apps/web build",
     "demo": "pnpm -C apps/sim demo",
-    "test": "pnpm -C apps/relayer build && pnpm -C apps/relayer test && pnpm -C apps/sim build && pnpm -C apps/sim test"
+    "test": "pnpm -C apps/relayer build && pnpm -C apps/relayer test && pnpm -C apps/sim build && pnpm -C apps/sim test",
+    "relayer": "node apps/relayer/dist/src/server.js",
+    "control": "node apps/sim/dist/src/control.js",
+    "web": "pnpm -C apps/web dev"
   }
 }

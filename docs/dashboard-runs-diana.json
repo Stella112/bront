@@ -1,0 +1,426 @@
+[
+  {
+    "simulated": "robots, bundle server and installs are simulated; signatures, checks and txs are real",
+    "network": "qorechain-diana",
+    "evmChainId": 9800,
+    "source": "dashboard",
+    "scenarios": [
+      1
+    ],
+    "startedAt": "2026-11-30T12:18:21.840Z",
+    "finishedAt": "2026-11-30T12:19:33.991Z",
+    "explorerNote": "explore.qore.network (network switch: Testnet). Reverted EVM calls show Cosmos 'success'; see event ethereumTxFailed.",
+    "allMatched": true,
+    "steps": [
+      {
+        "scenario": 1,
+        "title": "propose v1.4.0",
+        "expected": {
+          "status": "success"
+        },
+        "ok": true,
+        "status": "success",
+        "evmHash": "0x88f0943e624365c87958a25a5420b41e092c730ed7ad3573c7ee55ab99fd0619",
+        "cosmosHash": "E1FD6FD980D2B6652AA0E77280BA6FEA063541ACC1DF3FDC7CFA208FC7BAA035",
+        "explorerUrl": "https://explore.qore.network/tx/E1FD6FD980D2B6652AA0E77280BA6FEA063541ACC1DF3FDC7CFA208FC7BAA035",
+        "gasUsed": "101313"
+      },
+      {
+        "scenario": 1,
+        "title": "maker approves (ML-DSA-87 intent)",
+        "expected": {
+          "status": "success"
+        },
+        "ok": true,
+        "status": "success",
+        "evmHash": "0x406b8c7f6423da9accef9c7c93f83de30e4a0343513dd0de3f66868768902987",
+        "cosmosHash": "BEDF4B6521B395CEEE2420D60C74E88565DF80BAB4C6F87ADA3EB99A2E768C1D",
+        "explorerUrl": "https://explore.qore.network/tx/BEDF4B6521B395CEEE2420D60C74E88565DF80BAB4C6F87ADA3EB99A2E768C1D",
+        "gasUsed": "294353"
+      },
+      {
+        "scenario": 1,
+        "title": "auditor approves (ML-DSA-87 intent)",
+        "expected": {
+          "status": "success"
+        },
+        "ok": true,
+        "status": "success",
+        "evmHash": "0x089b01d0a3cdd45b552bb44f86bf7449074bb210aaf1aa2758bb40a8d12c82f3",
+        "cosmosHash": "2AA672A725980AAB09C28BACCDF36555AF0FB9EB9F9178EB6C4798F1E058E7FC",
+        "explorerUrl": "https://explore.qore.network/tx/2AA672A725980AAB09C28BACCDF36555AF0FB9EB9F9178EB6C4798F1E058E7FC",
+        "gasUsed": "277229"
+      },
+      {
+        "scenario": 1,
+        "title": "operator approves (ML-DSA-87 intent)",
+        "expected": {
+          "status": "success"
+        },
+        "ok": true,
+        "status": "success",
+        "evmHash": "0x53d2031afbb57119563ef7f3168294823b361f95d1a417cce3d764867c194a74",
+        "cosmosHash": "6E93E92DF2CA06E610373174B62F0E8BACE9C5EF7119AAC1C38CE4D4377C390F",
+        "explorerUrl": "https://explore.qore.network/tx/6E93E92DF2CA06E610373174B62F0E8BACE9C5EF7119AAC1C38CE4D4377C390F",
+        "gasUsed": "277565"
+      },
+      {
+        "scenario": 1,
+        "title": "activate v1.4.0 (quorum reached)",
+        "expected": {
+          "status": "success"
+        },
+        "ok": true,
+        "status": "success",
+        "evmHash": "0x3b35de9d49249d3538a16efaa7816ee3385915b69b25d746ffb48fcb9425a75d",
+        "cosmosHash": "219B4017A8D31BAD38F6D6D4AA0B7F7D4E5A88479969609F1541B95EC0ABBDDA",
+        "explorerUrl": "https://explore.qore.network/tx/219B4017A8D31BAD38F6D6D4AA0B7F7D4E5A88479969609F1541B95EC0ABBDDA",
+        "gasUsed": "63121"
+      },
+      {
+        "scenario": 1,
+        "title": "robot-1 verifies bundle locally (@qorechain/pqc) and installs (simulated)",
+        "expected": {
+          "status": "success"
+        },
+        "ok": true,
+        "note": "valid ML-DSA-87 approvals from roles [0,1,2] + approved on-chain → installed v1.4.0"
+      },
+      {
+        "scenario": 1,
+        "title": "robot-1 requests attestation challenge",
+        "expected": {
+          "status": "success"
+        },
+        "ok": true,
+        "status": "success",
+        "evmHash": "0x9070a23d2911e634e7a1fd530fd5d2288458badcbe567ab251d390cff400946c",
+        "cosmosHash": "17A468BA083A1F5C69A52345CCB9C37008B4F6428A91896FE6EE245B5D9BF7BE",
+        "explorerUrl": "https://explore.qore.network/tx/17A468BA083A1F5C69A52345CCB9C37008B4F6428A91896FE6EE245B5D9BF7BE",
+        "gasUsed": "85648"
+      },
+      {
+        "scenario": 1,
+        "title": "robot-1 answers challenge (ML-DSA-87 over challenge + v1.4.0)",
+        "expected": {
+          "status": "success"
+        },
+        "ok": true,
+        "status": "success",
+        "evmHash": "0x7cbed17ea29b43953c0587d1e3829f6e89134b7223c52fdcceedddd4a04e1700",
+        "cosmosHash": "2AEFF5FF8109457B3B2B39B189D0791B2251C0F4CDD3F398D7964784615821D6",
+        "explorerUrl": "https://explore.qore.network/tx/2AEFF5FF8109457B3B2B39B189D0791B2251C0F4CDD3F398D7964784615821D6",
+        "gasUsed": "273672"
+      },
+      {
+        "scenario": 1,
+        "title": "robot-2 verifies bundle locally (@qorechain/pqc) and installs (simulated)",
+        "expected": {
+          "status": "success"
+        },
+        "ok": true,
+        "note": "valid ML-DSA-87 approvals from roles [0,1,2] + approved on-chain → installed v1.4.0"
+      },
+      {
+        "scenario": 1,
+        "title": "robot-2 requests attestation challenge",
+        "expected": {
+          "status": "success"
+        },
+        "ok": true,
+        "status": "success",
+        "evmHash": "0xab352bb7ab3204484d8b44aebbdac1a93ec27944d3ea8d17135d0eef8b142a19",
+        "cosmosHash": "7710E3775CA487D084AABDC48907AEEDBD9EFA3F3CAAE6A306E2F9D495233CD8",
+        "explorerUrl": "https://explore.qore.network/tx/7710E3775CA487D084AABDC48907AEEDBD9EFA3F3CAAE6A306E2F9D495233CD8",
+        "gasUsed": "85648"
+      },
+      {
+        "scenario": 1,
+        "title": "robot-2 answers challenge (ML-DSA-87 over challenge + v1.4.0)",
+        "expected": {
+          "status": "success"
+        },
+        "ok": true,
+        "status": "success",
+        "evmHash": "0xd3a5acc3f102c58596085c3980bf36b581f5cf594fae2295f7a36c7909c3509f",
+        "cosmosHash": "78CA2143F223B714890EFB1F9EEFDFB5B595D55C5D7A4A624ADBF15897279AE0",
+        "explorerUrl": "https://explore.qore.network/tx/78CA2143F223B714890EFB1F9EEFDFB5B595D55C5D7A4A624ADBF15897279AE0",
+        "gasUsed": "273612"
+      },
+      {
+        "scenario": 1,
+        "title": "robot-3 install",
+        "expected": {
+          "status": "success"
+        },
+        "ok": true,
+        "note": "skipped: robot is revoked (revocation is permanent)"
+      }
+    ]
+  },
+  {
+    "simulated": "robots, bundle server and installs are simulated; signatures, checks and txs are real",
+    "network": "qorechain-diana",
+    "evmChainId": 9800,
+    "source": "dashboard",
+    "scenarios": [
+      2
+    ],
+    "startedAt": "2026-11-30T12:19:43.872Z",
+    "finishedAt": "2026-11-30T12:20:01.609Z",
+    "explorerNote": "explore.qore.network (network switch: Testnet). Reverted EVM calls show Cosmos 'success'; see event ethereumTxFailed.",
+    "allMatched": true,
+    "steps": [
+      {
+        "scenario": 2,
+        "title": "attacker proposes v1.5.0 (proposals are open; approval is what matters)",
+        "expected": {
+          "status": "success"
+        },
+        "ok": true,
+        "status": "success",
+        "evmHash": "0xd78f6b478337faf05ea32403a1a16c7aa9621ab7dca31d3dbd81d3a14205ee26",
+        "cosmosHash": "FBCCE7AC7C722326576FA4DA1993501CA4E1B2077CF369B4C0E8CBCCE842DD55",
+        "explorerUrl": "https://explore.qore.network/tx/FBCCE7AC7C722326576FA4DA1993501CA4E1B2077CF369B4C0E8CBCCE842DD55",
+        "gasUsed": "101325"
+      },
+      {
+        "scenario": 2,
+        "title": "attacker activates v1.5.0 with no ML-DSA approvals",
+        "expected": {
+          "status": "reverted",
+          "error": "NoQuorum"
+        },
+        "ok": true,
+        "status": "reverted",
+        "error": "NoQuorum",
+        "errorArgs": [
+          0
+        ],
+        "evmHash": "0x13a3a951d6452667caf2dce28ff7ec7b90df919028050eea03bd285837414dfd",
+        "cosmosHash": "B6650C71416FD0E6C5FC42EE067A67FCC153C2A9172EDD5EA5648F3A5DCF8A25",
+        "explorerUrl": "https://explore.qore.network/tx/B6650C71416FD0E6C5FC42EE067A67FCC153C2A9172EDD5EA5648F3A5DCF8A25",
+        "gasUsed": "450000"
+      },
+      {
+        "scenario": 2,
+        "title": "attacker forges a maker approval (maker public key, attacker's signature)",
+        "expected": {
+          "status": "reverted",
+          "error": "InvalidPQSignature"
+        },
+        "ok": true,
+        "status": "reverted",
+        "error": "InvalidPQSignature",
+        "errorArgs": [],
+        "evmHash": "0x9090bb735a920525ec74454555acac4c9d5fcdf0eb9b63bba3eabf1baad43b60",
+        "cosmosHash": "DADAF323181111A04B689CBCEA070168311DFA1A27852E67D8CB3DDF5729CDC7",
+        "explorerUrl": "https://explore.qore.network/tx/DADAF323181111A04B689CBCEA070168311DFA1A27852E67D8CB3DDF5729CDC7",
+        "gasUsed": "450000"
+      }
+    ]
+  },
+  {
+    "simulated": "robots, bundle server and installs are simulated; signatures, checks and txs are real",
+    "network": "qorechain-diana",
+    "evmChainId": 9800,
+    "source": "dashboard",
+    "scenarios": [
+      3
+    ],
+    "startedAt": "2026-11-30T12:20:17.227Z",
+    "finishedAt": "2026-11-30T12:20:24.163Z",
+    "explorerNote": "explore.qore.network (network switch: Testnet). Reverted EVM calls show Cosmos 'success'; see event ethereumTxFailed.",
+    "allMatched": true,
+    "steps": [
+      {
+        "scenario": 3,
+        "title": "propose v1.2.0 (older than approved v1.4.0)",
+        "expected": {
+          "status": "reverted",
+          "error": "VersionRollback"
+        },
+        "ok": true,
+        "status": "reverted",
+        "error": "VersionRollback",
+        "errorArgs": [
+          1004000,
+          1002000
+        ],
+        "evmHash": "0x8602953685b95ac28c69ff684e12b74a1d84da971d902e0983bcbd18eb73086d",
+        "cosmosHash": "F544250E12075B40718E1655171B240DECEC62AE9C132A8145253A53D753B6C7",
+        "explorerUrl": "https://explore.qore.network/tx/F544250E12075B40718E1655171B240DECEC62AE9C132A8145253A53D753B6C7",
+        "gasUsed": "450000"
+      }
+    ]
+  },
+  {
+    "simulated": "robots, bundle server and installs are simulated; signatures, checks and txs are real",
+    "network": "qorechain-diana",
+    "evmChainId": 9800,
+    "source": "dashboard",
+    "scenarios": [
+      4
+    ],
+    "startedAt": "2026-11-30T12:20:36.655Z",
+    "finishedAt": "2026-11-30T12:20:48.215Z",
+    "explorerNote": "explore.qore.network (network switch: Testnet). Reverted EVM calls show Cosmos 'success'; see event ethereumTxFailed.",
+    "allMatched": true,
+    "steps": [
+      {
+        "scenario": 4,
+        "title": "robot-1 requests a fresh challenge",
+        "expected": {
+          "status": "success"
+        },
+        "ok": true,
+        "status": "success",
+        "evmHash": "0xfb65ad17a8a560152295080f72247cf9a7e1e7635863fcb824fbc3d9fd5eb31b",
+        "cosmosHash": "D87BE1E110667B57F405226A70DC47C0A3FF501E501699E806A9CB3A0237BE93",
+        "explorerUrl": "https://explore.qore.network/tx/D87BE1E110667B57F405226A70DC47C0A3FF501E501699E806A9CB3A0237BE93",
+        "gasUsed": "85648"
+      },
+      {
+        "scenario": 4,
+        "title": "robot-1 answers (fresh)",
+        "expected": {
+          "status": "success"
+        },
+        "ok": true,
+        "status": "success",
+        "evmHash": "0x555c7c2a05d8bfbecccece554e61b9130d9e200bfbe9bd09559a063e0c27b4ee",
+        "cosmosHash": "3939FCF569C861FC12098AC882DD04505FA70824C6BB96783273A605302E0D5F",
+        "explorerUrl": "https://explore.qore.network/tx/3939FCF569C861FC12098AC882DD04505FA70824C6BB96783273A605302E0D5F",
+        "gasUsed": "270956"
+      },
+      {
+        "scenario": 4,
+        "title": "robot-1 replays the SAME signed answer",
+        "expected": {
+          "status": "reverted",
+          "error": "ChallengeUsed"
+        },
+        "ok": true,
+        "status": "reverted",
+        "error": "ChallengeUsed",
+        "errorArgs": [],
+        "evmHash": "0x9ca057b9c0fce62aa02d208138d53796cf451d33f3b949bde707d67165e365a3",
+        "cosmosHash": "0A40113B8ACD53FD9A032FEE1B3B02C9340678E49E666C1B25727AD9EE5CE7FD",
+        "explorerUrl": "https://explore.qore.network/tx/0A40113B8ACD53FD9A032FEE1B3B02C9340678E49E666C1B25727AD9EE5CE7FD",
+        "gasUsed": "450000"
+      }
+    ]
+  },
+  {
+    "simulated": "robots, bundle server and installs are simulated; signatures, checks and txs are real",
+    "network": "qorechain-diana",
+    "evmChainId": 9800,
+    "source": "dashboard",
+    "scenarios": [
+      5
+    ],
+    "startedAt": "2026-11-30T12:20:55.885Z",
+    "finishedAt": "2026-11-30T12:21:03.406Z",
+    "explorerNote": "explore.qore.network (network switch: Testnet). Reverted EVM calls show Cosmos 'success'; see event ethereumTxFailed.",
+    "allMatched": true,
+    "steps": [
+      {
+        "scenario": 5,
+        "title": "operator revokes robot-3",
+        "expected": {
+          "status": "success"
+        },
+        "ok": true,
+        "note": "already revoked (revocation is permanent)"
+      },
+      {
+        "scenario": 5,
+        "title": "robot-3 buys 5 fUSD of charging",
+        "expected": {
+          "status": "reverted",
+          "error": "MachineRevoked"
+        },
+        "ok": true,
+        "status": "reverted",
+        "error": "MachineRevoked",
+        "errorArgs": [],
+        "evmHash": "0x9ab9aff0a9d59f3cf0cd94c0209b3de83cb5d3546dd7753c42e36d9300ca2393",
+        "cosmosHash": "4C4F87F23E8A0AF7092A95FC3F08740EFD64973F5A045BFACBA45002FF066E53",
+        "explorerUrl": "https://explore.qore.network/tx/4C4F87F23E8A0AF7092A95FC3F08740EFD64973F5A045BFACBA45002FF066E53",
+        "gasUsed": "450000"
+      }
+    ]
+  },
+  {
+    "simulated": "robots, bundle server and installs are simulated; signatures, checks and txs are real",
+    "network": "qorechain-diana",
+    "evmChainId": 9800,
+    "source": "dashboard",
+    "scenarios": [
+      6
+    ],
+    "startedAt": "2026-11-30T12:21:16.198Z",
+    "finishedAt": "2026-11-30T12:21:34.021Z",
+    "explorerNote": "explore.qore.network (network switch: Testnet). Reverted EVM calls show Cosmos 'success'; see event ethereumTxFailed.",
+    "allMatched": true,
+    "steps": [
+      {
+        "scenario": 6,
+        "title": "robot-1 buys 15 fUSD of charging",
+        "expected": {
+          "status": "success"
+        },
+        "ok": true,
+        "status": "success",
+        "evmHash": "0xa38148246f8bb3f7b287d4b7852c5cba38f544b985f74eea8fafe0b5bc7eb729",
+        "cosmosHash": "ED489B6A755AF2A3FFE1AE14CD56BB917E7C5E681530BADEF5D8DAAB1C40242D",
+        "explorerUrl": "https://explore.qore.network/tx/ED489B6A755AF2A3FFE1AE14CD56BB917E7C5E681530BADEF5D8DAAB1C40242D",
+        "gasUsed": "327087"
+      },
+      {
+        "scenario": 6,
+        "title": "charging station received fUSD",
+        "expected": {
+          "status": "success"
+        },
+        "ok": true,
+        "note": "+15 fUSD"
+      }
+    ]
+  },
+  {
+    "simulated": "robots, bundle server and installs are simulated; signatures, checks and txs are real",
+    "network": "qorechain-diana",
+    "evmChainId": 9800,
+    "source": "dashboard",
+    "scenarios": [
+      7
+    ],
+    "startedAt": "2026-11-30T12:21:50.619Z",
+    "finishedAt": "2026-11-30T12:22:09.357Z",
+    "explorerNote": "explore.qore.network (network switch: Testnet). Reverted EVM calls show Cosmos 'success'; see event ethereumTxFailed.",
+    "allMatched": true,
+    "steps": [
+      {
+        "scenario": 7,
+        "title": "robot-1 buys 10 fUSD more",
+        "expected": {
+          "status": "reverted",
+          "error": "OverDailyCap"
+        },
+        "ok": true,
+        "status": "reverted",
+        "error": "OverDailyCap",
+        "errorArgs": [
+          "45000000",
+          "10000000",
+          "50000000"
+        ],
+        "evmHash": "0x05677b02f7222aba2f765bf92bd9af9b3fa8f857ab305c4fcddc872b48b402d3",
+        "cosmosHash": "1F1B27F1E02EEE90103E4650A6F9D95BF49F87183CAA487EDF9BA7A6EEE0ECF4",
+        "explorerUrl": "https://explore.qore.network/tx/1F1B27F1E02EEE90103E4650A6F9D95BF49F87183CAA487EDF9BA7A6EEE0ECF4",
+        "gasUsed": "450000"
+      }
+    ]
+  }
+]
