@@ -7,7 +7,8 @@ export interface Deployment {
   network: "qorechain-diana";
   evmChainId: 9800;
   relayer: { qor1: string; evm: Address };
-  contracts: { ReleaseRegistry: Address; FleetRegistry: Address; Attestation: Address; MachineWallet: Address; fUSD: Address };
+  contracts: { ReleaseRegistry: Address; FleetRegistry: Address; Attestation: Address; MachineWallet: Address; fUSD: Address; ClassicalMachineWallet?: Address };
+  deviceClasses?: Record<string, string>; // label -> keccak256(label)
   params: { challengeBlocks: number; freshnessSeconds: number; dailyCap: string };
   payees: { chargingStation: Address };
   keyHashes: Record<string, string>;

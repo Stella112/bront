@@ -13,12 +13,13 @@ export const ABI = {
   Attestation: abiOf("Attestation"),
   MachineWallet: abiOf("MachineWallet"),
   fUSD: erc20Abi as Abi,
+  ClassicalMachineWallet: abiOf("ClassicalMachineWallet"),
 };
 
 export type ContractName = keyof typeof ABI;
 
 export function bront() {
   const d = loadDeployment();
-  const at = (n: ContractName): { address: Address; abi: Abi } => ({ address: d.contracts[n], abi: ABI[n] });
+  const at = (n: ContractName): { address: Address; abi: Abi } => ({ address: d.contracts[n] as Address, abi: ABI[n] });
   return { d, at };
 }
