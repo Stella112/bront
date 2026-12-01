@@ -114,11 +114,35 @@
     {
       "step": "Bront Devices: activate Bront Node 2.1.0 (2-of-3)",
       "hash": "0x12544d7867e722ff229283845bdea823047e130bd8615a382369f21cae666450"
+    },
+    {
+      "step": "Bront Devices: propose Bront Node 2.1.1",
+      "hash": "0x9bbfd5befb2d337ee43b2ad523e9b3240c89f77d4ee04e1056e28ae5cef23071"
+    },
+    {
+      "step": "Bront Devices: maker approves Bront Node 2.1.1 (ML-DSA-87)",
+      "hash": "0x06f4722ae231fbca1741e2cd61fdad97607b7bb51ab41f7c6e4da8eb8c658ef1"
+    },
+    {
+      "step": "Bront Devices: auditor approves Bront Node 2.1.1 (ML-DSA-87)",
+      "hash": "0x9fd80302113806247c5c8f7022c55f93714742899ed5e533dee90f207216fe0e"
+    },
+    {
+      "step": "Bront Devices: activate Bront Node 2.1.1 (2-of-3)",
+      "hash": "0xfd3b81da9c07cbeead2a502bd2a44f82cf2753fdcd4c57fe9282b112e64aeb05"
+    },
+    {
+      "step": "Bront Devices: maker publishes sealed fix 2.1.0 -> 2.1.1 (ML-DSA-87)",
+      "hash": "0x96f5eff9f0d6475d3b13befbf42714e3d9951db279415bd0d74221a278782ee8"
+    },
+    {
+      "step": "Bront Devices: auditor publishes sealed fix 2.1.0 -> 2.1.1 (ML-DSA-87)",
+      "hash": "0x93db06b272300d3584912ddb5c7edc865aada186727f66199d591f2f71fdcc42"
     }
   ],
   "maker": {
     "name": "Bront Devices",
-    "label": "Bront Devices \u2014 a demo manufacturer run by the BRONT team, not a third-party company",
+    "label": "Bront Devices — a demo manufacturer run by the BRONT team, not a third-party company",
     "custody": "Demo custody: one person (Maris) holds all three role key files (maker, auditor, operator). A real maker would split them across people and an offline machine.",
     "roles": {
       "maker": {

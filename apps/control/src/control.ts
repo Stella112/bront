@@ -148,7 +148,10 @@ async function makerPage() {
       status: r.recalled ? (Number(r.recallSeverity) === 2 ? "recalled" : "recalled (advisory)") : r.revoked ? "revoked" : r.approved ? "approved" : "pending (not approved)",
       approvals: ["maker", "auditor", "operator"].filter((_, b) => (Number(r.approvalMask) >> b) & 1),
       txs: tx((x) => (x.feature === "release" || x.feature === "recall") && re.test(x.detail)),
-      recall: r.recalled ? { severity: Number(r.recallSeverity), reasonHash: r.recallReason, reason: recallTexts[String(i)]?.reason ?? null, at: Number(r.recalledAt) } : null,
+      recall: r.recalled ? {
+        severity: Number(r.recallSeverity), reasonHash: r.recallReason, reason: recallTexts[String(i)]?.reason ?? null,
+        correction: recallTexts[String(i)]?.correction ?? null, at: Number(r.recalledAt),
+      } : null,
     };
   }));
   const nFix = Number(await read<bigint>("FixChannel", "fixCount"));
@@ -167,7 +170,7 @@ async function makerPage() {
     const fix = fixes.find((f) => f.recalledReleaseId === r.id);
     return {
       id: `BD-ADV-${String(r.id).padStart(3, "0")}`, product: r.product, affected: r.version, severity: r.recall!.severity === 2 ? "stop payments" : "advisory",
-      reason: r.recall!.reason ?? `(reason hash ${r.recall!.reasonHash})`, recalledAt: r.recall!.at,
+      reason: r.recall!.reason ?? `(reason hash ${r.recall!.reasonHash})`, reasonHash: r.recall!.reasonHash, correction: r.recall!.correction, recalledAt: r.recall!.at,
       recallTxs: r.txs.filter((t) => /recall/i.test(t.detail)),
       fix: fix ? { fixedRelease: releases[fix.fixedReleaseId]?.version, fixId: fix.fixId, publishedAt: fix.publishedAt, stats: fix.stats, txs: fix.txs } : null,
       remedy: fix ? "sealed fix delivered to the fleet (installed automatically)" : "install a newer approved release",

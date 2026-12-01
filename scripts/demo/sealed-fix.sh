@@ -49,8 +49,9 @@ T_RECALL=$(date -u +%s)
 
 echo "== 3. publish the sealed fix (QoreSeal ML-KEM-1024, 2-of-3) =="
 node scripts/dist/maker/publish-fix.js "$OLD" > "evidence/.publish-fix.out"
-j() { node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{const j=JSON.parse(s);console.log($1)})"; }
-j "'  fixId '+j.fixId+'\n  envelope '+j.envelope.bytes+' bytes, hash '+j.envelope.hash+'\n  recipients '+j.envelope.recipients.length+' machines + auditor\n'+j.recipientDecisions.map(x=>'    '+(x.included?'IN  ':'OUT ')+x.machineId.slice(0,12)+'… '+x.reason).join('\n')+'\n'+j.txs.map(t=>'  '+t.step+' '+(t.explorer||t.hash)).join('\n')" < evidence/.publish-fix.out
+# publish-fix prints one status line per tx, then the result JSON (starts at a line beginning with "{")
+jl() { node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{const j=JSON.parse(s.slice(s.indexOf('\n{')+1));console.log($1)})"; }
+jl "'  fixId '+j.fixId+'\n  envelope '+j.envelope.bytes+' bytes, hash '+j.envelope.hash+'\n  recipients '+j.envelope.recipients.length+' machines + auditor\n'+j.recipientDecisions.map(x=>'    '+(x.included?'IN  ':'OUT ')+x.machineId.slice(0,12)+'… '+x.reason).join('\n')+'\n'+j.txs.map(t=>'  '+t.step+' '+(t.explorer||t.hash)).join('\n')" < evidence/.publish-fix.out
 rm -f evidence/.publish-fix.out
 
 echo "== 4. waiting for the agents to install the fix by themselves (next cycle, up to ~20 min) =="

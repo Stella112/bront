@@ -5,15 +5,15 @@
 [![CI](https://github.com/Stella112/bront/actions/workflows/ci.yml/badge.svg)](https://github.com/Stella112/bront/actions/workflows/ci.yml)
 · QoreChain Developer Fest "Build Before Q-Day" · **Post-Quantum dApp** · live on **QoreChain Diana testnet** (EVM chain id 9800)
 
-> A machine may use a paid service only if, *right now*, it has (1) an active maker credential, (2) fresh attestation of the **exact software it runs**, (3) firmware approved by 2-of-3 roles, (4) a valid spending policy and (5) no revocation. Every sensitive action is signed with **ML-DSA-87** and verified **on-chain** by QoreChain's `pqcVerify` precompile.
+> A machine may pay for a service only if, *right now*, it has (1) an active maker credential, (2) fresh attestation of the **exact software it runs**, (3) firmware approved by 2-of-3 roles, (4) a spending policy for that service, (5) no revocation and (6) no recall of its release — **and the machine it pays is itself a registered, freshly attested, non-recalled provider of that service**. The money sits in escrow until the provider signs a delivery receipt. Every sensitive action is signed with **ML-DSA-87** and verified **on-chain** by QoreChain's `pqcVerify` precompile; recalled fleets get their fix as an **ML-KEM-1024 sealed bundle** only active machines can open.
 
 ## Try it in 5 minutes
 
-1. **Open the live dashboard:** **https://bront.38-49-209-149.sslip.io/** Two real machines (edge compute nodes on a VPS) attest and pay every 15 minutes.
-2. **Watch a machine live:** [/agents/1/status](https://bront.38-49-209-149.sslip.io/agents/1/status) · [/agents/2/status](https://bront.38-49-209-149.sslip.io/agents/2/status). This shows the build it runs (manifest hash), whether that build is approved on-chain, its last attestation and payment, and its last 20 tx hashes.
-3. **Make your phone a machine:** open **https://bront.38-49-209-149.sslip.io/machine**. Your phone generates an ML-DSA-87 key in the browser and shows a QR code. Once the maker approves it on the dashboard, tap *Attest* and *Pay*.
-4. **Trigger a refusal:** on the dashboard, press any "Try a refusal" button. Each one is a **real reverted transaction** on Diana, shown with its decoded contract error and an explorer link.
-5. **Check everything yourself:** `pnpm install && pnpm build && pnpm judge`. It prints PASS/FAIL for every claim against the live chain (last run: **25/25 PASS**). Every hash is listed in [EVIDENCE.md](EVIDENCE.md).
+1. **Open the live dashboard:** **https://bront.38-49-209-149.sslip.io/** Two real machines on a VPS: agent-1 buys SHA-256 compute jobs from agent-2 every 15 minutes, paid through escrow and released by agent-2's ML-DSA-87 delivery receipt.
+2. **See the proof:** **[/proof](https://bront.38-49-209-149.sslip.io/proof)** lists every approval, attestation, payment, receipt, reclaim, recall, sealed fix and **on-chain refusal** (decoded revert reason), newest first, each with an explorer link. Filter by machine, feature and result.
+3. **Meet the maker:** **[/maker](https://bront.38-49-209-149.sslip.io/maker)** is Bront Devices (*a demo manufacturer run by the BRONT team, not a third-party company*): its ML-DSA-87 role keys and their registration txs, every release with its approvals, recalls, sealed fixes and security advisories.
+4. **Make your phone a machine:** open **[/machine](https://bront.38-49-209-149.sslip.io/machine)**. It generates an ML-DSA-87 key in the browser and shows a QR code; once the maker approves it, tap *Attest*, *Buy a compute job*, *Bind KEM key* or *Try to open the latest sealed fix*.
+5. **Check everything yourself:** `pnpm install && pnpm build && pnpm judge` re-checks every claimed transaction ([EVIDENCE.md](EVIDENCE.md), generated into `evidence/claims.json`) against the live chain and re-derives every refusal reason by replaying it.
 
 ![BRONT dashboard, live](docs/screenshots/dashboard-v2-live.jpg)
 
@@ -27,22 +27,27 @@ Robots, vehicles and industrial devices stay in the field for 10–20 years. The
 
 | Contract | What it guarantees |
 |---|---|
-| **ReleaseRegistry** | A release (device class, version, **manifest hash**) becomes installable only after **2-of-3 ML-DSA-87 approvals from distinct roles** (maker, auditor, operator). Versions only go up. A 2-of-3 revocation cancels a release forever. |
-| **FleetRegistry** | A machine joins only with a **maker credential** (the maker's ML-DSA-87 signature over the machine id and key) plus the machine's own **proof of possession**. The operator can revoke a machine; revocation is permanent. |
-| **Attestation** | The contract issues a **single-use, expiring challenge**. The machine answers with an ML-DSA-87 signature over the challenge, its version, and the **hash of the software it actually runs**. Both must match an approved release. Replays and expired answers fail. |
-| **MachineWallet** (Trust Gate) | `payService` runs the **five checks**. The machine also signs the build it is *running*, which must equal the build it attested (`FirmwareMismatch`). Then it pays an approved payee in **fUSD** within a **daily cap**. |
+| **ReleaseRegistry** | A release (device class, version, **manifest hash**) becomes installable only after **2-of-3 ML-DSA-87 approvals from distinct roles** (maker, auditor, operator). Versions only go up. **Recall** (9.1): 2 distinct roles recall a release with a reason and a severity; severity 2 stops payments at once and raises the class's recall floor, so only a *strictly newer* approved release brings machines back. A recalled release can never be approved again. |
+| **FleetRegistry** | A machine joins only with a **maker credential** (the maker's ML-DSA-87 signature over the machine id, key, **kind** and **service category**) plus the machine's own **proof of possession**. Consumers pay; providers (e.g. `COMPUTE`) sell. A machine binds its **ML-KEM-1024** key with its own ML-DSA-87 signature. Revocation by the operator is permanent. |
+| **Attestation** | A **single-use, expiring challenge**, answered with an ML-DSA-87 signature over the challenge, the version and the **hash of the software it actually runs**. It must match an approved, non-recalled release. Replays and expired answers fail. |
+| **MachineWallet** (Trust Gate) | `payService` runs the **six checks** on the payer and checks the **provider** (registered provider of that category, credential, not revoked, fresh, approved non-recalled release; otherwise `ProviderNotTrusted(reason)`). The money goes to **escrow**; the provider's ML-DSA-87 **delivery receipt** (`confirmDelivery`, with the result hash) releases it; with no receipt the payer **reclaims** after the receipt window. Daily caps count escrow. |
+| **FixChannel** | After a recall, 2-of-3 roles **publish a sealed fix**: the hash of a QoreSeal ML-KEM-1024 envelope that only the listed active machines can open, pointing at an approved newer release. Each machine **acknowledges** the manifest it installed. `fixStats` gives recipients, acks, recall→publish time and median publish→install time. |
 | **PQAuth** (base) | key hash → deadline → single-use nonce → `pqcVerify` at `0x…0A01`. **Fail closed**: an empty, reverting or `false` precompile answer never authorises anything. |
 | ClassicalMachineWallet | **Deliberately weak control** (trusts `msg.sender` only), deployed so the dashboard can show a stolen classical key draining it while BRONT refuses the same key. |
 
 The exact signed bytes for every action are in [MESSAGE_FORMAT.md](MESSAGE_FORMAT.md). The TypeScript and Solidity encoders are proven byte-identical with real ML-DSA-87 vectors.
 
+### Bront Devices: the demo maker
+
+**Bront Devices is a demo manufacturer run by the BRONT team, not a third-party company.** Its key ceremony ([scripts/maker/ceremony.ts](scripts/src/maker/ceremony.ts)) generated three **separate** ML-DSA-87 key files (maker, auditor, operator) and registered each on Diana with proof of possession. **Honest custody note: in this demo one person (Maris) holds all three key files**; a real maker would split them across people and an offline machine. Every Bront Node version goes through the release pipeline ([scripts/maker/release.ts](scripts/src/maker/release.ts)): build → manifest hash → tarball → propose → 2-of-3 approve → release notes ([docs/releases](docs/releases)), **before** it is deployed.
+
 ### Real machines
 
-- **Two VPS agents** ([apps/agent](apps/agent)) are edge compute nodes, one process each, each with its own ML-DSA-87 key generated **on the VPS**.
-  - At start-up each hashes its own built `dist/` files. That hash is its `manifestHash`, so it attests to exactly what it runs.
-  - Every 15 minutes it answers a challenge, then pays a registered service provider 0.01 fUSD.
-  - It also **verifies its own release locally**: it fetches the 2-of-3 approval transactions from the chain and checks every ML-DSA-87 signature with `@qorechain/pqc`.
-- **Your phone** ([/machine](https://bront.38-49-209-149.sslip.io/machine)) generates an ML-DSA-87 key in the browser. Every attestation and payment is signed on the phone. Its "firmware" is the deployed web build, labelled honestly as a web build hash, not hardware.
+- **Two VPS agents** ([apps/agent](apps/agent)), one process each, each with its own ML-DSA-87 key generated **on the VPS**. agent-1 is a **consumer**, agent-2 a **COMPUTE provider**.
+  - At start-up each hashes its own built `dist/`. That hash is its `manifestHash`, so it attests to exactly what it runs, and it re-verifies its release's 2-of-3 approvals locally with `@qorechain/pqc`.
+  - Every 15 minutes agent-1 pays agent-2 0.01 fUSD into escrow and sends it a payload; agent-2 checks the escrow on-chain, returns SHA-256(payload) and signs the receipt; agent-1 checks the hash itself. If agent-2 is down, agent-1 reclaims after the window.
+  - Each agent has its **own native QoreChain account** and **ML-KEM-1024 key** (registered with `MsgRegisterKEMKey`, bound with `bindKemKey`). When a sealed fix is published it downloads the envelope, checks the on-chain hash and the maker's ML-DSA-87 signature, opens it with its KEM key, checks the bundle's manifest against the approved release **before** installing, switches to it, restarts, re-attests and acknowledges — no human on the VPS.
+- **Your phone** ([/machine](https://bront.38-49-209-149.sslip.io/machine)) generates ML-DSA-87 and ML-KEM-1024 keys in the browser. Its "firmware" is the deployed web build, labelled honestly as a web build hash, not hardware. (It binds its KEM key on-chain but is not in the native KEM registry, which would need a funded account in the browser.)
 
 ### What is post-quantum and what is not (precise)
 
@@ -86,11 +91,23 @@ flowchart LR
 
 ## The demo (every refusal is on-chain)
 
+v3 (current contracts):
+
+| Scenario | On-chain result | Script / evidence |
+|---|---|---|
+| Bront Devices key ceremony + 2-of-3 approval of every Bront Node release before deploy | role keys registered with PoP, roles locked; releases approved | [ceremony](scripts/src/maker/ceremony.ts), [release](scripts/src/maker/release.ts), [DEPLOYMENTS.md](DEPLOYMENTS.md) |
+| agent-1 buys a compute job from agent-2 | escrow, then agent-2's signed receipt releases it; SHA-256 checked by the payer | [provider.sh](scripts/demo/provider.sh), [evidence](evidence/provider-demo.jsonl) |
+| Provider process killed | payer **reclaims** after the receipt window | provider.sh |
+| Operator revokes the provider | next payment `ProviderNotTrusted(3)` | provider.sh |
+| A payer pays before the provider attested | `ProviderNotTrusted` (happened by itself at start-up) | [/proof](https://bront.38-49-209-149.sslip.io/proof) |
+| **Recall** a release (maker + auditor, severity 2) | payment with a *fresh* attestation `ReleaseRecalled`; provider attestation `ReleaseRecalled`; newer approved release shipped → agents resume by themselves | [recall.sh](scripts/demo/recall.sh), [evidence](evidence/recall-demo.jsonl) |
+| **Sealed fix** after a recall | envelope sealed to active machines + auditor; both agents open, verify, install, re-attest, `ackFix` and resume with no human on the VPS; a non-recipient phone cannot open it | [sealed-fix.sh](scripts/demo/sealed-fix.sh), [evidence](evidence/) |
+
+v1/v2 (earlier contracts, still on-chain):
+
 | Scenario | On-chain result | Evidence |
 |---|---|---|
-| Maker + auditor approve agent build v1.0.0 (2-of-3 ML-DSA-87) | approved; agents attest and pay | [EVIDENCE.md](EVIDENCE.md) |
-| Agents run a build **before** it is approved | `FirmwareNotApproved` (attest), `AttestationStale` (pay) | EVIDENCE |
-| **Killer demo:** ship an unapproved update (v1.1.0) to the VPS ([script](scripts/demo/unapproved-update.sh)) | attestation `FirmwareNotApproved`, payment `FirmwareMismatch` on both agents; after 2-of-3 approval they resumed **by themselves** on the next cycle. Then v1.2.0 was approved *before* deploy: zero downtime. | [EVIDENCE.md § Killer demo](EVIDENCE.md#killer-demo-an-unapproved-update-change-order-84-30-nov-2026-22022219-utc) |
+| **Killer demo:** ship an unapproved update to the VPS ([script](scripts/demo/unapproved-update.sh)) | attestation `FirmwareNotApproved`, payment `FirmwareMismatch`; after 2-of-3 approval agents resumed **by themselves** | [EVIDENCE.md § Killer demo](EVIDENCE.md#killer-demo-an-unapproved-update-change-order-84-30-nov-2026-22022219-utc) |
 | Attacker with only a classical key pushes a release | `NoQuorum`; forged maker approval `InvalidPQSignature` | EVIDENCE |
 | Push an older version | `VersionRollback` | EVIDENCE |
 | Replay a real attestation copied from the chain | `ChallengeUsed` | EVIDENCE |
@@ -102,7 +119,10 @@ flowchart LR
 
 ## Built and live on testnet
 
-- **5 contracts (v2) on Diana.** Roles are registered with ML-DSA-87 proof of possession and locked. fUSD moves for real. See [deployments/diana.json](deployments/diana.json) and [DEPLOYMENTS.md](DEPLOYMENTS.md).
+- **6 contracts (v3) on Diana**: recall, trusted providers + escrow, sealed fix channel. Bront Devices role keys registered with ML-DSA-87 proof of possession and locked. fUSD moves for real. See [deployments/diana.json](deployments/diana.json) and [DEPLOYMENTS.md](DEPLOYMENTS.md).
+- **Machine-to-machine payments**: real SHA-256 compute jobs between two VPS machines, escrow, signed receipts, reclaim.
+- **Fleet recall and sealed fixes**: ML-KEM-1024 envelopes via **QoreSeal**, machine KEM keys in QoreChain's native KEM key registry (`MsgRegisterKEMKey`), automatic verified install and on-chain acknowledgements.
+- **Public proof** ([/proof](https://bront.38-49-209-149.sslip.io/proof)) and maker page ([/maker](https://bront.38-49-209-149.sslip.io/maker)) built from chain events.
 - **Real ML-DSA-87** (FIPS 204; 2,592-byte keys, 4,627-byte signatures) verified on-chain by `pqcVerify` in every sensitive action, about 110k gas per verification inside a contract.
 - **Two VPS machine agents** running unattended under systemd: real software attestation of their own build, scheduled payments, local verification of their release approvals.
 - **A phone page** where any phone becomes a machine (in-browser ML-DSA-87).
@@ -113,25 +133,29 @@ flowchart LR
 
 ## Future integration (not built — labelled honestly)
 
+- **bront-1 machine payments rollup** (change order 11): the RDK path is understood (spike R1, [OPEN_QUESTIONS.md Q10](OPEN_QUESTIONS.md)) but creating a rollup on Diana needs a 10,000 QOR stake plus a 1,000 QOR bond; nothing is claimed until it runs on testnet.
 - **Hardware root of trust:** TPM or secure-element measured boot signing the manifest, instead of software self-hashing. See [LIMITS.md](LIMITS.md).
-- **Role keys in three organisations' HSMs** instead of one demo server.
+- **Role keys held by three people / HSMs** instead of one person (today: one person holds all three Bront Devices key files).
 - **QoreX signing EVM transactions directly**, removing the relayer.
-- **Sealed fix channel** with **QoreSeal** (ML-KEM-1024); maker key rotation and a recovery authority; bug-bounty escrow.
+- Passkey (hardware-bound) second key on the phone, insurer feed, cross-VM journal (change order 10.3–10.5); maker key rotation; bug-bounty escrow.
 - **QoreScan** CBOM attached per release on-chain (today: one CBOM for the deployment, below); native x/abstractaccount spending rules under the contract caps.
 - Mainnet once QoreChain activates the PQ precompiles there (testnet only today).
 
-## Addresses (Diana testnet, v2)
+## Addresses (Diana testnet, v3 — current)
 
 | | Address |
 |---|---|
-| ReleaseRegistry | `0x0a6271fC11b19bE907526BA9d1432F7B18Ecb248` |
-| FleetRegistry | `0x8F599D8F3AC5e778eC47fD8191Ad74feBCd7A8e9` |
-| Attestation | `0x47E993e22B8F23c253DCAA5BC922984dfeED09C9` |
-| MachineWallet | `0xA2Fc5a0799b89afD6062DC75c05d8b5f8D058252` |
-| ClassicalMachineWallet (deliberately weak control) | `0xD85E75228f253FB952D4DDC3db91A744F5424cBD` |
+| ReleaseRegistry | `0xF8b2555b1b60dDA376e8c48D09CbB7E57666bD04` |
+| FleetRegistry | `0x0Eb82A1B72961D9319B46611e36abE796Eeaf81a` |
+| Attestation | `0xb4eE37aD032E409813eE754C1d2434f4FcfD79A9` |
+| MachineWallet | `0x7dA336Fb5636D271c426246Ed12368eF35d6ed5D` |
+| FixChannel | `0x979954A1329a53C95923A72389A10C366ecb35F5` |
+| ClassicalMachineWallet (deliberately weak control) | `0x6eA20E44887EFeF263fC7806a1D422a44c00F368` |
 | fUSD (fest token) | `0x97143B771D34ddb9130b807b135Ae675A5a963CA` |
 | pqcVerify / pqcKeyStatus precompiles | `0x…0A01` / `0x…0A02` |
 | Relayer / deployer | `qor17pyy5awzzkdvdyug83kj3pnva2wdtmzs75m0pv` |
+
+Earlier deployments (v1, v2) stay on-chain as history: [deployments/diana-v1.json](deployments/diana-v1.json), [deployments/diana-v2.json](deployments/diana-v2.json).
 
 ## How to run
 

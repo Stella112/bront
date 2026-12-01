@@ -49,7 +49,8 @@ export default function Maker() {
             {d.advisories.map((a: any) => (
               <div key={a.id} className={s.banner} style={{ marginBottom: 10 }}>
                 <b>{a.id}</b> · {a.product} {a.affected} · <span className={`${s.badge} ${a.severity === "stop payments" ? s.bad : s.warn}`}>{a.severity}</span> · recalled {when(a.recalledAt)}
-                <p>{a.reason}</p>
+                <p>{a.reason} <span className={s.hash}>(keccak256 = on-chain reasonHash {short(a.reasonHash, 8)})</span></p>
+                {a.correction && <p className={s.small}><b>Correction published by Bront Devices:</b> {a.correction}</p>}
                 <Txs txs={a.recallTxs} />
                 {a.fix ? (
                   <p className={s.small}>Fix: sealed {a.fix.fixedRelease} (fix {short(a.fix.fixId, 8)}) published {when(a.fix.publishedAt)} — {a.fix.stats.acks}/{a.fix.stats.recipients} machines installed and acknowledged · recall→publish {dur(a.fix.stats.recallToPublishSec)} · median publish→install {dur(a.fix.stats.medianPublishToAckSec)}</p>
