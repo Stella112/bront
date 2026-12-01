@@ -4,6 +4,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import s from "./page.module.css";
 import { api, age, CONTROL, short, type Run, type Step } from "@/lib/api";
+import WalletPanel from "./wallet";
 
 function Outcome({ st }: { st: Step }) {
   if (st.note) return <span className={`${s.badge} ${st.ok === false ? s.bad : s.dim}`}>{st.note}</span>;
@@ -98,6 +99,8 @@ export default function Page() {
         <a href="/machine">/machine</a>. Every sensitive action carries an <b>ML-DSA-87</b> signature checked on-chain by the <code>pqcVerify</code> precompile.
         Every refusal below is a mined, reverted transaction — not a UI message.
       </div>
+
+      <WalletPanel wallet={st?.contracts?.MachineWallet} agentMachineId={agents.find((x) => x.machine === "agent-1")?.machineId} />
 
       {err && <p className={s.err}>{err}</p>}
 

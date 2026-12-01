@@ -1,0 +1,149 @@
+"use client";
+// Connect a QoreChain EVM wallet (QoreX dApp browser, MetaMask or any EIP-1193 / EIP-6963 wallet) and try BRONT's
+// core attack yourself: your wallet holds only a classical (secp256k1) key, so it cannot produce the operator's
+// ML-DSA-87 signature. It sends a forged "lift agent-1's spending limits" call; MachineWallet runs pqcVerify and the
+// transaction reverts ON-CHAIN with InvalidPQSignature, from YOUR address, with a tx hash you can check.
+// Wallet helpers: @qorechain/evm 0.14.0 (node_modules/@qorechain/evm/dist/index.d.ts: getEvmWalletClient,
+// addQoreChainNetwork, switchChain, discoverEvmProviders) and classifyEvmWindowRejection (@qorechain/evm/window):
+// on Diana an EVM tx is admitted only from an account with a registered PQC key and an open EVM window
+// (@qorechain/sdk README "EVM authorisation window"), so a plain classical-only wallet is refused before execution.
+import { useEffect, useState } from "react";
+import { addQoreChainNetwork, discoverEvmProviders, getEvmWalletClient, switchChain, type Eip6963ProviderDetail } from "@qorechain/evm";
+import { classifyEvmWindowRejection } from "@qorechain/evm/window";
+import { createPublicClient, decodeErrorResult, encodeFunctionData, http, keccak256, toBytes, toHex, formatEther, type Hex, type Address } from "viem";
+import s from "./page.module.css";
+import { short } from "@/lib/api";
+
+const CHAIN_ID = 9800;
+const EVM_RPC = "https://evm-testnet.qore.host";
+const REST = "https://api-testnet.qore.host";
+const EXPLORER = "https://explore.qore.network";
+const ML_DSA_87_SIG_BYTES = 4627;
+
+const ABI = [
+  {
+    type: "function", name: "setPolicy", stateMutability: "nonpayable", outputs: [],
+    inputs: [
+      { name: "machineId", type: "bytes32" }, { name: "categories", type: "bytes32[]" }, { name: "dailyCaps", type: "uint256[]" },
+      { name: "perTxMax", type: "uint256[]" }, { name: "providers", type: "bytes32[]" }, { name: "operatorPubkey", type: "bytes" },
+      { name: "nonce", type: "uint256" }, { name: "deadline", type: "uint256" }, { name: "sig", type: "bytes" },
+    ],
+  },
+  { type: "error", name: "InvalidPQSignature", inputs: [] },
+  { type: "error", name: "WrongKeyHash", inputs: [] },
+  { type: "error", name: "PrecompileUnavailable", inputs: [] },
+  { type: "error", name: "UnknownMachine", inputs: [] },
+  { type: "error", name: "PolicyLengthMismatch", inputs: [] },
+  { type: "error", name: "Expired", inputs: [{ name: "deadline", type: "uint256" }] },
+  { type: "error", name: "NonceUsed", inputs: [{ name: "keyHash", type: "bytes32" }, { name: "nonce", type: "uint256" }] },
+] as const;
+
+const pub = createPublicClient({ transport: http(EVM_RPC) });
+
+async function cosmosHashOf(evmHash: string): Promise<string | undefined> {
+  const q = encodeURIComponent(`ethereum_tx.ethereumTxHash='${evmHash}'`);
+  for (let i = 0; i < 6; i++) {
+    try {
+      const j: any = await (await fetch(`${REST}/cosmos/tx/v1beta1/txs?query=${q}&limit=1`)).json();
+      if (j.tx_responses?.[0]) return j.tx_responses[0].txhash;
+    } catch { /* retry */ }
+    await new Promise((r) => setTimeout(r, 2000));
+  }
+  return undefined;
+}
+
+type Result = { kind: "reverted" | "success" | "refused" | "error"; text: string; evmHash?: string; cosmosHash?: string };
+
+export default function WalletPanel({ wallet, agentMachineId }: { wallet?: string; agentMachineId?: string }) {
+  const [providers, setProviders] = useState<Eip6963ProviderDetail[]>([]);
+  const [conn, setConn] = useState<{ address: Address; walletClient: any; name: string } | null>(null);
+  const [balance, setBalance] = useState<string>("");
+  const [busy, setBusy] = useState(false);
+  const [res, setRes] = useState<Result | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+
+  useEffect(() => { discoverEvmProviders(400).then(setProviders).catch(() => setProviders([])); }, []);
+
+  async function connect(p?: Eip6963ProviderDetail) {
+    setErr(null);
+    try {
+      const provider = p?.provider ?? (typeof window !== "undefined" ? (window as any).ethereum : undefined);
+      if (!provider) throw new Error("No EVM wallet found in this browser. Open this page in the QoreX dApp browser or install an EVM wallet.");
+      try { await switchChain(provider, CHAIN_ID); }
+      catch { await addQoreChainNetwork(provider, { endpoints: { evmRpc: EVM_RPC }, coin: { display: "QOR" } }, { chainId: CHAIN_ID, blockExplorerUrl: EXPLORER }); }
+      const c = await getEvmWalletClient({ provider, chainId: CHAIN_ID });
+      setConn({ address: c.address, walletClient: c.walletClient, name: p?.info.name ?? "injected wallet" });
+      setBalance(formatEther(await pub.getBalance({ address: c.address })));
+    } catch (e) { setErr((e as Error).message); }
+  }
+
+  async function attack() {
+    if (!conn || !wallet || !agentMachineId) return;
+    setBusy(true); setRes(null); setErr(null);
+    try {
+      const keys = await (await fetch("/public-keys.json")).json();
+      const rnd = new Uint8Array(32); crypto.getRandomValues(rnd);
+      const forged = new Uint8Array(ML_DSA_87_SIG_BYTES); crypto.getRandomValues(forged);
+      const huge = 10n ** 12n;
+      const args = [
+        agentMachineId as Hex, [keccak256(toBytes("COMPUTE"))], [huge], [huge], [], keys.operator.pubkey as Hex,
+        BigInt(toHex(rnd)), BigInt(Math.floor(Date.now() / 1000) + 600), toHex(forged),
+      ] as const;
+      const data = encodeFunctionData({ abi: ABI, functionName: "setPolicy", args });
+      let hash: Hex;
+      try {
+        // explicit gas: skip the wallet's pre-flight estimate so the attempt really goes on-chain
+        hash = await conn.walletClient.sendTransaction({ account: conn.address, to: wallet as Address, data, gas: 3_000_000n });
+      } catch (e) {
+        const why = classifyEvmWindowRejection(e);
+        if (why === "no-pqc-key" || why === "no-window" || why === "exhausted" || why === "invalid") {
+          setRes({ kind: "refused", text: `QoreChain refused the transaction before execution (${why}): an EVM transaction is admitted only from an account with a registered post-quantum key and an open EVM window. A classical-only key cannot even send it.` });
+          return;
+        }
+        throw e;
+      }
+      const rc = await pub.waitForTransactionReceipt({ hash, timeout: 120_000 });
+      const cosmosHash = await cosmosHashOf(hash);
+      if (rc.status === "success") { setRes({ kind: "success", text: "Unexpected: the call succeeded.", evmHash: hash, cosmosHash }); return; }
+      let reason = "reverted";
+      try { await pub.call({ account: conn.address, to: wallet as Address, data, blockNumber: rc.blockNumber - 1n }); }
+      catch (e: any) {
+        const raw: Hex | undefined = e?.data ?? e?.cause?.data ?? e?.walk?.((x: any) => x?.data)?.data;
+        if (raw) { try { reason = decodeErrorResult({ abi: ABI, data: raw }).errorName; } catch { /* keep generic */ } }
+      }
+      setRes({ kind: "reverted", text: `Refused on-chain: ${reason}`, evmHash: hash, cosmosHash });
+      setBalance(formatEther(await pub.getBalance({ address: conn.address })));
+    } catch (e) { setRes({ kind: "error", text: (e as Error).message.slice(0, 300) }); }
+    finally { setBusy(false); }
+  }
+
+  return (
+    <section className={s.card}>
+      <h2>Connect your wallet and try the attack</h2>
+      <p className={s.note}>
+        Your wallet holds a classical key, like an attacker who stole one. It will send a forged request to lift agent-1&apos;s spending limits
+        (operator <b>ML-DSA-87</b> signature replaced by random bytes) to the live MachineWallet. Testnet only, a few hundredths of a test QOR in gas.
+      </p>
+      {!conn ? (
+        <div className={s.btns}>
+          {providers.map((p) => <button key={p.info.uuid} className={s.btn} onClick={() => connect(p)}>Connect {p.info.name}</button>)}
+          <button className={s.btn} onClick={() => connect()}>{providers.length ? "Other injected wallet" : "Connect wallet (QoreX / EVM)"}</button>
+        </div>
+      ) : (
+        <>
+          <p className={s.meta}>Connected ({conn.name}): <span className={s.hash}>{conn.address}</span> · QoreChain Diana (EVM {CHAIN_ID}) · {balance ? `${Number(balance).toFixed(4)} QOR` : ""}</p>
+          <div className={s.btns}><button className={s.btn} disabled={busy || !wallet || !agentMachineId} onClick={attack}>{busy ? "Sending…" : "Try to lift agent-1's limits with your classical key"}</button></div>
+        </>
+      )}
+      {res && (
+        <p>
+          <span className={`${s.badge} ${res.kind === "reverted" || res.kind === "refused" ? s.ok : s.bad}`}>{res.kind === "reverted" ? "BRONT refused" : res.kind}</span>{" "}
+          {res.text}
+          {res.evmHash && <> · EVM tx <span className={s.hash}>{short(res.evmHash, 10)}</span></>}
+          {res.cosmosHash && <> · <a href={`${EXPLORER}/tx/${res.cosmosHash}`} target="_blank" rel="noreferrer">explorer</a> (network switch: Testnet)</>}
+        </p>
+      )}
+      {err && <p className={s.err}>{err}</p>}
+    </section>
+  );
+}

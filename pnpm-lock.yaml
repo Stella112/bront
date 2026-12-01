@@ -110,6 +110,9 @@ importers:
       '@bront/pq':
         specifier: workspace:*
         version: link:../../packages/pq
+      '@qorechain/evm':
+        specifier: 0.14.0
+        version: 0.14.0(viem@2.58.8(typescript@7.0.2))
       '@qorechain/qoreseal':
         specifier: 0.1.0
         version: 0.1.0
