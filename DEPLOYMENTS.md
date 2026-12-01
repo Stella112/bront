@@ -243,3 +243,13 @@ Params: challenge 600 blocks, freshness 1800 s, receipt window 150 blocks, daily
 
 Role key hashes: maker `0x6cdc2078e797beef32401dc73b8c6e86f5a2ebf1d0ad1752525404a977b9ac58`, auditor `0x76fb87594a60b4b03fb0b2a718038fd60e890a917891970192dce12021927816`, operator `0x332d0deaa36113891edd6a74a6eb32a07f9ef63bea2f9f42d7e4c78410cd8043`.
 Bront Node 2.0.0 manifest `0xef484df07e2cec1ed8916f71bfe0361cf6e3962a9b1b68912120ddb34106cb3d` approved BEFORE it was deployed to the VPS (docs/releases/2.0.0.md).
+
+### FixChannel v3.1 (QCAI audit #1 fix, 1 Dec 2026)
+
+| Contract | Address | Deploy tx |
+|---|---|---|
+| FixChannel v3.1 (bounded recipients/acks) | `0x53723a248c30deC69d53f996BD167bDA02D719F9` | `0x0cf3780f98a2128aa3a72f98c295f92f3cd18cc5e986285aae698fea17077057` |
+| FixChannel v3.0 (history: sealed fixes 2.1.0 -> 2.1.1 and 2.1.0 -> 2.1.2) | `0x979954A1329a53C95923A72389A10C366ecb35F5` | see the v3 table above |
+
+Deployed with an unscoped window of 6 txs / 600 blocks, then the scoped window was reopened with the new address. Agents restarted on the identical Bront Node 2.1.2 build (manifest 0xcf0838fb…, reproducible).
+

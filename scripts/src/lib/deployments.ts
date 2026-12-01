@@ -8,6 +8,7 @@ export interface Deployment {
   evmChainId: 9800;
   relayer: { qor1: string; evm: Address };
   version?: string; // "v3" from change orders 2-4
+  previous?: Record<string, string>; // superseded contracts kept as on-chain history (e.g. FixChannel_v3_0)
   deployBlock?: number; // first block of this deployment (proof feed scans from here)
   contracts: {
     ReleaseRegistry: Address; FleetRegistry: Address; Attestation: Address; MachineWallet: Address; fUSD: Address;

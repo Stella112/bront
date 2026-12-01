@@ -670,6 +670,9 @@ contract FixChannel is PQAuth {
     mapping(bytes32 => mapping(bytes32 => uint64)) public ackedAt; // fixId => machineId => timestamp
     mapping(bytes32 => uint64[]) internal _ackDelays; // seconds from publish to ack
     bytes32[] public fixIds;
+    /// QCAI audit #1 (LOW, fixStats unbounded loop): a fix names at most this many recipients, and no more acks than
+    /// recipients are accepted, so the on-chain median sort in fixStats is bounded.
+    uint32 public constant MAX_FIX_RECIPIENTS = 256;
 
     error InvalidRole();
     error RoleAlreadySigned(uint8 role);
@@ -683,6 +686,8 @@ contract FixChannel is PQAuth {
     error WrongManifest();
     error WrongDeviceClass();
     error AlreadyAcked();
+    error InvalidRecipientCount();
+    error AllRecipientsAcked();
 
     event FixVote(bytes32 indexed fixId, uint8 indexed role);
     event FixPublished(bytes32 indexed fixId, uint256 indexed recalledReleaseId, uint256 indexed fixedReleaseId, bytes32 envelopeHash, string vaultUri);
@@ -711,6 +716,7 @@ contract FixChannel is PQAuth {
         bytes calldata sig
     ) external returns (bytes32 fixId) {
         if (role > 2) revert InvalidRole();
+        if (recipientCount == 0 || recipientCount > MAX_FIX_RECIPIENTS) revert InvalidRecipientCount();
         ReleaseRegistry.Release memory bad = releases.getRelease(recalledReleaseId);
         if (!bad.recalled) revert NotRecalled();
         ReleaseRegistry.Release memory good = releases.getRelease(fixedReleaseId);
@@ -769,6 +775,7 @@ contract FixChannel is PQAuth {
         if (m.deviceClass != good.deviceClass) revert WrongDeviceClass();
         if (installedManifestHash != good.manifestHash) revert WrongManifest();
         if (ackedAt[fixId][machineId] != 0) revert AlreadyAcked();
+        if (f.acks >= f.recipientCount) revert AllRecipientsAcked();
         _checkDeadline(deadline);
         _useNonce(m.machineKeyHash, nonce);
         _verifyPQ(

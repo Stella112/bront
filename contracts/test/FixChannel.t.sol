@@ -160,4 +160,62 @@ contract FixChannelTest is BrontBase {
         vm.expectRevert(PQAuth.InvalidPQSignature.selector);
         fixes.ackFix(R1, fixId, man, n, d, mpk, _sig(attackerPk, m));
     }
+
+    // ----- QCAI audit #1 (LOW): fixStats is bounded -----
+
+    function _publishN(uint256 bad, uint256 good, uint32 n, uint8 role, bytes memory pk) internal returns (bytes32) {
+        uint256 nonce = _nonce();
+        uint256 d = _deadline();
+        bytes memory m = abi.encode(
+            DOMAIN, block.chainid, address(fixes), T_PUBLISH_FIX, bad, good, ENVELOPE, RECIPIENTS, n, URI, role, nonce, d
+        );
+        return fixes.publishFix(bad, good, ENVELOPE, RECIPIENTS, n, URI, role, pk, nonce, d, _sig(pk, m));
+    }
+
+    function test_recipientCountBounds() public {
+        _recall(v13, 0, makerPk, REASON, 2);
+        _recall(v13, 1, auditorPk, REASON, 2);
+        v14 = _approvedRelease(V1_4);
+        vm.expectRevert(FixChannel.InvalidRecipientCount.selector);
+        _publishN(v13, v14, 0, 0, makerPk);
+        uint32 tooMany = fixes.MAX_FIX_RECIPIENTS() + 1;
+        vm.expectRevert(FixChannel.InvalidRecipientCount.selector);
+        _publishN(v13, v14, tooMany, 0, makerPk);
+    }
+
+    function test_noMoreAcksThanRecipients() public {
+        _recall(v13, 0, makerPk, REASON, 2);
+        _recall(v13, 1, auditorPk, REASON, 2);
+        v14 = _approvedRelease(V1_4);
+        _publishN(v13, v14, 1, 0, makerPk);
+        bytes32 fixId = _publishN(v13, v14, 1, 1, auditorPk);
+        _ack(R1, fixId, _manifest(V1_4));
+        vm.expectRevert(FixChannel.AllRecipientsAcked.selector);
+        _ack(R2, fixId, _manifest(V1_4));
+        (, uint32 acks,,) = fixes.fixStats(fixId);
+        assertEq(acks, 1);
+    }
+
+    /// worst case: MAX_FIX_RECIPIENTS acks, median still computable in a view call within a normal gas budget
+    function test_fixStatsWorstCaseGas() public {
+        _recall(v13, 0, makerPk, REASON, 2);
+        _recall(v13, 1, auditorPk, REASON, 2);
+        v14 = _approvedRelease(V1_4);
+        uint32 n = fixes.MAX_FIX_RECIPIENTS();
+        _publishN(v13, v14, n, 0, makerPk);
+        bytes32 fixId = _publishN(v13, v14, n, 1, auditorPk);
+        for (uint256 i = 0; i < n; i++) {
+            bytes32 id = keccak256(abi.encode("fleet", i));
+            _registerMachine(id);
+            vm.warp(block.timestamp + 1 + ((i * 7919) % 13)); // unsorted delays
+            _ack(id, fixId, _manifest(V1_4));
+        }
+        uint256 g = gasleft();
+        (, uint32 acks,,) = fixes.fixStats(fixId);
+        uint256 used = g - gasleft();
+        assertEq(acks, n);
+        assertLt(used, 30_000_000, "fixStats must stay callable");
+        emit log_named_uint("fixStats gas at MAX_FIX_RECIPIENTS acks", used);
+    }
 }
+

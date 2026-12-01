@@ -149,13 +149,13 @@ v1/v2 (earlier contracts, still on-chain):
 | FleetRegistry | `0x0Eb82A1B72961D9319B46611e36abE796Eeaf81a` |
 | Attestation | `0xb4eE37aD032E409813eE754C1d2434f4FcfD79A9` |
 | MachineWallet | `0x7dA336Fb5636D271c426246Ed12368eF35d6ed5D` |
-| FixChannel | `0x979954A1329a53C95923A72389A10C366ecb35F5` |
+| FixChannel (v3.1, after QCAI audit #1) | `0x53723a248c30deC69d53f996BD167bDA02D719F9` |
 | ClassicalMachineWallet (deliberately weak control) | `0x6eA20E44887EFeF263fC7806a1D422a44c00F368` |
 | fUSD (fest token) | `0x97143B771D34ddb9130b807b135Ae675A5a963CA` |
 | pqcVerify / pqcKeyStatus precompiles | `0x…0A01` / `0x…0A02` |
 | Relayer / deployer | `qor17pyy5awzzkdvdyug83kj3pnva2wdtmzs75m0pv` |
 
-Earlier deployments (v1, v2) stay on-chain as history: [deployments/diana-v1.json](deployments/diana-v1.json), [deployments/diana-v2.json](deployments/diana-v2.json).
+Earlier deployments stay on-chain as history: FixChannel v3.0 `0x979954A1329a53C95923A72389A10C366ecb35F5` (the first sealed fixes), and [deployments/diana-v1.json](deployments/diana-v1.json), [deployments/diana-v2.json](deployments/diana-v2.json).
 
 ## How to run
 
@@ -199,7 +199,7 @@ To run your own deployment, use a **new demo mnemonic, never a personal wallet**
 
 | Stage | Report |
 |---|---|
-| 1 — before fixes | _link to be added_ |
+| 1 — before fixes (1 Dec 2026, score 72/100, 5 findings: 1 fixed, 4 false positive / intentional, triage in [audits/README.md](audits/README.md)) | [audits/QCAI-audit-1-2026-12-01.pdf](audits/QCAI-audit-1-2026-12-01.pdf) |
 | 2 — after fixes | _link to be added_ |
 
 Audited source: [`audits/flat/BRONT-all.flat.sol`](audits/flat/BRONT-all.flat.sol).

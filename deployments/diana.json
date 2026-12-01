@@ -13,7 +13,7 @@
     "MachineWallet": "0x7da336fb5636d271c426246ed12368ef35d6ed5d",
     "fUSD": "0x97143B771D34ddb9130b807b135Ae675A5a963CA",
     "ClassicalMachineWallet": "0x6ea20e44887efef263fc7806a1d422a44c00f368",
-    "FixChannel": "0x979954a1329a53c95923a72389a10c366ecb35f5"
+    "FixChannel": "0x53723a248c30dec69d53f996bd167bda02d719f9"
   },
   "deviceClasses": {
     "bront-edge-node": "0xdaa9d789aa3933dea2f8980b64e88c16ca66824a1c643b5724edaf7a8056476d",
@@ -162,11 +162,15 @@
     {
       "step": "Bront Devices: auditor publishes sealed fix 2.1.0 -> 2.1.2 (ML-DSA-87)",
       "hash": "0x26a13296013b4e3326aabda7bdbe37b1cc889070f8709f194607a0d7e1a86bf6"
+    },
+    {
+      "step": "deploy FixChannel v3.1 (QCAI audit #1 fix: bounded recipients/acks)",
+      "hash": "0x0cf3780f98a2128aa3a72f98c295f92f3cd18cc5e986285aae698fea17077057"
     }
   ],
   "maker": {
     "name": "Bront Devices",
-    "label": "Bront Devices — a demo manufacturer run by the BRONT team, not a third-party company",
+    "label": "Bront Devices \u2014 a demo manufacturer run by the BRONT team, not a third-party company",
     "custody": "Demo custody: one person (Maris) holds all three role key files (maker, auditor, operator). A real maker would split them across people and an offline machine.",
     "roles": {
       "maker": {
@@ -183,5 +187,8 @@
       }
     }
   },
-  "deployBlock": 11077874
+  "deployBlock": 11077874,
+  "previous": {
+    "FixChannel_v3_0": "0x979954a1329a53c95923a72389a10c366ecb35f5"
+  }
 }

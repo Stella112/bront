@@ -27,7 +27,8 @@ const save = (c: Cache) => { mkdirSync(DIR, { recursive: true }); writeFileSync(
 
 const ALL_ABI: Abi = ["ReleaseRegistry", "FleetRegistry", "Attestation", "MachineWallet", "FixChannel"].flatMap((n) => (ABI as any)[n] as Abi);
 const addresses = (["ReleaseRegistry", "FleetRegistry", "Attestation", "MachineWallet", "FixChannel"] as const)
-  .map((n) => (dep.contracts as any)[n] as Address).filter(Boolean);
+  .map((n) => (dep.contracts as any)[n] as Address).filter(Boolean)
+  .concat(Object.values((dep as any).previous ?? {}) as Address[]); // superseded contracts stay in the proof history
 const s = (h: unknown) => String(h).slice(0, 10) + "…";
 
 function describe(name: string, a: any): Pick<ProofRow, "feature" | "detail" | "machineId"> | null {
