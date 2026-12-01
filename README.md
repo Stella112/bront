@@ -13,7 +13,7 @@
 2. **See the proof:** **[/proof](https://bront.38-49-209-149.sslip.io/proof)** lists every approval, attestation, payment, receipt, reclaim, recall, sealed fix and **on-chain refusal** (decoded revert reason), newest first, each with an explorer link. Filter by machine, feature and result.
 3. **Meet the maker:** **[/maker](https://bront.38-49-209-149.sslip.io/maker)** is Bront Devices (*a demo manufacturer run by the BRONT team, not a third-party company*): its ML-DSA-87 role keys and their registration txs, every release with its approvals, recalls, sealed fixes and security advisories.
 4. **Make your phone a machine:** open **[/machine](https://bront.38-49-209-149.sslip.io/machine)**. It generates an ML-DSA-87 key in the browser and shows a QR code; once the maker approves it, tap *Attest*, *Buy a compute job*, *Bind KEM key* or *Try to open the latest sealed fix*.
-5. **Check everything yourself:** `pnpm install && pnpm build && pnpm judge` re-checks every claimed transaction ([EVIDENCE.md](EVIDENCE.md), generated into `evidence/claims.json`) against the live chain and re-derives every refusal reason by replaying it.
+5. **Check everything yourself:** `pnpm install && pnpm build && pnpm judge` re-checks every claimed transaction ([EVIDENCE.md](EVIDENCE.md), generated into `evidence/claims.json`) against the live chain and re-derives every refusal reason by replaying it (last run, 1 Dec 13:15 UTC: **127/127 PASS**, 112 claimed txs).
 
 ![BRONT dashboard, live](docs/screenshots/dashboard-v2-live.jpg)
 

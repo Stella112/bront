@@ -138,6 +138,30 @@
     {
       "step": "Bront Devices: auditor publishes sealed fix 2.1.0 -> 2.1.1 (ML-DSA-87)",
       "hash": "0x93db06b272300d3584912ddb5c7edc865aada186727f66199d591f2f71fdcc42"
+    },
+    {
+      "step": "Bront Devices: propose Bront Node 2.1.2",
+      "hash": "0x74886b80bfa3a931476c8ab77b416b31e29688beb2375a5060559a0140291dfb"
+    },
+    {
+      "step": "Bront Devices: maker approves Bront Node 2.1.2 (ML-DSA-87)",
+      "hash": "0x98ea392bbd0331afbf45a145d88e338c642be90cca56b2e38f9319e9d62e4b71"
+    },
+    {
+      "step": "Bront Devices: auditor approves Bront Node 2.1.2 (ML-DSA-87)",
+      "hash": "0x3a8d44b1a98023ad5fd430b5decc3d984bad249ad6fd5f24c651b8ef36a45c5c"
+    },
+    {
+      "step": "Bront Devices: activate Bront Node 2.1.2 (2-of-3)",
+      "hash": "0xa6c38795fe8d215ac3432e7f737d4600ba186c0cf4b3372b237c85454a4ffd5d"
+    },
+    {
+      "step": "Bront Devices: maker publishes sealed fix 2.1.0 -> 2.1.2 (ML-DSA-87)",
+      "hash": "0x064858999e374d5d4f3476ea6be1d7d8bfeb3b552f463889dec47f49c54c4329"
+    },
+    {
+      "step": "Bront Devices: auditor publishes sealed fix 2.1.0 -> 2.1.2 (ML-DSA-87)",
+      "hash": "0x26a13296013b4e3326aabda7bdbe37b1cc889070f8709f194607a0d7e1a86bf6"
     }
   ],
   "maker": {

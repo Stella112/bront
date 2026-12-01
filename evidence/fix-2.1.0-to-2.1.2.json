@@ -1,0 +1,48 @@
+{
+  "fixId": "0x9df346b7615b7e28a39bd628353898116465b14316c64017f2b41887cc157284",
+  "recalled": {
+    "version": "2.1.0",
+    "releaseId": "1"
+  },
+  "fixed": {
+    "version": "2.1.2",
+    "releaseId": "3",
+    "manifestHash": "0xcf0838fb474cd015e56a95dff9f822ceb578edecc37f6dd5c0ccf9952edc4019"
+  },
+  "envelope": {
+    "bytes": 17726,
+    "hash": "0x0f9745d3c089ab25b5a191599867c5eab42f5aaf039b0159dcb2bd126ca28651",
+    "vaultUri": "https://bront.38-49-209-149.sslip.io/api/control/vault/fix-2.1.0-to-2.1.2-0f9745d3.qseal",
+    "recipientsHash": "0x0f6679b3ae50f3de47263534bde0931293ad8250092200351df1ac739230f36d",
+    "recipients": [
+      "0x480b94c157b6ce062998e5842d7420fcc02259c4a4e230e53fc6efc53981c920",
+      "0x7578665780e5d13b66fe94b0a60f163390d7ee732b133e3b596ba2a48a228f9d"
+    ],
+    "plusAuditor": true
+  },
+  "recipientDecisions": [
+    {
+      "machineId": "0x480b94c157b6ce062998e5842d7420fcc02259c4a4e230e53fc6efc53981c920",
+      "included": true,
+      "reason": "active, unrevoked, class matches, KEM key bound"
+    },
+    {
+      "machineId": "0x7578665780e5d13b66fe94b0a60f163390d7ee732b133e3b596ba2a48a228f9d",
+      "included": true,
+      "reason": "active, unrevoked, class matches, KEM key bound"
+    }
+  ],
+  "publishedAt": 1796117298,
+  "txs": [
+    {
+      "step": "maker signs publishFix",
+      "hash": "0x064858999e374d5d4f3476ea6be1d7d8bfeb3b552f463889dec47f49c54c4329",
+      "explorer": "https://explore.qore.network/tx/D2AD011C64A68D50F0935FE517B82BEC323F053938BDAECB1D9663CDAFCE8A31"
+    },
+    {
+      "step": "auditor signs publishFix",
+      "hash": "0x26a13296013b4e3326aabda7bdbe37b1cc889070f8709f194607a0d7e1a86bf6",
+      "explorer": "https://explore.qore.network/tx/3E2BCAD672F143F2F412E1D397478326FBA04CD555E7C44ECECC4D2C094E524C"
+    }
+  ]
+}
