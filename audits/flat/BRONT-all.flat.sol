@@ -61,12 +61,45 @@ abstract contract PQAuth {
     }
 }
 
+// src/ClassicalMachineWallet.sol
+
+/// @title ClassicalMachineWallet — DELIBERATELY WEAK CONTROL. DO NOT USE.
+/// @notice The "classical" way to give a machine a wallet: whoever holds the owner's classical (secp256k1)
+///         key can move the funds. It exists only so the BRONT demo can show, side by side on testnet, that a
+///         stolen classical key drains this wallet while BRONT's MachineWallet refuses the same key
+///         (no ML-DSA-87 signature, no approved payee, no quorum). Not part of BRONT's security model.
+contract ClassicalMachineWallet {
+    IERC20 public immutable token;
+    address public immutable owner;
+
+    error NotOwner();
+    error TokenTransferFailed();
+
+    event Withdrawn(address indexed to, uint256 amount);
+
+    constructor(IERC20 token_, address owner_) {
+        token = token_;
+        owner = owner_;
+    }
+
+    /// Trusts msg.sender only — the classical key IS the authority.
+    function withdraw(address to, uint256 amount) external {
+        if (msg.sender != owner) revert NotOwner();
+        (bool ok, bytes memory ret) = address(token).call(abi.encodeCall(IERC20.transfer, (to, amount)));
+        if (!ok || (ret.length != 0 && !abi.decode(ret, (bool)))) revert TokenTransferFailed();
+        emit Withdrawn(to, amount);
+    }
+}
+
 // src/ReleaseRegistry.sol
 
 /// @title ReleaseRegistry — firmware releases approved by 2-of-3 ML-DSA-87 roles
 /// @notice A release (device class, version, manifest hash) is approved only after two DISTINCT roles
 ///         (maker, auditor, operator) sign it with ML-DSA-87. Versions per device class only go up.
 ///         A revocation also needs 2-of-3; once revoked, a release is never approved again.
+///         v3 (change order 9.1): a RECALL also needs 2-of-3 (same reason + severity). Severity 2 stops payments
+///         for every machine on that release and raises the class's recall floor: machines recover only by
+///         attesting a strictly newer approved release. A recalled release can never be approved again.
 contract ReleaseRegistry is PQAuth {
     uint8 public constant MAKER = 0;
     uint8 public constant AUDITOR = 1;
@@ -78,6 +111,11 @@ contract ReleaseRegistry is PQAuth {
     );
     bytes32 public constant REVOKE_RELEASE_TYPEHASH =
         keccak256("RevokeRelease(uint256 releaseId,uint8 role,uint256 nonce,uint256 deadline)");
+    bytes32 public constant RECALL_RELEASE_TYPEHASH = keccak256(
+        "RecallRelease(uint256 releaseId,bytes32 reasonHash,uint8 severity,uint8 role,uint256 nonce,uint256 deadline)"
+    );
+    uint8 public constant SEVERITY_ADVISORY = 1;
+    uint8 public constant SEVERITY_STOP_PAYMENTS = 2;
 
     struct Release {
         bytes32 deviceClass;
@@ -87,6 +125,11 @@ contract ReleaseRegistry is PQAuth {
         uint8 revokeMask; // bit i = role i signed the revocation
         bool approved;
         bool revoked;
+        uint8 recallMask; // bit i = role i signed the recall
+        bool recalled;
+        uint8 recallSeverity;
+        bytes32 recallReason;
+        uint64 recalledAt;
     }
 
     address public immutable admin;
@@ -98,6 +141,8 @@ contract ReleaseRegistry is PQAuth {
     mapping(bytes32 => uint32) public lastApprovedVersion;
     /// deviceClass => version => releaseId + 1 (0 = none approved)
     mapping(bytes32 => mapping(uint32 => uint256)) internal _approvedId;
+    /// deviceClass => highest version recalled with severity 2 (attestations must be strictly above it)
+    mapping(bytes32 => uint32) public recallFloor;
 
     error NotAdmin();
     error RolesLocked();
@@ -112,6 +157,10 @@ contract ReleaseRegistry is PQAuth {
     error ReleaseIsRevoked();
     error AlreadyApproved();
     error NoQuorum(uint8 approvals);
+    error RecalledForever();
+    error RecallMismatch();
+    error InvalidSeverity();
+    error NotApproved();
 
     event RoleKeyRegistered(uint8 indexed role, bytes32 keyHash);
     event RolesLockedEvent();
@@ -120,6 +169,8 @@ contract ReleaseRegistry is PQAuth {
     event ReleaseApproved(uint256 indexed releaseId, bytes32 indexed deviceClass, uint32 version);
     event ReleaseRevocationAdded(uint256 indexed releaseId, uint8 indexed role);
     event ReleaseRevoked(uint256 indexed releaseId);
+    event ReleaseRecallVote(uint256 indexed releaseId, uint8 indexed role, bytes32 reasonHash, uint8 severity);
+    event ReleaseRecalled(uint256 indexed releaseId, bytes32 reasonHash, uint8 severity);
 
     constructor() {
         admin = msg.sender;
@@ -158,7 +209,7 @@ contract ReleaseRegistry is PQAuth {
         uint32 last = lastApprovedVersion[deviceClass];
         if (version <= last) revert VersionRollback(last, version);
         releaseId = releaseCount++;
-        _releases[releaseId] = Release(deviceClass, version, manifestHash, 0, 0, false, false);
+        _releases[releaseId] = Release(deviceClass, version, manifestHash, 0, 0, false, false, 0, false, 0, bytes32(0), 0);
         emit ReleaseProposed(releaseId, deviceClass, version, manifestHash);
     }
 
@@ -175,6 +226,7 @@ contract ReleaseRegistry is PQAuth {
         if (role > OPERATOR) revert InvalidRole();
         Release storage r = _releases[releaseId];
         if (r.revoked) revert ReleaseIsRevoked();
+        if (r.recalled) revert RecalledForever();
         uint8 bit = uint8(1 << role);
         if (r.approvalMask & bit != 0) revert RoleAlreadySigned(role);
         _checkDeadline(deadline);
@@ -198,6 +250,7 @@ contract ReleaseRegistry is PQAuth {
         if (releaseId >= releaseCount) revert UnknownRelease();
         Release storage r = _releases[releaseId];
         if (r.revoked) revert ReleaseIsRevoked();
+        if (r.recalled) revert RecalledForever();
         if (r.approved) revert AlreadyApproved();
         uint8 n = _popcount(r.approvalMask);
         if (n < 2) revert NoQuorum(n);
@@ -241,6 +294,66 @@ contract ReleaseRegistry is PQAuth {
         }
     }
 
+    // ----- recall (change order 9.1) -----
+
+    /// @notice Recall an APPROVED release. Needs 2 distinct roles signing the SAME reason and severity.
+    ///         Severity 2 (stop payments) blocks every machine on this release at pay time and raises the
+    ///         class's recall floor. A recalled release can never be approved again.
+    function recallRelease(
+        uint256 releaseId,
+        bytes32 reasonHash,
+        uint8 severity,
+        uint8 role,
+        bytes calldata pubkey,
+        uint256 nonce,
+        uint256 deadline,
+        bytes calldata sig
+    ) external {
+        if (!rolesLocked) revert RolesNotLocked();
+        if (releaseId >= releaseCount) revert UnknownRelease();
+        if (role > OPERATOR) revert InvalidRole();
+        if (severity != SEVERITY_ADVISORY && severity != SEVERITY_STOP_PAYMENTS) revert InvalidSeverity();
+        Release storage r = _releases[releaseId];
+        if (!r.approved) revert NotApproved();
+        if (r.recalled) revert RecalledForever();
+        uint8 bit = uint8(1 << role);
+        if (r.recallMask & bit != 0) revert RoleAlreadySigned(role);
+        if (r.recallMask != 0 && (r.recallReason != reasonHash || r.recallSeverity != severity)) revert RecallMismatch();
+        _checkDeadline(deadline);
+        bytes32 keyHash = roleKeyHash[role];
+        _useNonce(keyHash, nonce);
+        _verifyPQ(
+            pubkey,
+            keyHash,
+            abi.encode(DOMAIN, block.chainid, address(this), RECALL_RELEASE_TYPEHASH, releaseId, reasonHash, severity, role, nonce, deadline),
+            sig
+        );
+        r.recallMask |= bit;
+        r.recallReason = reasonHash;
+        r.recallSeverity = severity;
+        emit ReleaseRecallVote(releaseId, role, reasonHash, severity);
+        if (_popcount(r.recallMask) >= 2) {
+            r.recalled = true;
+            r.recalledAt = uint64(block.timestamp);
+            if (severity == SEVERITY_STOP_PAYMENTS && r.version > recallFloor[r.deviceClass]) recallFloor[r.deviceClass] = r.version;
+            emit ReleaseRecalled(releaseId, reasonHash, severity);
+        }
+    }
+
+    /// @notice releaseId of the approved release (deviceClass, version), if any.
+    function approvedReleaseId(bytes32 deviceClass, uint32 version) external view returns (bool found, uint256 releaseId) {
+        uint256 idPlus1 = _approvedId[deviceClass][version];
+        if (idPlus1 == 0) return (false, 0);
+        return (true, idPlus1 - 1);
+    }
+
+    /// @notice true when the release is recalled with severity 2 (stop payments).
+    function isBlockedByRecall(uint256 releaseId) public view returns (bool) {
+        if (releaseId >= releaseCount) return false;
+        Release storage r = _releases[releaseId];
+        return r.recalled && r.recallSeverity == SEVERITY_STOP_PAYMENTS;
+    }
+
     // ----- views -----
 
     function isApproved(bytes32 deviceClass, uint32 version) public view returns (bool) {
@@ -275,15 +388,24 @@ contract ReleaseRegistry is PQAuth {
 // src/FleetRegistry.sol
 
 /// @title FleetRegistry — machines registered by a maker ML-DSA-87 credential, revocable by the operator
-/// @dev Change from build prompt §4: registerMachine takes the full machine public key (not only its hash)
-///      because the machine's proof of possession cannot be verified without it. Only the hash is stored.
+/// @notice v3 (change orders 9.2 / 9.3): each machine is a Consumer or a Provider (with a service category,
+///         e.g. COMPUTE); the maker signs kind + category into the credential. A machine can bind an
+///         ML-KEM-1024 public key (for sealed fixes) with its own ML-DSA-87 signature.
+/// @dev registerMachine takes the full machine public key (not only its hash) because the machine's proof of
+///      possession cannot be verified without it. Only the hash is stored.
 contract FleetRegistry is PQAuth {
+    uint8 public constant KIND_CONSUMER = 0;
+    uint8 public constant KIND_PROVIDER = 1;
+    uint256 public constant KEM_PUBKEY_LENGTH = 1568; // ML-KEM-1024 encapsulation key (FIPS 203)
+
     bytes32 public constant REGISTER_MACHINE_TYPEHASH = keccak256(
-        "RegisterMachine(bytes32 machineId,bytes32 deviceClass,bytes32 machineKeyHash,uint256 nonce,uint256 deadline)"
+        "RegisterMachine(bytes32 machineId,bytes32 deviceClass,bytes32 machineKeyHash,uint8 kind,bytes32 serviceCategory,uint256 nonce,uint256 deadline)"
     );
     bytes32 public constant MACHINE_POP_TYPEHASH = keccak256("MachinePoP(bytes32 machineId,bytes32 machineKeyHash)");
     bytes32 public constant REVOKE_MACHINE_TYPEHASH =
         keccak256("RevokeMachine(bytes32 machineId,uint256 nonce,uint256 deadline)");
+    bytes32 public constant BIND_KEM_KEY_TYPEHASH =
+        keccak256("BindKemKey(bytes32 machineId,bytes32 kemKeyHash,uint256 nonce,uint256 deadline)");
 
     struct Machine {
         bytes32 deviceClass;
@@ -291,6 +413,9 @@ contract FleetRegistry is PQAuth {
         bytes32 makerKeyHash; // maker credential the machine was registered under
         bool registered;
         bool revoked;
+        uint8 kind; // KIND_CONSUMER | KIND_PROVIDER
+        bytes32 serviceCategory; // providers only, e.g. keccak256("COMPUTE")
+        bytes32 kemKeyHash; // keccak256 of the bound ML-KEM-1024 public key (0 = none)
     }
 
     ReleaseRegistry public immutable releases;
@@ -302,9 +427,13 @@ contract FleetRegistry is PQAuth {
     error UnknownMachine();
     error MachineRevoked();
     error RolesNotLocked();
+    error InvalidKind();
+    error InvalidKemKey();
 
-    event MachineRegistered(bytes32 indexed machineId, bytes32 indexed deviceClass, bytes32 machineKeyHash);
+    event MachineRegistered(bytes32 indexed machineId, bytes32 indexed deviceClass, bytes32 machineKeyHash, uint8 kind, bytes32 serviceCategory);
     event MachineRevokedEvent(bytes32 indexed machineId);
+    /// full key emitted so fix publishers can read the recipient list from chain
+    event KemKeyBound(bytes32 indexed machineId, bytes32 kemKeyHash, bytes kemPubkey);
 
     constructor(ReleaseRegistry releases_) {
         releases = releases_;
@@ -313,6 +442,8 @@ contract FleetRegistry is PQAuth {
     function registerMachine(
         bytes32 machineId,
         bytes32 deviceClass,
+        uint8 kind,
+        bytes32 serviceCategory,
         bytes calldata machinePubkey,
         bytes calldata makerPubkey,
         bytes calldata makerSig,
@@ -322,18 +453,19 @@ contract FleetRegistry is PQAuth {
     ) external {
         if (!releases.rolesLocked()) revert RolesNotLocked();
         if (machineId == bytes32(0)) revert InvalidMachineId();
+        if (kind > KIND_PROVIDER || (kind == KIND_PROVIDER && serviceCategory == bytes32(0))) revert InvalidKind();
         if (_machines[machineId].registered) revert AlreadyRegistered();
         _checkDeadline(deadline);
         bytes32 makerHash = releases.roleKeyHash(releases.MAKER());
         _useNonce(makerHash, nonce);
         bytes32 machineKeyHash = keccak256(machinePubkey);
-        // 1) maker credential over (machineId, deviceClass, machine key)
+        // 1) maker credential over (machineId, deviceClass, machine key, kind, category)
         _verifyPQ(
             makerPubkey,
             makerHash,
             abi.encode(
                 DOMAIN, block.chainid, address(this), REGISTER_MACHINE_TYPEHASH,
-                machineId, deviceClass, machineKeyHash, nonce, deadline
+                machineId, deviceClass, machineKeyHash, kind, serviceCategory, nonce, deadline
             ),
             makerSig
         );
@@ -344,9 +476,9 @@ contract FleetRegistry is PQAuth {
             abi.encode(DOMAIN, block.chainid, address(this), MACHINE_POP_TYPEHASH, machineId, machineKeyHash),
             popSig
         );
-        _machines[machineId] = Machine(deviceClass, machineKeyHash, makerHash, true, false);
+        _machines[machineId] = Machine(deviceClass, machineKeyHash, makerHash, true, false, kind, serviceCategory, bytes32(0));
         machineCount++;
-        emit MachineRegistered(machineId, deviceClass, machineKeyHash);
+        emit MachineRegistered(machineId, deviceClass, machineKeyHash, kind, serviceCategory);
     }
 
     function revokeMachine(
@@ -372,6 +504,32 @@ contract FleetRegistry is PQAuth {
         emit MachineRevokedEvent(machineId);
     }
 
+    /// @notice Bind the machine's ML-KEM-1024 public key to its ML-DSA-87 identity (signed by the machine).
+    function bindKemKey(
+        bytes32 machineId,
+        bytes calldata kemPubkey,
+        bytes calldata machinePubkey,
+        uint256 nonce,
+        uint256 deadline,
+        bytes calldata sig
+    ) external {
+        Machine storage m = _machines[machineId];
+        if (!m.registered) revert UnknownMachine();
+        if (m.revoked) revert MachineRevoked();
+        if (kemPubkey.length != KEM_PUBKEY_LENGTH) revert InvalidKemKey();
+        _checkDeadline(deadline);
+        _useNonce(m.machineKeyHash, nonce);
+        bytes32 kemHash = keccak256(kemPubkey);
+        _verifyPQ(
+            machinePubkey,
+            m.machineKeyHash,
+            abi.encode(DOMAIN, block.chainid, address(this), BIND_KEM_KEY_TYPEHASH, machineId, kemHash, nonce, deadline),
+            sig
+        );
+        m.kemKeyHash = kemHash;
+        emit KemKeyBound(machineId, kemHash, kemPubkey);
+    }
+
     function getMachine(bytes32 machineId) external view returns (Machine memory) {
         return _machines[machineId];
     }
@@ -380,8 +538,8 @@ contract FleetRegistry is PQAuth {
         return _machines[machineId].revoked;
     }
 
-    /// @notice Registered under the CURRENT maker key. (Maker key rotation is a stretch item; today the
-    ///         maker key is fixed once roles are locked, so this equals "registered".)
+    /// @notice Registered under the CURRENT maker key. (Maker key rotation is out of scope; today the maker key is
+    ///         fixed once roles are locked, so this equals "registered".)
     function hasActiveCredential(bytes32 machineId) public view returns (bool) {
         Machine storage m = _machines[machineId];
         return m.registered && m.makerKeyHash == releases.roleKeyHash(releases.MAKER());
@@ -395,6 +553,8 @@ contract FleetRegistry is PQAuth {
 ///         answers with an ML-DSA-87 signature over the challenge, the version it runs and the MANIFEST HASH of
 ///         the software it actually runs (the VPS agents hash their own built artifact at start-up). Both must
 ///         match an approved, non-revoked release of the machine's device class.
+///         v3 (9.1): attesting a release recalled with severity 2, or any version at or below the class's recall
+///         floor, reverts ReleaseRecalled — machines recover only with a strictly newer approved release.
 contract Attestation is PQAuth {
     bytes32 public constant ATTEST_TYPEHASH =
         keccak256("Attest(bytes32 machineId,uint32 version,bytes32 manifestHash,bytes32 challenge)");
@@ -414,6 +574,7 @@ contract Attestation is PQAuth {
     mapping(bytes32 => uint64) public lastFreshAt; // machineId => block.timestamp of last good attestation
     mapping(bytes32 => uint32) public firmwareVersion; // machineId => attested version
     mapping(bytes32 => bytes32) public firmwareManifest; // machineId => attested manifest hash
+    mapping(bytes32 => uint256) public lastReleaseId; // machineId => releaseId it last attested
 
     error UnknownMachine();
     error MachineRevoked();
@@ -421,6 +582,7 @@ contract Attestation is PQAuth {
     error ChallengeUsed();
     error ChallengeExpired(uint64 expiresAtBlock);
     error FirmwareNotApproved(uint32 version);
+    error ReleaseRecalled();
 
     event ChallengeIssued(bytes32 indexed machineId, bytes32 challenge, uint64 expiresAtBlock);
     event Attested(bytes32 indexed machineId, uint32 version, bytes32 manifestHash, bytes32 challenge);
@@ -458,6 +620,8 @@ contract Attestation is PQAuth {
         if (block.number > c.expiresAtBlock) revert ChallengeExpired(c.expiresAtBlock);
         bytes32 approved = releases.approvedManifest(m.deviceClass, version);
         if (approved == bytes32(0) || approved != manifestHash) revert FirmwareNotApproved(version);
+        (, uint256 releaseId) = releases.approvedReleaseId(m.deviceClass, version);
+        if (releases.isBlockedByRecall(releaseId) || version <= releases.recallFloor(m.deviceClass)) revert ReleaseRecalled();
         _verifyPQ(
             machinePubkey,
             m.machineKeyHash,
@@ -468,31 +632,250 @@ contract Attestation is PQAuth {
         lastFreshAt[machineId] = uint64(block.timestamp);
         firmwareVersion[machineId] = version;
         firmwareManifest[machineId] = manifestHash;
+        lastReleaseId[machineId] = releaseId;
         emit Attested(machineId, version, manifestHash, challenge);
+    }
+}
+
+// src/FixChannel.sol
+
+/// @title FixChannel — on-chain evidence of when a sealed fix reached the fleet (change order 9.3)
+/// @notice After a release is recalled, 2-of-3 roles publish a fix: the hash of an ML-KEM-1024 sealed envelope
+///         (QoreSeal) that only the listed recipient machines can open, pointing at an APPROVED newer release.
+///         Each machine that opened and installed it acknowledges with its ML-DSA-87 key and the manifest hash
+///         it installed. This records recall time, publish time and per-machine install time as evidence.
+contract FixChannel is PQAuth {
+    bytes32 public constant PUBLISH_FIX_TYPEHASH = keccak256(
+        "PublishFix(uint256 recalledReleaseId,uint256 fixedReleaseId,bytes32 envelopeHash,bytes32 recipientsHash,uint32 recipientCount,string vaultUri,uint8 role,uint256 nonce,uint256 deadline)"
+    );
+    bytes32 public constant ACK_FIX_TYPEHASH = keccak256(
+        "AckFix(bytes32 machineId,bytes32 fixId,bytes32 installedManifestHash,uint256 nonce,uint256 deadline)"
+    );
+
+    struct Fix {
+        uint256 recalledReleaseId;
+        uint256 fixedReleaseId;
+        bytes32 envelopeHash;
+        bytes32 recipientsHash;
+        uint32 recipientCount;
+        string vaultUri;
+        uint8 voteMask;
+        uint64 publishedAt; // 0 until 2 roles signed
+        uint32 acks;
+    }
+
+    ReleaseRegistry public immutable releases;
+    FleetRegistry public immutable fleet;
+    mapping(bytes32 => Fix) internal _fixes;
+    mapping(bytes32 => mapping(bytes32 => uint64)) public ackedAt; // fixId => machineId => timestamp
+    mapping(bytes32 => uint64[]) internal _ackDelays; // seconds from publish to ack
+    bytes32[] public fixIds;
+
+    error InvalidRole();
+    error RoleAlreadySigned(uint8 role);
+    error NotRecalled();
+    error FixedReleaseNotApproved();
+    error AlreadyPublished();
+    error UnknownFix();
+    error NotPublished();
+    error UnknownMachine();
+    error MachineRevoked();
+    error WrongManifest();
+    error WrongDeviceClass();
+    error AlreadyAcked();
+
+    event FixVote(bytes32 indexed fixId, uint8 indexed role);
+    event FixPublished(bytes32 indexed fixId, uint256 indexed recalledReleaseId, uint256 indexed fixedReleaseId, bytes32 envelopeHash, string vaultUri);
+    event FixAcked(bytes32 indexed fixId, bytes32 indexed machineId, bytes32 installedManifestHash, uint64 delaySeconds);
+
+    constructor(ReleaseRegistry releases_, FleetRegistry fleet_) {
+        releases = releases_;
+        fleet = fleet_;
+    }
+
+    function fixIdOf(uint256 recalledReleaseId, uint256 fixedReleaseId, bytes32 envelopeHash) public pure returns (bytes32) {
+        return keccak256(abi.encode(recalledReleaseId, fixedReleaseId, envelopeHash));
+    }
+
+    function publishFix(
+        uint256 recalledReleaseId,
+        uint256 fixedReleaseId,
+        bytes32 envelopeHash,
+        bytes32 recipientsHash,
+        uint32 recipientCount,
+        string calldata vaultUri,
+        uint8 role,
+        bytes calldata pubkey,
+        uint256 nonce,
+        uint256 deadline,
+        bytes calldata sig
+    ) external returns (bytes32 fixId) {
+        if (role > 2) revert InvalidRole();
+        ReleaseRegistry.Release memory bad = releases.getRelease(recalledReleaseId);
+        if (!bad.recalled) revert NotRecalled();
+        ReleaseRegistry.Release memory good = releases.getRelease(fixedReleaseId);
+        if (!releases.isApproved(good.deviceClass, good.version) || good.deviceClass != bad.deviceClass) revert FixedReleaseNotApproved();
+        fixId = fixIdOf(recalledReleaseId, fixedReleaseId, envelopeHash);
+        Fix storage f = _fixes[fixId];
+        if (f.publishedAt != 0) revert AlreadyPublished();
+        uint8 bit = uint8(1 << role);
+        if (f.voteMask & bit != 0) revert RoleAlreadySigned(role);
+        _checkDeadline(deadline);
+        bytes32 keyHash = releases.roleKeyHash(role);
+        _useNonce(keyHash, nonce);
+        _verifyPQ(
+            pubkey,
+            keyHash,
+            abi.encode(
+                DOMAIN, block.chainid, address(this), PUBLISH_FIX_TYPEHASH,
+                recalledReleaseId, fixedReleaseId, envelopeHash, recipientsHash, recipientCount, vaultUri, role, nonce, deadline
+            ),
+            sig
+        );
+        if (f.voteMask == 0) {
+            f.recalledReleaseId = recalledReleaseId;
+            f.fixedReleaseId = fixedReleaseId;
+            f.envelopeHash = envelopeHash;
+            f.recipientsHash = recipientsHash;
+            f.recipientCount = recipientCount;
+            f.vaultUri = vaultUri;
+        }
+        f.voteMask |= bit;
+        emit FixVote(fixId, role);
+        if (_popcount(f.voteMask) >= 2) {
+            f.publishedAt = uint64(block.timestamp);
+            fixIds.push(fixId);
+            emit FixPublished(fixId, recalledReleaseId, fixedReleaseId, envelopeHash, vaultUri);
+        }
+    }
+
+    /// @notice The machine confirms it opened the sealed fix and installed exactly the approved fixed release.
+    function ackFix(
+        bytes32 machineId,
+        bytes32 fixId,
+        bytes32 installedManifestHash,
+        uint256 nonce,
+        uint256 deadline,
+        bytes calldata machinePubkey,
+        bytes calldata sig
+    ) external {
+        Fix storage f = _fixes[fixId];
+        if (f.voteMask == 0) revert UnknownFix();
+        if (f.publishedAt == 0) revert NotPublished();
+        FleetRegistry.Machine memory m = fleet.getMachine(machineId);
+        if (!m.registered) revert UnknownMachine();
+        if (m.revoked) revert MachineRevoked();
+        ReleaseRegistry.Release memory good = releases.getRelease(f.fixedReleaseId);
+        if (m.deviceClass != good.deviceClass) revert WrongDeviceClass();
+        if (installedManifestHash != good.manifestHash) revert WrongManifest();
+        if (ackedAt[fixId][machineId] != 0) revert AlreadyAcked();
+        _checkDeadline(deadline);
+        _useNonce(m.machineKeyHash, nonce);
+        _verifyPQ(
+            machinePubkey,
+            m.machineKeyHash,
+            abi.encode(DOMAIN, block.chainid, address(this), ACK_FIX_TYPEHASH, machineId, fixId, installedManifestHash, nonce, deadline),
+            sig
+        );
+        ackedAt[fixId][machineId] = uint64(block.timestamp);
+        f.acks += 1;
+        uint64 delay = uint64(block.timestamp) - f.publishedAt;
+        _ackDelays[fixId].push(delay);
+        emit FixAcked(fixId, machineId, installedManifestHash, delay);
+    }
+
+    function getFix(bytes32 fixId) external view returns (Fix memory) {
+        return _fixes[fixId];
+    }
+
+    function fixCount() external view returns (uint256) {
+        return fixIds.length;
+    }
+
+    /// @return recipients number of sealed recipients, acks acknowledgements so far,
+    ///         recallToPublish seconds from recall to publication, medianAckDelay median seconds from publish to ack
+    function fixStats(bytes32 fixId) external view returns (uint32 recipients, uint32 acks, uint64 recallToPublish, uint64 medianAckDelay) {
+        Fix storage f = _fixes[fixId];
+        if (f.publishedAt == 0) revert NotPublished();
+        ReleaseRegistry.Release memory bad = releases.getRelease(f.recalledReleaseId);
+        recipients = f.recipientCount;
+        acks = f.acks;
+        recallToPublish = f.publishedAt - bad.recalledAt;
+        uint64[] memory d = _ackDelays[fixId];
+        if (d.length > 0) {
+            for (uint256 i = 1; i < d.length; i++) {
+                uint64 v = d[i];
+                uint256 j = i;
+                while (j > 0 && d[j - 1] > v) {
+                    d[j] = d[j - 1];
+                    j--;
+                }
+                d[j] = v;
+            }
+            medianAckDelay = d[d.length / 2];
+        }
+    }
+
+    function _popcount(uint8 m) internal pure returns (uint8 c) {
+        while (m != 0) {
+            c += m & 1;
+            m >>= 1;
+        }
     }
 }
 
 // src/MachineWallet.sol
 
-/// @title MachineWallet — the Trust Gate: security status decides economic access
-/// @notice payService pays an approved payee only if, right now, the machine has
-///         (1) an active maker credential, (2) fresh attestation, (3) approved firmware,
-///         (4) a valid spending policy and (5) no revocation — then enforces a daily cap.
+/// @title MachineWallet — the Trust Gate, two-sided (v3)
+/// @notice A machine pays ANOTHER MACHINE (a provider) only if, right now:
+///         the payer has (1) an active maker credential, (2) fresh attestation, (3) approved firmware it actually
+///         runs, (4) a policy allowing the category and (5) no revocation; (6) its release is not recalled; and the
+///         PROVIDER is itself a registered provider of that category, active, freshly attested on an approved,
+///         non-recalled release. The money goes into escrow and is released only by the provider's ML-DSA-87
+///         delivery receipt, or reclaimed by the payer after RECEIPT_WINDOW blocks. Daily cap counts escrow.
 ///         Token: fUSD on Diana (0x97143B771D34ddb9130b807b135Ae675A5a963CA, 6 decimals; DEPLOYMENTS.md).
 contract MachineWallet is PQAuth {
     bytes32 public constant SET_POLICY_TYPEHASH = keccak256(
-        "SetPolicy(bytes32 machineId,uint256 dailyCap,address[] payees,uint256 nonce,uint256 deadline)"
+        "SetPolicy(bytes32 machineId,uint256 dailyCap,bytes32[] categories,uint256 nonce,uint256 deadline)"
     );
-    /// The machine signs the firmware it is RUNNING (version + manifest hash of its own artifact). It must equal
-    /// what it last attested, so a machine that silently switched to unapproved software cannot pay.
+    /// The payer signs the firmware it is RUNNING (must equal what it attested), the provider and the category.
     bytes32 public constant PAY_SERVICE_TYPEHASH = keccak256(
-        "PayService(bytes32 machineId,uint32 version,bytes32 manifestHash,address payee,uint256 amount,uint256 nonce,uint256 deadline)"
+        "PayService(bytes32 machineId,bytes32 providerId,bytes32 category,uint32 version,bytes32 manifestHash,uint256 amount,uint256 nonce,uint256 deadline)"
     );
+    bytes32 public constant CONFIRM_DELIVERY_TYPEHASH = keccak256(
+        "ConfirmDelivery(bytes32 paymentId,uint256 units,bytes32 resultHash,uint256 nonce,uint256 deadline)"
+    );
+    bytes32 public constant RECLAIM_TYPEHASH = keccak256("Reclaim(bytes32 paymentId,uint256 nonce,uint256 deadline)");
+    bytes32 public constant WITHDRAW_TYPEHASH =
+        keccak256("Withdraw(bytes32 machineId,address to,uint256 amount,uint256 nonce,uint256 deadline)");
+
+    // ProviderNotTrusted reason codes
+    uint8 public constant PROVIDER_NOT_A_PROVIDER = 1;
+    uint8 public constant PROVIDER_NO_CREDENTIAL = 2;
+    uint8 public constant PROVIDER_REVOKED = 3;
+    uint8 public constant PROVIDER_STALE = 4;
+    uint8 public constant PROVIDER_FIRMWARE = 5; // not approved, or recalled
+    uint8 public constant PROVIDER_WRONG_CATEGORY = 6;
+
+    uint8 public constant ESCROWED = 1;
+    uint8 public constant RELEASED = 2;
+    uint8 public constant RECLAIMED = 3;
 
     struct Policy {
         uint256 dailyCap;
-        uint64 epoch; // bumps on every setPolicy so old payees drop out
+        uint64 epoch; // bumps on every setPolicy so old categories drop out
         bool set;
+    }
+
+    struct Payment {
+        bytes32 payer;
+        bytes32 provider;
+        bytes32 category;
+        uint256 amount;
+        uint64 createdBlock;
+        uint8 status; // ESCROWED | RELEASED | RECLAIMED
+        uint256 units;
+        bytes32 resultHash;
     }
 
     IERC20 public immutable token;
@@ -500,37 +883,57 @@ contract MachineWallet is PQAuth {
     FleetRegistry public immutable fleet;
     Attestation public immutable attestation;
     uint256 public immutable freshness; // seconds an attestation stays fresh
+    uint64 public immutable receiptWindow; // blocks a provider has to confirm delivery
 
-    mapping(bytes32 => uint256) public balanceOf; // machineId => token balance held for it
+    mapping(bytes32 => uint256) public balanceOf; // machineId => fUSD held for it (providers earn into it)
     mapping(bytes32 => Policy) public policies;
-    mapping(bytes32 => mapping(address => uint64)) internal _payeeEpoch;
-    mapping(bytes32 => mapping(uint256 => uint256)) public spentOnDay; // machineId => day => amount
+    mapping(bytes32 => mapping(bytes32 => uint64)) internal _categoryEpoch; // machineId => category => epoch
+    mapping(bytes32 => mapping(uint256 => uint256)) public spentOnDay; // machineId => day => amount (incl. escrow)
+    mapping(bytes32 => Payment) internal _payments;
 
-    // the five checks, one error each
+    // the payer's checks, one error each
     error NoMakerCredential();
     error MachineRevoked();
     error AttestationStale(uint64 lastFreshAt);
     error FirmwareNotApproved(uint32 version);
     error FirmwareMismatch(uint32 runningVersion, uint32 attestedVersion);
+    error ReleaseRecalled();
     error NoPolicy();
-    // policy details and money
-    error PayeeNotApproved(address payee);
+    error CategoryNotAllowed(bytes32 category);
+    // the other side
+    error ProviderNotTrusted(uint8 reason);
+    // money + escrow
     error OverDailyCap(uint256 spentToday, uint256 amount, uint256 dailyCap);
     error InsufficientBalance(uint256 balance, uint256 amount);
     error UnknownMachine();
     error ZeroAmount();
     error TokenTransferFailed();
+    error PaymentExists();
+    error UnknownPayment();
+    error PaymentNotEscrowed(uint8 status);
+    error ReceiptWindowOpen(uint64 openUntilBlock);
 
     event Deposited(bytes32 indexed machineId, address indexed from, uint256 amount);
-    event PolicySet(bytes32 indexed machineId, uint256 dailyCap, address[] payees);
-    event ServicePaid(bytes32 indexed machineId, address indexed payee, uint256 amount, uint256 spentToday);
+    event PolicySet(bytes32 indexed machineId, uint256 dailyCap, bytes32[] categories);
+    event PaymentEscrowed(bytes32 indexed paymentId, bytes32 indexed payer, bytes32 indexed provider, bytes32 category, uint256 amount, uint256 spentToday);
+    event DeliveryConfirmed(bytes32 indexed paymentId, bytes32 indexed provider, uint256 units, bytes32 resultHash);
+    event PaymentReclaimed(bytes32 indexed paymentId, bytes32 indexed payer, uint256 amount);
+    event Withdrawn(bytes32 indexed machineId, address indexed to, uint256 amount);
 
-    constructor(IERC20 token_, ReleaseRegistry releases_, FleetRegistry fleet_, Attestation attestation_, uint256 freshness_) {
+    constructor(
+        IERC20 token_,
+        ReleaseRegistry releases_,
+        FleetRegistry fleet_,
+        Attestation attestation_,
+        uint256 freshness_,
+        uint64 receiptWindow_
+    ) {
         token = token_;
         releases = releases_;
         fleet = fleet_;
         attestation = attestation_;
         freshness = freshness_;
+        receiptWindow = receiptWindow_;
     }
 
     /// @notice Fund a machine. Approve this contract for the EXACT amount first.
@@ -545,7 +948,7 @@ contract MachineWallet is PQAuth {
     function setPolicy(
         bytes32 machineId,
         uint256 dailyCap,
-        address[] calldata payees,
+        bytes32[] calldata categories,
         bytes calldata operatorPubkey,
         uint256 nonce,
         uint256 deadline,
@@ -558,31 +961,36 @@ contract MachineWallet is PQAuth {
         _verifyPQ(
             operatorPubkey,
             opHash,
-            abi.encode(DOMAIN, block.chainid, address(this), SET_POLICY_TYPEHASH, machineId, dailyCap, payees, nonce, deadline),
+            abi.encode(DOMAIN, block.chainid, address(this), SET_POLICY_TYPEHASH, machineId, dailyCap, categories, nonce, deadline),
             sig
         );
         Policy storage p = policies[machineId];
         p.dailyCap = dailyCap;
         p.epoch += 1;
         p.set = true;
-        for (uint256 i = 0; i < payees.length; i++) {
-            _payeeEpoch[machineId][payees[i]] = p.epoch;
+        for (uint256 i = 0; i < categories.length; i++) {
+            _categoryEpoch[machineId][categories[i]] = p.epoch;
         }
-        emit PolicySet(machineId, dailyCap, payees);
+        emit PolicySet(machineId, dailyCap, categories);
     }
 
-    function payService(
-        bytes32 machineId,
-        uint32 version,
-        bytes32 manifestHash,
-        address payee,
-        uint256 amount,
-        uint256 nonce,
-        uint256 deadline,
-        bytes calldata machinePubkey,
-        bytes calldata sig
-    ) external {
-        FleetRegistry.Machine memory m = fleet.getMachine(machineId);
+    /// @notice 0 when `providerId` is a trusted provider of `category` right now, else a ProviderNotTrusted reason.
+    function providerTrust(bytes32 providerId, bytes32 category) public view returns (uint8) {
+        FleetRegistry.Machine memory pm = fleet.getMachine(providerId);
+        if (!pm.registered || pm.kind != 1) return PROVIDER_NOT_A_PROVIDER;
+        if (!fleet.hasActiveCredential(providerId)) return PROVIDER_NO_CREDENTIAL;
+        if (pm.revoked) return PROVIDER_REVOKED;
+        uint64 fresh = attestation.lastFreshAt(providerId);
+        if (fresh == 0 || uint256(fresh) + freshness < block.timestamp) return PROVIDER_STALE;
+        uint32 fw = attestation.firmwareVersion(providerId);
+        if (releases.approvedManifest(pm.deviceClass, fw) != attestation.firmwareManifest(providerId)) return PROVIDER_FIRMWARE;
+        if (releases.isBlockedByRecall(attestation.lastReleaseId(providerId))) return PROVIDER_FIRMWARE;
+        if (pm.serviceCategory != category) return PROVIDER_WRONG_CATEGORY;
+        return 0;
+    }
+
+    function _checkPayer(bytes32 machineId, uint32 version, bytes32 manifestHash) internal view returns (FleetRegistry.Machine memory m) {
+        m = fleet.getMachine(machineId);
         // (1) active maker credential
         if (!fleet.hasActiveCredential(machineId)) revert NoMakerCredential();
         // (5) no revocation
@@ -595,16 +1003,36 @@ contract MachineWallet is PQAuth {
         bytes32 attestedManifest = attestation.firmwareManifest(machineId);
         if (releases.approvedManifest(m.deviceClass, fw) != attestedManifest) revert FirmwareNotApproved(fw);
         if (version != fw || manifestHash != attestedManifest) revert FirmwareMismatch(version, fw);
-        // (4) valid spending policy
+        // (6) recall: a fresh attestation does not save a recalled release
+        if (releases.isBlockedByRecall(attestation.lastReleaseId(machineId))) revert ReleaseRecalled();
+    }
+
+    function payService(
+        bytes32 machineId,
+        bytes32 providerId,
+        bytes32 category,
+        uint32 version,
+        bytes32 manifestHash,
+        uint256 amount,
+        uint256 nonce,
+        uint256 deadline,
+        bytes calldata machinePubkey,
+        bytes calldata sig
+    ) external returns (bytes32 paymentId) {
+        FleetRegistry.Machine memory m = _checkPayer(machineId, version, manifestHash);
+        // (4) valid spending policy for this category
         Policy storage p = policies[machineId];
         if (!p.set) revert NoPolicy();
-        if (_payeeEpoch[machineId][payee] != p.epoch) revert PayeeNotApproved(payee);
+        if (_categoryEpoch[machineId][category] != p.epoch) revert CategoryNotAllowed(category);
+        // the other side must be trusted too
+        uint8 why = providerTrust(providerId, category);
+        if (why != 0) revert ProviderNotTrusted(why);
         if (amount == 0) revert ZeroAmount();
         uint256 day = block.timestamp / 1 days;
         uint256 spent = spentOnDay[machineId][day];
         if (spent + amount > p.dailyCap) revert OverDailyCap(spent, amount, p.dailyCap);
         if (balanceOf[machineId] < amount) revert InsufficientBalance(balanceOf[machineId], amount);
-        // the machine's own ML-DSA-87 signature over this exact payment
+        // the payer's own ML-DSA-87 signature over this exact payment
         _checkDeadline(deadline);
         _useNonce(m.machineKeyHash, nonce);
         _verifyPQ(
@@ -612,19 +1040,110 @@ contract MachineWallet is PQAuth {
             m.machineKeyHash,
             abi.encode(
                 DOMAIN, block.chainid, address(this), PAY_SERVICE_TYPEHASH,
-                machineId, version, manifestHash, payee, amount, nonce, deadline
+                machineId, providerId, category, version, manifestHash, amount, nonce, deadline
             ),
             sig
         );
+        paymentId = keccak256(abi.encode(machineId, providerId, nonce));
+        if (_payments[paymentId].status != 0) revert PaymentExists();
+        _payments[paymentId] = Payment(machineId, providerId, category, amount, uint64(block.number), ESCROWED, 0, bytes32(0));
         spentOnDay[machineId][day] = spent + amount;
         balanceOf[machineId] -= amount;
-        _call(abi.encodeCall(IERC20.transfer, (payee, amount)));
-        emit ServicePaid(machineId, payee, amount, spent + amount);
+        emit PaymentEscrowed(paymentId, machineId, providerId, category, amount, spent + amount);
     }
 
-    function isApprovedPayee(bytes32 machineId, address payee) external view returns (bool) {
+    /// @notice The provider's ML-DSA-87 delivery receipt releases the escrow into the provider's balance.
+    function confirmDelivery(
+        bytes32 paymentId,
+        uint256 units,
+        bytes32 resultHash,
+        uint256 nonce,
+        uint256 deadline,
+        bytes calldata providerPubkey,
+        bytes calldata sig
+    ) external {
+        Payment storage pay = _payments[paymentId];
+        if (pay.status == 0) revert UnknownPayment();
+        if (pay.status != ESCROWED) revert PaymentNotEscrowed(pay.status);
+        FleetRegistry.Machine memory pm = fleet.getMachine(pay.provider);
+        _checkDeadline(deadline);
+        _useNonce(pm.machineKeyHash, nonce);
+        _verifyPQ(
+            providerPubkey,
+            pm.machineKeyHash,
+            abi.encode(DOMAIN, block.chainid, address(this), CONFIRM_DELIVERY_TYPEHASH, paymentId, units, resultHash, nonce, deadline),
+            sig
+        );
+        pay.status = RELEASED;
+        pay.units = units;
+        pay.resultHash = resultHash;
+        balanceOf[pay.provider] += pay.amount;
+        emit DeliveryConfirmed(paymentId, pay.provider, units, resultHash);
+    }
+
+    /// @notice No receipt within the window: the payer takes its money back (signed by the payer machine).
+    function reclaim(
+        bytes32 paymentId,
+        uint256 nonce,
+        uint256 deadline,
+        bytes calldata machinePubkey,
+        bytes calldata sig
+    ) external {
+        Payment storage pay = _payments[paymentId];
+        if (pay.status == 0) revert UnknownPayment();
+        if (pay.status != ESCROWED) revert PaymentNotEscrowed(pay.status);
+        uint64 openUntil = pay.createdBlock + receiptWindow;
+        if (block.number <= openUntil) revert ReceiptWindowOpen(openUntil);
+        FleetRegistry.Machine memory m = fleet.getMachine(pay.payer);
+        _checkDeadline(deadline);
+        _useNonce(m.machineKeyHash, nonce);
+        _verifyPQ(
+            machinePubkey,
+            m.machineKeyHash,
+            abi.encode(DOMAIN, block.chainid, address(this), RECLAIM_TYPEHASH, paymentId, nonce, deadline),
+            sig
+        );
+        pay.status = RECLAIMED;
+        balanceOf[pay.payer] += pay.amount;
+        emit PaymentReclaimed(paymentId, pay.payer, pay.amount);
+    }
+
+    /// @notice A machine (typically a provider cashing out earnings) moves its balance to an address.
+    ///         Signed by the machine's own ML-DSA-87 key; a revoked machine's balance is frozen.
+    function withdraw(
+        bytes32 machineId,
+        address to,
+        uint256 amount,
+        uint256 nonce,
+        uint256 deadline,
+        bytes calldata machinePubkey,
+        bytes calldata sig
+    ) external {
+        FleetRegistry.Machine memory m = fleet.getMachine(machineId);
+        if (!m.registered) revert UnknownMachine();
+        if (m.revoked) revert MachineRevoked();
+        if (amount == 0) revert ZeroAmount();
+        if (balanceOf[machineId] < amount) revert InsufficientBalance(balanceOf[machineId], amount);
+        _checkDeadline(deadline);
+        _useNonce(m.machineKeyHash, nonce);
+        _verifyPQ(
+            machinePubkey,
+            m.machineKeyHash,
+            abi.encode(DOMAIN, block.chainid, address(this), WITHDRAW_TYPEHASH, machineId, to, amount, nonce, deadline),
+            sig
+        );
+        balanceOf[machineId] -= amount;
+        _call(abi.encodeCall(IERC20.transfer, (to, amount)));
+        emit Withdrawn(machineId, to, amount);
+    }
+
+    function getPayment(bytes32 paymentId) external view returns (Payment memory) {
+        return _payments[paymentId];
+    }
+
+    function isCategoryAllowed(bytes32 machineId, bytes32 category) external view returns (bool) {
         Policy storage p = policies[machineId];
-        return p.set && _payeeEpoch[machineId][payee] == p.epoch;
+        return p.set && _categoryEpoch[machineId][category] == p.epoch;
     }
 
     /// @dev ERC-20 call that accepts tokens returning nothing or true.
@@ -633,3 +1152,5 @@ contract MachineWallet is PQAuth {
         if (!ok || (ret.length != 0 && !abi.decode(ret, (bool)))) revert TokenTransferFailed();
     }
 }
+
+// src/_All.sol
