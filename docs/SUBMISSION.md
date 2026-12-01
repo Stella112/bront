@@ -1,4 +1,4 @@
-# Submission checklist (build prompt §2 + change order 1) — deadline 2 Dec 2026, 23:59 UTC
+# Submission checklist (build prompt §2 + change orders 1–4) — deadline 2 Dec 2026, 23:59 UTC
 
 | Item | Status | Where / who |
 |---|---|---|
@@ -8,14 +8,22 @@
 | Fest project page | ✅ | https://build.qorechain.io/p/bront-machine-trust-network |
 | Cover image 16:9 ≥ 1200×675 ≤ 5 MB | ✅ ready | [docs/cover.png](cover.png) — **Maris uploads** |
 | Demo video ≤ 3 min | ⏳ | Script: [VIDEO_SCRIPT.md](VIDEO_SCRIPT.md) — **Maris records** |
-| Testnet address (qor1…) + EVM contract addresses | ✅ | README "Addresses" — **add to the project page** (v2 addresses) |
-| Two QCAI audit reports linked | ⏳ | Audit file (v2): [audits/flat/BRONT-all.flat.sol](../audits/flat/BRONT-all.flat.sol) — **Maris runs** (phone; PC login is blocked by 403) |
+| Testnet address (qor1…) + EVM contract addresses | ✅ | README "Addresses" — **update the project page to the v3 addresses** |
+| Two QCAI audit reports linked | ⏳ | Audit file (v3): [audits/flat/BRONT-all.flat.sol](../audits/flat/BRONT-all.flat.sol) — **Maris runs** audit #1, I fix findings, Maris runs audit #2 (phone; PC login is blocked by 403) |
 | AI_USAGE.md | ✅ | [AI_USAGE.md](../AI_USAGE.md) |
 | "Built and live on testnet" vs "Future integration" | ✅ | README |
 | Category: scoped window · pqcVerify · 2-stage audit · Foundry tests | ✅ ✅ ⏳ ✅ | [EVIDENCE.md](../EVIDENCE.md) |
-| Change order: real VPS machines (2h+ unattended) | ⏳ running | agents restarted 30 Nov 22:21 UTC on v1.2.0 (killer demo); check after 00:21 UTC |
+| Change order: real VPS machines (2h+ unattended) | ✅ | v3 agents running since the 2.1.2 self-install, 1 Dec ~12:56 UTC; judge checks freshness |
 | Change order: phone page, revoke → on-chain refusal | ✅ | screenshot docs/screenshots/phone-revoked-payment-refused.jpg; redo live on Maris's phone for the video |
 | Change order: killer demo (unapproved update) | ✅ | v1.1.0 refused (FirmwareNotApproved + FirmwareMismatch), approved 2-of-3, agents resumed by themselves; v1.2.0 approved before deploy (EVIDENCE.md) |
-| Change order: classical control contract, judge kit, EVIDENCE, THREAT_MODEL, LIMITS, MESSAGE_FORMAT, CI | ✅ | `pnpm judge` 25/25 PASS · CI green |
+| Change order: classical control contract, judge kit, EVIDENCE, THREAT_MODEL, LIMITS, MESSAGE_FORMAT, CI | ✅ | `pnpm judge` 127/127 PASS (112 claimed txs) · CI green |
 | Change order (if time): QoreScan CBOM | ✅ | evidence/cbom.json + README summary |
 | Change order (if time): native spending rules spike | ✅ spiked, not built | OPEN_QUESTIONS Q8 (rules bind linked authenticators via MsgExecuteEVM, not the relayer root key) |
+| 9.1 fleet recall | ✅ | recall.sh on testnet; `ReleaseRecalled` refusals; agents resumed on a newer approved release |
+| 9.2 providers + escrow (machine-to-machine) | ✅ | provider.sh on testnet: receipt release, reclaim, `ProviderNotTrusted` |
+| 9.3 sealed fix channel | ✅ (phone part ⏳) | KEM keys in the native registry; agents installed 2.1.2 by themselves + ackFix; **phone open attempt: Maris on camera** |
+| 10.1 proof page + judge over every claim | ✅ | /proof, EVIDENCE.md claims ledger |
+| 10.2 Bront Devices (ceremony, release pipeline, /maker, onboarding) | ✅ | /maker; README custody note |
+| 10.3 passkey, 10.4 insurer, 10.5 cross-VM, Tier B | ✂ cut (pre-approved) | README Future |
+| 11 bront-1 rollup | ✂ Future (Maris, 1 Dec) | OPEN_QUESTIONS Q10, IDEAS.md |
+

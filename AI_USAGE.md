@@ -32,7 +32,8 @@ BRONT was built in about two days for the QoreChain Developer Fest by one person
 
 ## What the AI generated
 
-- **Solidity:** `PQAuth`, `ReleaseRegistry`, `FleetRegistry`, `Attestation`, `MachineWallet`, the deploy script, and 51 Foundry tests (unit, fuzz, end-to-end, TS/Solidity encoding parity) plus live tests against Diana.
+- **Solidity:** `PQAuth`, `ReleaseRegistry` (incl. recall), `FleetRegistry` (kinds, KEM binding), `Attestation`, `MachineWallet` (providers, escrow), `FixChannel`, the deploy script, and 115 Foundry tests (unit, fuzz, end-to-end, TS/Solidity encoding parity) plus live tests against Diana.
+- **v3 tooling:** Bront Devices ceremony + release pipeline + sealed-fix publisher (`scripts/src/maker`), QoreSeal machine KEM identity and fix installer (`apps/agent/src/fix.ts`), `/proof` + `/maker` pages, the claims ledger (`scripts/src/evidence.ts`).
 - **TypeScript:**
   - `packages/pq`: encoders, ML-DSA keys
   - `scripts/`: account, window, deploy, setup, **judge kit**
@@ -51,7 +52,7 @@ BRONT was built in about two days for the QoreChain Developer Fest by one person
 - Defined the product, the scope and the rules (the build prompt), and chose the category and demo story.
 - Approved every phase plan and every change of direction.
 - Funded the generated demo account from the faucet; created the GitHub repo access, installed the QoreChain Build GitHub App, and created the fest project page.
-- Issued change order 1 (real machines, phone page, upgrades) and chose the VPS, the hosting, and the agent cadence.
+- Issued change orders 1–4 (real machines, product features, Bront Devices + proof rule, rollup) and chose the VPS, the hosting, the agent cadence, the pre-approved cuts and moving the rollup to Future.
 - Ran the QCAI audits in the QoreChain dashboard (sign-in required).
 - Records the demo video and submits the project.
 - Asked that commits carry only Maris's identity, with no AI co-author lines. AI use is disclosed here instead.
@@ -73,6 +74,10 @@ BRONT was built in about two days for the QoreChain Developer Fest by one person
 | VPS deploy failed: a stale `apps/sim` (tar never deletes) broke `pnpm install --frozen-lockfile` | Deploy output | `deploy.sh` removes it. |
 | The killer demo needs a real code change, since a version bump alone keeps the same manifest hash | Reasoning about `manifestHash = hash(dist/)` | A release note compiled into the agent build. |
 | Self-reported claims could drift from the chain | Rule "tests before claims" | `pnpm judge` re-derives every refusal reason by `eth_call` replay at the parent block. |
+| Native funding and EVM txs from the relayer's one account raced ("account sequence mismatch") | agent-1's KEM funding request failed on testnet | Control retries on a sequence mismatch. |
+| **The AI wrote a recall reason describing a vulnerability that does not exist** (job payloads were already capped at 4 KB) | The AI noticed it right after starting the demo | It stopped the task, but stopping ended only the shell's output: child processes kept running and put the text's hash on-chain. A correction is published on /maker and in docs/releases/2.1.1.md; logged in BUILD_LOG. |
+| Two overlapping demo runs rebuilt a release bundle between approval and sealing | Both VPS machines **refused to install** the sealed bundle (manifest ≠ approved) | The safety check worked as designed. Rule adopted: one release script at a time, and the tarball's manifest is verified before sealing. |
+| The rollup (change order 11) looked buildable from other entries | Spike R1 read the live RDK params: 10,000 QOR stake + 1,000 QOR bond | Stopped and asked Maris; moved to Future, nothing claimed. |
 
 ## What is real and what is simulated
 
@@ -83,6 +88,6 @@ BRONT was built in about two days for the QoreChain Developer Fest by one person
 **Labelled limits:**
 - The phone's "firmware" is its web build hash.
 - There's no hardware root of trust.
-- The maker, auditor and operator demo keys live on one server.
+- One person (Maris) holds all three Bront Devices role key files (Bront Devices is a demo manufacturer run by the BRONT team, not a third-party company).
 
 See [LIMITS.md](LIMITS.md). Nothing in the current build is simulated. The v1 simulated robots are kept only as history in [docs/history](docs/history).
