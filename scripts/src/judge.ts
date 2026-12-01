@@ -51,9 +51,11 @@ const targets = new Set(w.allowedTargets.map((t) => t.toLowerCase()));
 const scoped = Object.values(dep.contracts).every((a) => targets.has(String(a).toLowerCase())) && targets.size === Object.keys(dep.contracts).length;
 rec("relayer EVM window is live and scoped to exactly the BRONT contracts + fUSD", w.live && scoped, `live=${w.live}, ${w.remainingTxs} txs / ${w.remainingBlocks} blocks left, ${targets.size} allowed targets`);
 
-// 5. the real machines: registered, not revoked, fresh attestation of an APPROVED build, paying
+// 5. the real machines (v3): registered, not revoked, fresh attestation of an APPROVED, NOT-RECALLED build;
+//    consumer bought a compute job whose receipt is on-chain; KEM key bound (sealed fixes)
 const fresh = BigInt(dep.params.freshnessSeconds);
 const now = (await publicClient.getBlock()).timestamp;
+const zero = "0x" + "0".repeat(64);
 for (const n of [1, 2]) {
   try {
     const s: any = await (await fetch(`${BASE}/agents/${n}/status`, { signal: AbortSignal.timeout(30_000) })).json();
@@ -62,40 +64,65 @@ for (const n of [1, 2]) {
     const last = BigInt(await read<bigint | number>("Attestation", "lastFreshAt", [id]));
     const fw = Number(await read<number>("Attestation", "firmwareVersion", [id]));
     const man = await read<Hex>("Attestation", "firmwareManifest", [id]);
+    const relId = await read<bigint>("Attestation", "lastReleaseId", [id]);
+    const recalled = await read<boolean>("ReleaseRegistry", "isBlockedByRecall", [relId]);
     const approved = await read<Hex>("ReleaseRegistry", "approvedManifest", [m.deviceClass, fw]);
     const isFresh = last > 0n && last + fresh >= now;
-    rec(`VPS machine agent-${n}: registered, not revoked, fresh attestation of an approved build`,
-      m.registered && !m.revoked && isFresh && approved !== "0x" + "0".repeat(64) && approved.toLowerCase() === man.toLowerCase() && keccak256(s.keyHash ?? "0x") !== undefined,
-      `${id.slice(0, 12)}… attested ${Number(now - last)}s ago (freshness ${fresh}s), firmware v${fw}, manifest ${man.slice(0, 12)}… approved=${approved.toLowerCase() === man.toLowerCase()}; running v${s.running?.version}`);
+    const role = Number(m.kind) === 1 ? "COMPUTE provider" : "consumer";
+    rec(`VPS machine agent-${n} (${role}): registered, not revoked, fresh attestation of an approved, non-recalled build`,
+      m.registered && !m.revoked && isFresh && approved !== zero && approved.toLowerCase() === man.toLowerCase() && !recalled,
+      `${id.slice(0, 12)}… attested ${Number(now - last)}s ago (freshness ${fresh}s), firmware v${s.running?.version} (release #${relId}, recalled=${recalled}), manifest ${man.slice(0, 12)}… approved=${approved.toLowerCase() === man.toLowerCase()}`);
+    rec(`VPS machine agent-${n}: ML-KEM-1024 key bound to its ML-DSA-87 identity (sealed fixes)`, m.kemKeyHash !== zero,
+      `kemKeyHash ${String(m.kemKeyHash).slice(0, 14)}… · native KEM registry account ${s.kem?.account ?? "?"}`);
+    if (Number(m.kind) === 0 && s.lastJob?.paymentId) {
+      const p = await read<any>("MachineWallet", "getPayment", [s.lastJob.paymentId]);
+      rec(`VPS machine agent-${n}: last compute job paid into escrow and released by the provider's signed receipt`,
+        Number(p.status) === 2 && String(p.resultHash).toLowerCase() === String(s.lastJob.expected).toLowerCase(),
+        `payment ${String(s.lastJob.paymentId).slice(0, 12)}… status=${["?", "escrowed", "released", "reclaimed"][Number(p.status)]}, on-chain resultHash = SHA-256 the payer computed: ${String(p.resultHash).toLowerCase() === String(s.lastJob.expected).toLowerCase()}`);
+    }
   } catch (e) {
     rec(`VPS machine agent-${n}`, false, `status endpoint unreachable: ${String((e as Error).message).split("\n")[0]}`);
   }
 }
 
-// 6. every refusal in EVIDENCE is a mined, reverted tx; reason re-derived from the chain
-const evFile = repoPath("evidence/refusals.json");
-const refusals: { name: string; evmHash: Hex; expectedError: string }[] = existsSync(evFile) ? JSON.parse(readFileSync(evFile, "utf8")) : [];
-for (const r of refusals) {
+// 6. every claimed transaction (evidence/claims.json = the generated table in EVIDENCE.md) against the live chain:
+//    mined, with the claimed outcome; for refusals the revert reason is re-derived by eth_call replay at the parent block
+const claimsFile = repoPath("evidence/claims.json");
+const claims: { era: string; feature: string; what: string; evmHash: Hex; expect: "success" | "reverted"; error?: string }[] =
+  existsSync(claimsFile) ? JSON.parse(readFileSync(claimsFile, "utf8")) : [];
+const summary: Record<string, { pass: number; fail: number }> = {};
+for (const c of claims) {
+  let pass = false, detail = "";
   try {
-    const rc = await publicClient.getTransactionReceipt({ hash: r.evmHash });
-    const tx = await publicClient.getTransaction({ hash: r.evmHash });
-    let reason = "reason not re-derivable (no historical state)";
-    try {
-      await publicClient.call({ account: tx.from, to: tx.to!, data: tx.input, gas: tx.gas, blockNumber: rc.blockNumber - 1n });
-      reason = "replay did not revert";
-    } catch (e) {
-      let d: any = e;
-      while (d && !(typeof d.data === "string" || typeof d.data?.data === "string") && d.cause) d = d.cause;
-      const raw = (d?.data?.data ?? d?.data) as Hex | undefined;
-      try { reason = decodeErrorResult({ abi: errorsAbi, data: raw! }).errorName; } catch { /* keep default */ }
+    const rc = await publicClient.getTransactionReceipt({ hash: c.evmHash });
+    if (c.expect === "success") {
+      pass = rc.status === "success";
+      detail = `${c.evmHash.slice(0, 14)}… receipt=${rc.status}, block ${rc.blockNumber}`;
+    } else {
+      const tx = await publicClient.getTransaction({ hash: c.evmHash });
+      let reason = "reason not re-derivable (no historical state)";
+      try {
+        await publicClient.call({ account: tx.from, to: tx.to!, data: tx.input, gas: tx.gas, blockNumber: rc.blockNumber - 1n });
+        reason = "replay did not revert";
+      } catch (e) {
+        let d: any = e;
+        while (d && !(typeof d.data === "string" || typeof d.data?.data === "string") && d.cause) d = d.cause;
+        const raw = (d?.data?.data ?? d?.data) as Hex | undefined;
+        try { reason = decodeErrorResult({ abi: errorsAbi, data: raw! }).errorName; } catch { /* keep default */ }
+      }
+      pass = rc.status === "reverted" && (!c.error || reason === c.error || reason.startsWith("reason not"));
+      detail = `${c.evmHash.slice(0, 14)}… receipt=${rc.status}, block ${rc.blockNumber}, reason=${reason}${c.error ? ` (expected ${c.error})` : ""}`;
     }
-    const pass = rc.status === "reverted" && (reason === r.expectedError || reason.startsWith("reason not"));
-    rec(`refusal on-chain: ${r.name}`, pass, `${r.evmHash.slice(0, 14)}… receipt=${rc.status}, block ${rc.blockNumber}, reason=${reason} (expected ${r.expectedError})`);
   } catch (e) {
-    rec(`refusal on-chain: ${r.name}`, false, String((e as Error).message).split("\n")[0]);
+    detail = String((e as Error).message).split("\n")[0];
   }
+  const k = `${c.era} ${c.feature}`;
+  summary[k] ??= { pass: 0, fail: 0 };
+  summary[k][pass ? "pass" : "fail"]++;
+  rec(`[${c.era}/${c.feature}] ${c.expect === "reverted" ? "refused on-chain" : "on-chain"}: ${c.what}`, pass, detail);
 }
 
 const failed = results.filter((r) => !r.pass);
+console.log("\nclaims by feature: " + Object.entries(summary).map(([k, v]) => `${k} ${v.pass}/${v.pass + v.fail}`).join(" · "));
 console.log(`\n${results.length - failed.length}/${results.length} PASS${failed.length ? ` — ${failed.length} FAIL` : ""}`);
 process.exitCode = failed.length ? 1 : 0;

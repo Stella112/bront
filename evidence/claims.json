@@ -1,0 +1,460 @@
+[
+  {
+    "era": "v3",
+    "feature": "deploy",
+    "what": "deploy ReleaseRegistry",
+    "evmHash": "0x416a6bcdbae6fe482459808ac067652606a7d8c624d0e9f44f4303f04960901d",
+    "expect": "success",
+    "source": "deployments/diana.json"
+  },
+  {
+    "era": "v3",
+    "feature": "deploy",
+    "what": "deploy FleetRegistry",
+    "evmHash": "0x31928f74095b0d4cdf4dc12fa0b87de962e6684a97b5cdad16bb85737b7d6e3a",
+    "expect": "success",
+    "source": "deployments/diana.json"
+  },
+  {
+    "era": "v3",
+    "feature": "deploy",
+    "what": "deploy Attestation",
+    "evmHash": "0xd05bcc7167f86ae3374ac2c1560e193090b6667a7fb16b941aab08a134adfe7d",
+    "expect": "success",
+    "source": "deployments/diana.json"
+  },
+  {
+    "era": "v3",
+    "feature": "deploy",
+    "what": "deploy MachineWallet",
+    "evmHash": "0x1a332ae10b144b51e4b2af872c451034b0ca3928fa8c1d3e1c2de33a75f55279",
+    "expect": "success",
+    "source": "deployments/diana.json"
+  },
+  {
+    "era": "v3",
+    "feature": "deploy",
+    "what": "deploy FixChannel",
+    "evmHash": "0xd00fc7b09055d0a2038b82dde262674386db3ed375a4259e927e222993c4363c",
+    "expect": "success",
+    "source": "deployments/diana.json"
+  },
+  {
+    "era": "v3",
+    "feature": "deploy",
+    "what": "deploy ClassicalMachineWallet",
+    "evmHash": "0x3814c03d1b292e3d7509756551e62826209c68a78bcb125039c7b97b2a9adfda",
+    "expect": "success",
+    "source": "deployments/diana.json"
+  },
+  {
+    "era": "v3",
+    "feature": "maker",
+    "what": "Bront Devices ceremony: register maker ML-DSA-87 key (proof of possession)",
+    "evmHash": "0x4006a8f7487c21f510ee65fb19b4a38182cea9743a5d9a75788a0367a28bd990",
+    "expect": "success",
+    "source": "deployments/diana.json"
+  },
+  {
+    "era": "v3",
+    "feature": "maker",
+    "what": "Bront Devices ceremony: register auditor ML-DSA-87 key (proof of possession)",
+    "evmHash": "0x1864d9e1ee249f33c36bd26962b4c35e74c2d28553b5354b6797c2ff3bd8bcee",
+    "expect": "success",
+    "source": "deployments/diana.json"
+  },
+  {
+    "era": "v3",
+    "feature": "maker",
+    "what": "Bront Devices ceremony: register operator ML-DSA-87 key (proof of possession)",
+    "evmHash": "0x0743fb268abbaaf8b7ec38ed49ae3370652d7a17425cf7f2ddbb3c387b2358b1",
+    "expect": "success",
+    "source": "deployments/diana.json"
+  },
+  {
+    "era": "v3",
+    "feature": "maker",
+    "what": "Bront Devices ceremony: lock roles",
+    "evmHash": "0x7bed699d7bf1d4ecac1d506a1dc66a61255b330866c25ca500e592e31e32e70d",
+    "expect": "success",
+    "source": "deployments/diana.json"
+  },
+  {
+    "era": "v3",
+    "feature": "classical-control",
+    "what": "fund ClassicalMachineWallet 5 fUSD (weak control)",
+    "evmHash": "0x1e0bbfab4ac80212e0779b6df9952cd021221b39cce8a17da615de5e57e5f68f",
+    "expect": "success",
+    "source": "deployments/diana.json"
+  },
+  {
+    "era": "v3",
+    "feature": "release",
+    "what": "Bront Devices: propose Bront Node 2.0.0",
+    "evmHash": "0xc69de5271be6ab6245ba49958d84820c4c4aa834818e79ff1532a95eb2b9864f",
+    "expect": "success",
+    "source": "deployments/diana.json"
+  },
+  {
+    "era": "v3",
+    "feature": "release",
+    "what": "Bront Devices: maker approves Bront Node 2.0.0 (ML-DSA-87)",
+    "evmHash": "0xfa5b3e48d20a2db2cd04ab8554da689bde53f8d2af282c74c3632d4d5f1bba2e",
+    "expect": "success",
+    "source": "deployments/diana.json"
+  },
+  {
+    "era": "v3",
+    "feature": "release",
+    "what": "Bront Devices: auditor approves Bront Node 2.0.0 (ML-DSA-87)",
+    "evmHash": "0x8ccb7e51ad6363585ea0a890e912b14f96a534238cced2b281e23afcde34438b",
+    "expect": "success",
+    "source": "deployments/diana.json"
+  },
+  {
+    "era": "v3",
+    "feature": "release",
+    "what": "Bront Devices: activate Bront Node 2.0.0 (2-of-3)",
+    "evmHash": "0x684c20fed1a65f30a94424398843e357d5c6ef6a701217ea1fdf8a175b7dc36d",
+    "expect": "success",
+    "source": "deployments/diana.json"
+  },
+  {
+    "era": "v3",
+    "feature": "release",
+    "what": "Bront Devices: propose Bront Node 2.1.0",
+    "evmHash": "0x3e2949acec7d95f93a601e8818fefb6aa9a55057eb822dab45e2b8fa554a0a9b",
+    "expect": "success",
+    "source": "deployments/diana.json"
+  },
+  {
+    "era": "v3",
+    "feature": "release",
+    "what": "Bront Devices: maker approves Bront Node 2.1.0 (ML-DSA-87)",
+    "evmHash": "0x3e5341199300261d78f742af26399a5393d7caa39b7c8da95eb5155ca068350d",
+    "expect": "success",
+    "source": "deployments/diana.json"
+  },
+  {
+    "era": "v3",
+    "feature": "release",
+    "what": "Bront Devices: auditor approves Bront Node 2.1.0 (ML-DSA-87)",
+    "evmHash": "0xd8c4023de723a6affb564877b71b6d058e4c3d6a65c8a6ab4f805920a3f7115c",
+    "expect": "success",
+    "source": "deployments/diana.json"
+  },
+  {
+    "era": "v3",
+    "feature": "release",
+    "what": "Bront Devices: activate Bront Node 2.1.0 (2-of-3)",
+    "evmHash": "0x12544d7867e722ff229283845bdea823047e130bd8615a382369f21cae666450",
+    "expect": "success",
+    "source": "deployments/diana.json"
+  },
+  {
+    "era": "v3",
+    "feature": "payment",
+    "what": "provider demo, step a-pay-job — payService",
+    "evmHash": "0x2a46d3e5b22a2595a32fe216b0758ca33e6d4cd279d5c42e148d7e39cf6691b6",
+    "expect": "success",
+    "source": "evidence/provider-demo.jsonl",
+    "explorerUrl": "https://explore.qore.network/tx/6B4E17E98868B6BC1C7440857B02119BD41C021646AF67F9BD7F2783B35620BE"
+  },
+  {
+    "era": "v3",
+    "feature": "release",
+    "what": "provider demo, step a-pay-job — provider receipt (confirmDelivery) releases escrow",
+    "evmHash": "0xc544a4bd49c1333f50a09ee85cc9a2ced8028a14a936ef9657618d28ff2972e0",
+    "expect": "success",
+    "source": "evidence/provider-demo.jsonl",
+    "explorerUrl": "https://explore.qore.network/tx/085952D5AAF7C2DE8534BF70F11CB2EDBF65C327CE4A9AAA26C0ACE552CC7D6E"
+  },
+  {
+    "era": "v3",
+    "feature": "payment",
+    "what": "provider demo, step c-pay-provider-down — payService",
+    "evmHash": "0xeff56ddd29b5bf6d86883fa17521a0006b67811fac1e0684862199299095c941",
+    "expect": "success",
+    "source": "evidence/provider-demo.jsonl",
+    "explorerUrl": "https://explore.qore.network/tx/D7ED2C98E72FB74C4B2C5FA868C7C21F1701D422FFA9B81278627336CF9521A4"
+  },
+  {
+    "era": "v3",
+    "feature": "payment",
+    "what": "provider demo, step c-reclaim",
+    "evmHash": "0x15fb6f45d185a4e9598122b2e3bbe106a7060cce03b01fbf787d44fef1a68b39",
+    "expect": "success",
+    "source": "evidence/provider-demo.jsonl",
+    "explorerUrl": "https://explore.qore.network/tx/5BBDA67B57B1BA2492B9CA6CD4361124C0F756C985166EEF4AB0F9E6235BD73E"
+  },
+  {
+    "era": "v3",
+    "feature": "fleet",
+    "what": "provider demo, step b-revoke-provider — operator revokes the machine (ML-DSA-87)",
+    "evmHash": "0xe25a95d2d274b6b9747d461d1a4cba6e4a6a86613a4e2a47f328b2be40f9146c",
+    "expect": "success",
+    "source": "evidence/provider-demo.jsonl",
+    "explorerUrl": "https://explore.qore.network/tx/173FBDA2A3CDA4A10F31F9F1570C41FEBBB2D345016B331009D60576759FF91A"
+  },
+  {
+    "era": "v3",
+    "feature": "payment",
+    "what": "provider demo, step b-pay-revoked-provider — payService",
+    "evmHash": "0x5d41bf04889e266bebf3a8a83ffe976bc7bc970b6319d8fc4b558a5421575455",
+    "expect": "reverted",
+    "error": "ProviderNotTrusted",
+    "source": "evidence/provider-demo.jsonl",
+    "explorerUrl": "https://explore.qore.network/tx/9D7F9CD932FBDE2313909463F17DAD9459ED66B52F2CCCC8EB570ABD37819AB0"
+  },
+  {
+    "era": "v3",
+    "feature": "payment",
+    "what": "recall demo, step 1-pay-before-recall — payService",
+    "evmHash": "0x66beb294289e2af36a1f39ce69ae7cf99fafd673f09a824c7a471e8a366284a9",
+    "expect": "success",
+    "source": "evidence/recall-demo.jsonl",
+    "explorerUrl": "https://explore.qore.network/tx/2A9A80836D1820E82791BEFB55146DC45AA784251D19992AE6555847BA2107F8"
+  },
+  {
+    "era": "v3",
+    "feature": "recall",
+    "what": "recall demo, step 1-pay-before-recall — provider receipt (confirmDelivery) releases escrow",
+    "evmHash": "0xa3be628a3f1b5c7bffb1a96024ddeaa4da10cc73ca50fb799fcfa29948036b50",
+    "expect": "success",
+    "source": "evidence/recall-demo.jsonl",
+    "explorerUrl": "https://explore.qore.network/tx/AA190E5C8815A1FEA6C515F0872DF6BDF433B1590C6D1E0699C39E93A5D9BB50"
+  },
+  {
+    "era": "v3",
+    "feature": "recall",
+    "what": "recall demo, step 2-recall — maker signs the recall of release #0 (severity 2, ML-DSA-87)",
+    "evmHash": "0xf25f76bfbe698f2f284f7e48b2640e7ea42186061cdeb6d312054a746b239f81",
+    "expect": "success",
+    "source": "evidence/recall-demo.jsonl",
+    "explorerUrl": "https://explore.qore.network/tx/E2EF88A7CC3E74A9E43451F636D1E33C808F56E9A7E88D4E18B958DF1EE00B10"
+  },
+  {
+    "era": "v3",
+    "feature": "recall",
+    "what": "recall demo, step 2-recall — auditor signs the recall of release #0 (severity 2, ML-DSA-87)",
+    "evmHash": "0x657e469fbc28b7cbe16a059ff15bdd4e2d0bf1674697c147f6040f91e770e712",
+    "expect": "success",
+    "source": "evidence/recall-demo.jsonl",
+    "explorerUrl": "https://explore.qore.network/tx/795473C43BF3FA68E580593DCA1E125229F195EE0FBBFED25AF4B9C27E9396A1"
+  },
+  {
+    "era": "v3",
+    "feature": "payment",
+    "what": "recall demo, step 3-pay-after-recall — payService",
+    "evmHash": "0x22a311fd3c9a286711fa85a795c9c655237a603083265c17df2b9961cf302a4e",
+    "expect": "reverted",
+    "error": "ReleaseRecalled",
+    "source": "evidence/recall-demo.jsonl",
+    "explorerUrl": "https://explore.qore.network/tx/C0847472DB78CB223F37336C5BD6851AC16F049365EFDFDD0972572E91B8B20A"
+  },
+  {
+    "era": "v3",
+    "feature": "recall",
+    "what": "recall demo, step 3-provider-attest-after-recall",
+    "evmHash": "0xf76a3d4232454c1049ee512a7c966d9b53a5a61b575abb56c2c9f4dbb4a90cfa",
+    "expect": "reverted",
+    "error": "ReleaseRecalled",
+    "source": "evidence/recall-demo.jsonl"
+  },
+  {
+    "era": "v3",
+    "feature": "recall",
+    "what": "recall demo, step 5-agent-1-status-after-fix",
+    "evmHash": "0xc50682f5e2b97781c660b3fe5dab61b68808b822ae65aa62c92bfbfa8d86ebcf",
+    "expect": "success",
+    "source": "evidence/recall-demo.jsonl"
+  },
+  {
+    "era": "v3",
+    "feature": "recall",
+    "what": "recall demo, step 5-agent-1-status-after-fix",
+    "evmHash": "0xd211af98bb0c39f9b248e4249e63be6055488feec398210fcf8e183728a96398",
+    "expect": "success",
+    "source": "evidence/recall-demo.jsonl"
+  },
+  {
+    "era": "v3",
+    "feature": "recall",
+    "what": "recall demo, step 5-agent-1-status-after-fix — provider receipt (confirmDelivery) releases escrow",
+    "evmHash": "0xbc358e231c3cc794b496e48fbfc41de4d2ea8ae57508f1e8d289809a227166ac",
+    "expect": "success",
+    "source": "evidence/recall-demo.jsonl",
+    "explorerUrl": "https://explore.qore.network/tx/251247B47633615ADE7A5EDDA06E70B50349DF41D9981B18EE7E85AD6ED7B9FC"
+  },
+  {
+    "era": "v3",
+    "feature": "attestation",
+    "what": "recall demo, step 5-agent-1-status-after-fix — requestChallenge",
+    "evmHash": "0x1757ae4f09696acad9599f2b996a4448a22b6b1241cff83a308f1e1f95027131",
+    "expect": "success",
+    "source": "evidence/recall-demo.jsonl",
+    "explorerUrl": "https://explore.qore.network/tx/0B037F08D7C5005364B0894CB6DE9DC8895D122E2B468C3E3D3D842C495BBA74"
+  },
+  {
+    "era": "v3",
+    "feature": "recall",
+    "what": "recall demo, step 5-agent-2-status-after-fix",
+    "evmHash": "0xe14e1ceff4ed9a617387b8f72ae8a33743b873b6aac5cca83002588de37375cd",
+    "expect": "success",
+    "source": "evidence/recall-demo.jsonl"
+  },
+  {
+    "era": "v3",
+    "feature": "fleet",
+    "what": "recall demo, step 5-agent-2-status-after-fix — bindKemKey",
+    "evmHash": "0x69625e8c5a12afe61948473f5055d7bd4ea92d541bd258a89dd93e27fce7b291",
+    "expect": "success",
+    "source": "evidence/recall-demo.jsonl",
+    "explorerUrl": "https://explore.qore.network/tx/9CBFE95927993D78813D2892FE3FB157BE36BC1EE4F617624041AB4D1938B486"
+  },
+  {
+    "era": "v3",
+    "feature": "attestation",
+    "what": "recall demo, step 5-agent-2-status-after-fix — requestChallenge",
+    "evmHash": "0x7c18ff4c49cc6684ac68f76cea31d304c3a6866aed38481beaa9e23eb76b1fea",
+    "expect": "success",
+    "source": "evidence/recall-demo.jsonl",
+    "explorerUrl": "https://explore.qore.network/tx/F5DAB0C1B9F5BB9CF3F1D5FC483BC2F037A2287A8B0088EB1E510888A9FA3703"
+  },
+  {
+    "era": "v2",
+    "feature": "refusal",
+    "what": "machine attests an UNAPPROVED build",
+    "evmHash": "0xaddf47466ba45bec248850b464a895037342153f626ea6f42ee1a0c6abd65591",
+    "expect": "reverted",
+    "error": "FirmwareNotApproved",
+    "source": "evidence/refusals.json",
+    "explorerUrl": "https://explore.qore.network/tx/D978BB4D3E72803BAB7879EEA2BC065AE99A14D596027689E01CBE51F81F7F08"
+  },
+  {
+    "era": "v2",
+    "feature": "refusal",
+    "what": "machine pays without a fresh attestation",
+    "evmHash": "0x2b623cdc4d1849f83b3110a2fe8dff1aa63b836f459b31005e102c3c58ad0344",
+    "expect": "reverted",
+    "error": "AttestationStale",
+    "source": "evidence/refusals.json",
+    "explorerUrl": "https://explore.qore.network/tx/60CECA4D8E6F9DA0D5B1F15AB7F6BC91D848205FB3EC07D37D59CA876D72A38F"
+  },
+  {
+    "era": "v2",
+    "feature": "refusal",
+    "what": "revoked machine (phone) tries to pay",
+    "evmHash": "0x8ad8fc8a3d2349be4299e2a14a6a79ec8ae6ef1276aed5ee97aaf7a2cb4e2307",
+    "expect": "reverted",
+    "error": "MachineRevoked",
+    "source": "evidence/refusals.json",
+    "explorerUrl": "https://explore.qore.network/tx/75021C5DE28C734C7CAC0EB3D596B795FC8275B877065AE86BFAA79A14FEEF4E"
+  },
+  {
+    "era": "v2",
+    "feature": "refusal",
+    "what": "attacker activates a release with a classical key only (no ML-DSA quorum)",
+    "evmHash": "0x5997ab5a3ed85a92174320161f385a61cd0817cd1fabb1e6cc4ee0cb5aa44046",
+    "expect": "reverted",
+    "error": "NoQuorum",
+    "source": "evidence/refusals.json",
+    "explorerUrl": "https://explore.qore.network/tx/4F6018962F555E569FCDEF679C787FA5BC915180F0115DFCA07CAF5D176F5D55"
+  },
+  {
+    "era": "v2",
+    "feature": "refusal",
+    "what": "attacker forges a maker ML-DSA-87 approval",
+    "evmHash": "0xa50a9e9be456ae6fe91ad1751e33f53fe802cd3c31a2a58f48cbec8a80ef983f",
+    "expect": "reverted",
+    "error": "InvalidPQSignature",
+    "source": "evidence/refusals.json",
+    "explorerUrl": "https://explore.qore.network/tx/CBF5550B157F065CB129D0EDBCE85D8D3C8C10976AB1747E0EE0BF277B6C6994"
+  },
+  {
+    "era": "v2",
+    "feature": "refusal",
+    "what": "push an older version (rollback)",
+    "evmHash": "0x08698f9e036f40ff6b7b28d784032b754a2f2bed1e3d67c02d462f297c929f33",
+    "expect": "reverted",
+    "error": "VersionRollback",
+    "source": "evidence/refusals.json",
+    "explorerUrl": "https://explore.qore.network/tx/1B8C31047966971759BED6F1B328B35B949D5B78E506088249EC6A3C87C78D43"
+  },
+  {
+    "era": "v2",
+    "feature": "refusal",
+    "what": "replay of a REVOKED phone's old attestation (copied from the chain)",
+    "evmHash": "0x11aba51516f56c32a3c85a71a10aa7be56e927c873aaf3bd3b4e7283818102a7",
+    "expect": "reverted",
+    "error": "MachineRevoked",
+    "source": "evidence/refusals.json",
+    "explorerUrl": "https://explore.qore.network/tx/82D1729E9676AA429D3C3797C422A913A001A33AEC38DE89FE52F35467C7E43B"
+  },
+  {
+    "era": "v2",
+    "feature": "refusal",
+    "what": "machine exceeds its daily cap",
+    "evmHash": "0xd104d93781bdd7f303673e5a8361b99f801aecf9c30a0303ad10abd602458ec0",
+    "expect": "reverted",
+    "error": "OverDailyCap",
+    "source": "evidence/refusals.json",
+    "explorerUrl": "https://explore.qore.network/tx/594F7F9D4FEF7B141F841C9E4E9D2E24C01D5491FB6BCEA8D5609C26CD4CBDF2"
+  },
+  {
+    "era": "v2",
+    "feature": "refusal",
+    "what": "stolen classical key forges the operator's ML-DSA-87 signature on BRONT",
+    "evmHash": "0x4614fa179ecc6b1bc346957bb1a61c9bcbf01fb3da693a0bc3d7f66f3545537c",
+    "expect": "reverted",
+    "error": "InvalidPQSignature",
+    "source": "evidence/refusals.json",
+    "explorerUrl": "https://explore.qore.network/tx/6B9B1DD4238A34C63F9C38E0984C248601639BF231A85107DB08CA6E426DBABF"
+  },
+  {
+    "era": "v2",
+    "feature": "refusal",
+    "what": "replay a real attestation copied from the chain",
+    "evmHash": "0xc1815ecbb8c9b89bf0201f5c04dd71a843ccb40711e6e122c6073c0d18549a42",
+    "expect": "reverted",
+    "error": "ChallengeUsed",
+    "source": "evidence/refusals.json",
+    "explorerUrl": "https://explore.qore.network/tx/E7CDA1828E5CA43A6324EAF3902A7F1F3D4276A92EC47A46E81E15C80A712AD0"
+  },
+  {
+    "era": "v2",
+    "feature": "refusal",
+    "what": "killer demo: agent-1 attests UNAPPROVED v1.1.0 build",
+    "evmHash": "0x348a8391b19b1580532a5593fd24c95ea3140a0b73c0276095aa769843d8254e",
+    "expect": "reverted",
+    "error": "FirmwareNotApproved",
+    "source": "evidence/refusals.json"
+  },
+  {
+    "era": "v2",
+    "feature": "refusal",
+    "what": "killer demo: agent-1 pays while running v1.1.0 but attested v1.0.0",
+    "evmHash": "0x2e883b7068ffe70a24764fbc35e1b35ccf34e85920cb8b380021f4ae58a14b9e",
+    "expect": "reverted",
+    "error": "FirmwareMismatch",
+    "source": "evidence/refusals.json"
+  },
+  {
+    "era": "v2",
+    "feature": "refusal",
+    "what": "killer demo: agent-2 attests UNAPPROVED v1.1.0 build",
+    "evmHash": "0xe5fe0e391fd137903b37a56fa28d371791044099d1b43c32130c292c53debd2b",
+    "expect": "reverted",
+    "error": "FirmwareNotApproved",
+    "source": "evidence/refusals.json"
+  },
+  {
+    "era": "v2",
+    "feature": "refusal",
+    "what": "killer demo: agent-2 pays while running v1.1.0 but attested v1.0.0",
+    "evmHash": "0xa34049c08320ed68b46de11c64268544a12d8f72934ecad15007154759dd5c56",
+    "expect": "reverted",
+    "error": "FirmwareMismatch",
+    "source": "evidence/refusals.json"
+  }
+]
