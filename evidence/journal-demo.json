@@ -1,0 +1,33 @@
+{
+  "journal": "0x14bd04fe313a17a237d72b09fd808e26f9478d5d",
+  "nativeContract": "qor1xjayq5ev55tkzpml9klxwyshr7gdrha0nurha9jhm0f0gdckksgs3gltw8",
+  "register": {
+    "machineId": "0x13a5e7565553ad6ae42d029160a754e3327879274cca5d912fa1ce1aa7c49c3d",
+    "evmHash": "0x4a9a2431c82072bf1cbf46a7cae7973617e6d1f412a82cd60d91c8db5605a11d",
+    "status": "success",
+    "explorerUrl": "https://explore.qore.network/tx/05BA7DFA807B3E69EBE454B4D36582B6C225333DE5CDD0DF7CDC7DF7D17A9B65"
+  },
+  "forcedNativeFailure": {
+    "evmHash": "0xf323986395350e96411f4f90df9e1491ce14e5dbce55955884d453a432219f8d",
+    "receipt": "reverted",
+    "machineStillActive": true,
+    "explorerUrl": "https://explore.qore.network/tx/67E591A7E6CBAB239AC16545D05A42B7433C33473F4CD02043A5722DB3521549"
+  },
+  "journaledRevocation": {
+    "evmHash": "0x2f5b0a343187d3b8b75164045866507a90c6e21a6c927fa650b396c48623a591",
+    "receipt": "success",
+    "revoked": true,
+    "explorerUrl": "https://explore.qore.network/tx/41B0D7ED5E1FB8EF4B64CFC2A72F6155827BDE68B872A18D2CBE3B8E0CCCF63C"
+  },
+  "nativeReceipts": {
+    "journalQor1": "qor1zj7sfl338gt6yd7h9vylmqywymu50r2a0qsdp4",
+    "latestFromBront": [
+      {
+        "id": 99,
+        "sender": "qor1zj7sfl338gt6yd7h9vylmqywymu50r2a0qsdp4",
+        "note": "BRONT revoke machine 0x13a5e7565553ad6a",
+        "height": 11102817
+      }
+    ]
+  }
+}

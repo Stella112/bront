@@ -13,6 +13,7 @@ test("allowlist covers exactly the BRONT actions plus the weak-control withdraw"
     "recallRelease", "bindKemKey", "confirmDelivery", "reclaim", "machineWithdraw", "publishFix", "ackFix",
     // v4
     "payServiceWithPasskey", "payServiceWithOverride", "bindHardwareKey", "postIncident",
+    "journalRevokeMachine", "journalRecallRelease", "journalPublishFix", "journalRevokeThenFail",
   ].concat(["approve", "deposit"]).sort());
 });
 

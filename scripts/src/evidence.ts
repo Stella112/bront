@@ -42,8 +42,8 @@ function walk(o: any, label: string, source: string) {
   if (Array.isArray(o)) { o.forEach((x) => walk(x, label, source)); return; }
   const hash = o.evmHash ?? o.receiptTx;
   if (typeof hash === "string") {
-    const reverted = o.status === "reverted" || (o.ok === false && o.error);
-    const success = o.status === "success" || o.ok === true || (o.receiptTx && o.receiptOk);
+    const reverted = o.status === "reverted" || o.receipt === "reverted" || (o.ok === false && o.error);
+    const success = o.status === "success" || o.receipt === "success" || o.ok === true || (o.receiptTx && o.receiptOk);
     const what = [label, o.title ?? o.action ?? o.step ?? (o.receiptTx ? "provider receipt (confirmDelivery) releases escrow" : "")].filter(Boolean).join(" — ");
     if (reverted) add({ era: "v3", feature: featureOf(what + " " + (o.action ?? "")), what, evmHash: hash, expect: "reverted", error: o.error?.name ?? (typeof o.error === "string" ? o.error : undefined), source, explorerUrl: o.explorerUrl ?? o.receiptExplorer });
     else if (success) add({ era: "v3", feature: featureOf(what + " " + (o.action ?? "")), what, evmHash: hash, expect: "success", source, explorerUrl: o.explorerUrl ?? o.receiptExplorer });
@@ -55,6 +55,18 @@ for (const f of readdirSync(evDir).filter((f) => f.endsWith("-demo.jsonl")).sort
   for (const line of readFileSync(new URL(f, evDir), "utf8").split("\n").filter(Boolean)) {
     const e = JSON.parse(line);
     walk(e.result, `${f.replace("-demo.jsonl", "")} demo, step ${e.step}`, `evidence/${f}`);
+  }
+}
+{
+  const jf = new URL("journal-demo.json", evDir);
+  if (existsSync(jf)) {
+    const j = JSON.parse(readFileSync(jf, "utf8"));
+    for (const [k, v] of Object.entries(j) as [string, any][]) {
+      if (!v?.evmHash) continue;
+      const what = k === "forcedNativeFailure" ? "cross-VM journal: revoke + forced Native failure -> whole EVM tx reverted, machine still active"
+        : k === "journaledRevocation" ? "cross-VM journal: EVM revocation + Native journal receipt in one tx" : "cross-VM journal demo: register a throwaway demo machine";
+      add({ era: "v4", feature: "cross-vm", what, evmHash: v.evmHash, expect: v.receipt === "reverted" ? "reverted" : "success", error: v.receipt === "reverted" ? "JournalWriteFailed" : undefined, source: "evidence/journal-demo.json", explorerUrl: v.explorerUrl });
+    }
   }
 }
 for (const f of readdirSync(evDir).filter((f) => /^fix-.*\.json$/.test(f))) {

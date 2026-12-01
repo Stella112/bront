@@ -321,6 +321,38 @@
   },
   {
     "era": "v3",
+    "feature": "deploy",
+    "what": "deploy TrustJournal (cross-VM trust journal, 10.5)",
+    "evmHash": "0x85a673f959a121502d1e26c33aa581a3277738195f2265d39f6d65fcf3917598",
+    "expect": "success",
+    "source": "deployments/diana.json"
+  },
+  {
+    "era": "v3",
+    "feature": "fleet",
+    "what": "journal demo: register a throwaway demo machine (maker credential)",
+    "evmHash": "0x4a9a2431c82072bf1cbf46a7cae7973617e6d1f412a82cd60d91c8db5605a11d",
+    "expect": "success",
+    "source": "deployments/diana.json"
+  },
+  {
+    "era": "v3",
+    "feature": "fleet",
+    "what": "journal demo: revoke + forced Native failure -> whole tx reverts (atomic)",
+    "evmHash": "0xf323986395350e96411f4f90df9e1491ce14e5dbce55955884d453a432219f8d",
+    "expect": "success",
+    "source": "deployments/diana.json"
+  },
+  {
+    "era": "v3",
+    "feature": "fleet",
+    "what": "journal demo: TrustJournal.revokeMachine -> EVM revocation + Native journal receipt in one tx",
+    "evmHash": "0x2f5b0a343187d3b8b75164045866507a90c6e21a6c927fa650b396c48623a591",
+    "expect": "success",
+    "source": "deployments/diana.json"
+  },
+  {
+    "era": "v3",
     "feature": "payment",
     "what": "policy demo, step agent-overspend — agent tries to spend over its per-payment maximum",
     "evmHash": "0xf73bddd0af9b21c858cc8b5514860c0320e840736c591a0dfb602457480fa636",

@@ -44,6 +44,11 @@ export const ACTIONS = {
   payServiceWithOverride: "MachineWallet",
   bindHardwareKey: "HardwareKeyRegistry",
   postIncident: "IncidentFeed",
+  // 10.5: the same role-signed actions, forwarded through TrustJournal (EVM action + Native journal entry, atomic)
+  journalRevokeMachine: "TrustJournal",
+  journalRecallRelease: "TrustJournal",
+  journalPublishFix: "TrustJournal",
+  journalRevokeThenFail: "TrustJournal",
   /** Funding a machine (local callers only): approve the EXACT amount, then deposit. */
   approve: "fUSD",
   deposit: "MachineWallet",
@@ -52,7 +57,13 @@ export const ACTIONS = {
 } as const;
 export type Action = keyof typeof ACTIONS;
 /** Relayer action names that differ from the contract function name. */
-const FN: Partial<Record<Action, string>> = { machineWithdraw: "withdraw" };
+const FN: Partial<Record<Action, string>> = {
+  machineWithdraw: "withdraw",
+  journalRevokeMachine: "revokeMachine",
+  journalRecallRelease: "recallRelease",
+  journalPublishFix: "publishFix",
+  journalRevokeThenFail: "revokeThenFailNative",
+};
 export const fnName = (a: Action): string => FN[a] ?? a;
 
 /** What a PUBLIC caller (internet, via Caddy) may submit: a machine's own signed actions only. */

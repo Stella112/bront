@@ -11,7 +11,7 @@ import { dep, fmtV } from "./chain.js";
 export interface ProofRow {
   block: number; at: number; logIndex: number;
   evmHash: Hex; cosmosHash?: string; explorerUrl?: string;
-  feature: "maker" | "release" | "recall" | "fleet" | "attestation" | "policy" | "payment" | "fix" | "refusal" | "insurer" | "hardware-key";
+  feature: "maker" | "release" | "recall" | "fleet" | "attestation" | "policy" | "payment" | "fix" | "refusal" | "insurer" | "hardware-key" | "cross-vm";
   kind: string; result: "success" | "reverted"; reason?: string;
   machineId?: string; detail: string;
 }
@@ -25,7 +25,7 @@ interface Cache { lastBlock: number; rows: ProofRow[]; times: Record<string, num
 const load = (): Cache => (existsSync(CACHE) ? JSON.parse(readFileSync(CACHE, "utf8")) : { lastBlock: (dep as any).deployBlock ?? 0, rows: [], times: {}, cosmos: {} });
 const save = (c: Cache) => { mkdirSync(DIR, { recursive: true }); writeFileSync(CACHE, JSON.stringify(c)); };
 
-const NAMES = ["ReleaseRegistry", "FleetRegistry", "Attestation", "MachineWallet", "FixChannel", "HardwareKeyRegistry", "IncidentFeed"] as const;
+const NAMES = ["ReleaseRegistry", "FleetRegistry", "Attestation", "MachineWallet", "FixChannel", "HardwareKeyRegistry", "IncidentFeed", "TrustJournal"] as const;
 const ALL_ABI: Abi = NAMES.flatMap((n) => ((ABI as any)[n] ?? []) as Abi);
 const addresses = NAMES
   .map((n) => (dep.contracts as any)[n] as Address).filter(Boolean)
@@ -53,6 +53,7 @@ function describe(name: string, a: any): Pick<ProofRow, "feature" | "detail" | "
     case "OverrideUsed": return { feature: "policy", machineId: a.machineId, detail: `single-use operator override (ML-DSA-87) let one payment exceed the caps` };
     case "PasskeyVerified": return { feature: "hardware-key", machineId: a.machineId, detail: `payment signed with BOTH ML-DSA-87 and the hardware passkey (WebAuthn P-256)` };
     case "HardwareKeyBound": return { feature: "hardware-key", machineId: a.machineId, detail: `hardware passkey (P-256) bound to the machine's ML-DSA-87 identity` };
+    case "Journaled": return { feature: "cross-vm", detail: `cross-VM journal: "${a.note}" written on the Native lane (CosmWasm) in the same tx` };
     case "InsurerRegistered": return { feature: "insurer", detail: `demo insurer ML-DSA-87 key (proof of possession) + ML-KEM-1024 key hash registered` };
     case "IncidentPosted": return { feature: "insurer", machineId: a.machineId === "0x" + "0".repeat(64) ? undefined : a.machineId, detail: `sealed incident report (kind ${a.kind}) for tx ${s(a.refTxHash)}, envelope ${s(a.envelopeHash)}` };
     case "Deposited": return { feature: "policy", machineId: a.machineId, detail: `funded ${Number(a.amount) / 1e6} fUSD` };
@@ -72,6 +73,7 @@ const FEATURE_OF_ACTION: Record<string, ProofRow["feature"]> = {
   registerMachine: "fleet", revokeMachine: "fleet", bindKemKey: "fleet", requestChallenge: "attestation", submitAttestation: "attestation",
   setPolicy: "policy", payService: "payment", confirmDelivery: "payment", reclaim: "payment", machineWithdraw: "payment",
   publishFix: "fix", ackFix: "fix", withdraw: "refusal",
+  journalRevokeMachine: "cross-vm", journalRecallRelease: "cross-vm", journalPublishFix: "cross-vm", journalRevokeThenFail: "cross-vm",
   payServiceWithPasskey: "hardware-key", payServiceWithOverride: "policy", bindHardwareKey: "hardware-key", postIncident: "insurer",
 };
 

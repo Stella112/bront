@@ -114,7 +114,9 @@ export async function revokeMachine(machineId: Hex): Promise<Step[]> {
   const nonce = await freshNonce("FleetRegistry", keyHash(keys.operator));
   const dl = await deadline();
   const msg = encodeRevokeMachine(domain("FleetRegistry"), { machineId, nonce, deadline: dl });
-  return [step("operator revokes the machine (ML-DSA-87)", await intent("revokeMachine", [machineId, pubHex(keys.operator), nonce, dl, sign(keys.operator, msg)]))];
+  // 10.5: through TrustJournal — the EVM revocation and a Native-lane journal receipt in ONE transaction (atomic)
+  const action = dep.contracts.TrustJournal ? "journalRevokeMachine" : "revokeMachine";
+  return [step("operator revokes the machine (ML-DSA-87) + cross-VM journal entry on the Native lane", await intent(action, [machineId, pubHex(keys.operator), nonce, dl, sign(keys.operator, msg)]))];
 }
 
 // ------------------------------------------------------------------ releases (2-of-3)
@@ -152,7 +154,7 @@ export async function recallRelease(releaseId: bigint, reason: string, severity:
     const dl = await deadline();
     const msg = encodeRecallRelease(domain("ReleaseRegistry"), { releaseId, reasonHash, severity, role: ROLE[role], nonce, deadline: dl });
     steps.push(step(role + " signs the recall of release #" + releaseId + " (severity " + severity + ", ML-DSA-87)",
-      await intent("recallRelease", [releaseId, reasonHash, severity, ROLE[role], pubHex(k), nonce, dl, sign(k, msg)])));
+      await intent(dep.contracts.TrustJournal ? "journalRecallRelease" : "recallRelease", [releaseId, reasonHash, severity, ROLE[role], pubHex(k), nonce, dl, sign(k, msg)])));
   }
   return steps;
 }

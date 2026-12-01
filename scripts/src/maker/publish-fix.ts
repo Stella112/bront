@@ -112,7 +112,9 @@ for (const [role, n] of [[0, "maker"], [1, "auditor"]] as const) {
   const msg = E.encodePublishFix({ chainId: 9800n, verifyingContract: d.contracts.FixChannel as Address }, {
     recalledReleaseId: badId, fixedReleaseId: goodId, envelopeHash, recipientsHash, recipientCount: recipients.length, vaultUri, role, nonce, deadline,
   });
-  const hash = await wallet.writeContract({ ...at("FixChannel"), functionName: "publishFix", args: [badId, goodId, envelopeHash, recipientsHash, recipients.length, vaultUri, role, pubHex(keys[n]), nonce, deadline, sign(keys[n], msg)] } as any);
+  // 10.5: through TrustJournal when deployed — publishFix on the EVM lane + a Native journal receipt, atomic
+  const via = d.contracts.TrustJournal ? "TrustJournal" : "FixChannel";
+  const hash = await wallet.writeContract({ ...at(via as any), functionName: "publishFix", args: [badId, goodId, envelopeHash, recipientsHash, recipients.length, vaultUri, role, pubHex(keys[n]), nonce, deadline, sign(keys[n], msg)], gas: 3_000_000n } as any);
   const rc = await publicClient.waitForTransactionReceipt({ hash });
   if (rc.status !== "success") throw new Error(`publishFix (${n}) reverted: ${hash}`);
   const ev = (parseEventLogs({ abi: at("FixChannel").abi, logs: rc.logs }) as any[]).find((l) => l.eventName === "FixVote");
