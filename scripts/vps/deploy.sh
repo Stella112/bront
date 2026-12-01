@@ -29,6 +29,11 @@ tar -czf - \
 echo "==> secrets (copied only if missing; never printed)"
 ssh $SSHO "$HOST" "test -f $DEST/.env" || { scp $SSHO -q .env "$HOST:$DEST/.env"; ssh $SSHO "$HOST" "chmod 600 $DEST/.env"; echo "   .env copied"; }
 ssh $SSHO "$HOST" "test -f $DEST/keys/demo-keys.json" || { ssh $SSHO "$HOST" "mkdir -p $DEST/keys && chmod 700 $DEST/keys"; scp $SSHO -q keys/demo-keys.json "$HOST:$DEST/keys/demo-keys.json"; ssh $SSHO "$HOST" "chmod 600 $DEST/keys/demo-keys.json"; echo "   demo role keys copied"; }
+# Bront Devices role keys (change order 10.2): one file per role, each copied only if missing
+for r in maker auditor operator; do
+  [ -f "keys/maker/$r.seed" ] || continue
+  ssh $SSHO "$HOST" "test -f $DEST/keys/maker/$r.seed" || { ssh $SSHO "$HOST" "mkdir -p $DEST/keys/maker && chmod 700 $DEST/keys/maker"; scp $SSHO -q "keys/maker/$r.seed" "$HOST:$DEST/keys/maker/$r.seed"; ssh $SSHO "$HOST" "chmod 600 $DEST/keys/maker/$r.seed"; echo "   Bront Devices $r key copied"; }
+done
 ssh $SSHO "$HOST" "test -f $DEST/apps/control/control.env" || ssh $SSHO "$HOST" "umask 077; echo CONTROL_ADMIN_TOKEN=\$(openssl rand -hex 24) > $DEST/apps/control/control.env; echo '   control admin token generated (read it on the VPS: $DEST/apps/control/control.env)'"
 
 echo "==> install + build on the VPS"
@@ -39,6 +44,9 @@ ssh $SSHO "$HOST" "cd $DEST && pnpm install --frozen-lockfile --reporter=silent 
 
 echo "==> agent identities (ML-DSA-87 keys generated on the VPS; only public data printed)"
 ssh $SSHO "$HOST" "cd $DEST && node apps/agent/dist/src/agent.js init agent-1 8811 && node apps/agent/dist/src/agent.js init agent-2 8812"
+# roles (change order 9.2): agent-1 buys compute jobs, agent-2 is the COMPUTE provider (set once, idempotent)
+ssh $SSHO "$HOST" "cd $DEST/apps/agent/env && { grep -q '^AGENT_ROLE=' agent-1.env || printf 'AGENT_ROLE=consumer\nPROVIDER_URL=http://127.0.0.1:8812\n' >> agent-1.env; } \
+  && { grep -q '^AGENT_ROLE=' agent-2.env || printf 'AGENT_ROLE=provider\nAGENT_CATEGORY=COMPUTE\n' >> agent-2.env; }"
 
 echo "==> systemd"
 ssh $SSHO "$HOST" "cp $DEST/scripts/vps/systemd/* /etc/systemd/system/ && systemctl daemon-reload \

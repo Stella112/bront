@@ -33,11 +33,19 @@ export function ensureDemoKeys(): boolean {
   return changed;
 }
 
+/** Bront Devices role keys (change order 10.2): one file per role, keys/maker/<role>.seed (git-ignored, mode 600),
+ *  created by scripts/maker/ceremony. They override the older demo-keys.json role seeds when present. */
+export const roleSeedFile = (role: (typeof ROLE_NAMES)[number]) => repoPath(`keys/maker/${role}.seed`);
+
 export function loadDemoKeys(): Record<KeyName, PQKey> {
   if (!existsSync(FILE)) throw new Error("keys/demo-keys.json missing: run scripts/dist/keys.js");
   const { seeds } = JSON.parse(readFileSync(FILE, "utf8"));
   const out = {} as Record<KeyName, PQKey>;
   for (const n of ALL) out[n] = keyFromSeed(toBytes(seeds[n] as Hex));
+  for (const r of ROLE_NAMES) {
+    const f = roleSeedFile(r);
+    if (existsSync(f)) out[r] = keyFromSeed(toBytes(readFileSync(f, "utf8").trim() as Hex));
+  }
   return out;
 }
 

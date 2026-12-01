@@ -7,11 +7,12 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import QRCode from "qrcode";
 import { keccak256, toBytes, toHex, type Address, type Hex } from "viem";
-import { encodeAttest, encodeMachinePoP, encodePayService, keyFromSeed, keyHash, pubHex, sign, type PQKey } from "@bront/pq";
+import { category, encodeAttest, encodeMachinePoP, encodePayService, keyFromSeed, keyHash, pubHex, sign, type PQKey } from "@bront/pq";
 import { api, CONTROL, RELAYER, short } from "@/lib/api";
 import s from "./machine.module.css";
 
 const SEED_KEY = "bront-phone-seed-v2";
+const COMPUTE = category("COMPUTE");
 type Result = { label: string; status: string; error?: string; explorerUrl?: string; evmHash?: string };
 
 function loadOrCreateSeed(): Hex {
@@ -116,11 +117,30 @@ export default function MachinePage() {
       const amount = 10_000n; // 0.01 fUSD
       const nonce = BigInt(Date.now()) * 1000n + BigInt(Math.floor(Math.random() * 1000));
       const deadline = BigInt(Math.floor(Date.now() / 1000) + 3600);
-      const payee = dep.payees.chargingStation as Address;
-      const msg = encodePayService(dom("MachineWallet"), { machineId, version: fw.versionUint, manifestHash: fw.manifestHash, payee, amount, nonce, deadline });
+      // buy a COMPUTE job from a provider MACHINE (a VPS node that is itself registered, attested and approved)
+      const providers = (await api(`${CONTROL}/providers`)) as { machineId: Hex; label: string }[];
+      const providerId = (providers[0]?.machineId ?? ("0x" + "0".repeat(64))) as Hex;
+      const msg = encodePayService(dom("MachineWallet"), {
+        machineId, providerId, category: COMPUTE, version: fw.versionUint, manifestHash: fw.manifestHash, amount, nonce, deadline,
+      });
       // submitIfReverts: if the chain refuses (e.g. this phone was revoked), the refusal is a REAL on-chain revert.
-      const r = await intent("payService", [machineId, fw.versionUint, fw.manifestHash, payee, amount, nonce, deadline, pubHex(key), sign(key, msg)], true);
-      push({ label: "pay 0.01 fUSD for a service", status: r.status, error: r.error?.name ?? r.error, explorerUrl: r.explorerUrl, evmHash: r.evmHash });
+      const r = await intent("payService", [machineId, providerId, COMPUTE, fw.versionUint, fw.manifestHash, amount, nonce, deadline, pubHex(key), sign(key, msg)], true);
+      push({ label: `pay 0.01 fUSD into escrow for a compute job (${providers[0]?.label ?? "no provider online"})`, status: r.status, error: r.error?.name ?? r.error, explorerUrl: r.explorerUrl, evmHash: r.evmHash });
+      if (r.status !== "success" || !r.returnValue?.paymentId) return;
+      // the job: the provider hashes our payload (SHA-256) and signs a delivery receipt that releases the escrow
+      const payload = new Uint8Array(64);
+      crypto.getRandomValues(payload);
+      const expected = toHex(new Uint8Array(await crypto.subtle.digest("SHA-256", payload)));
+      const j = await fetch(`${CONTROL}/job`, {
+        method: "POST", headers: { "content-type": "application/json" },
+        body: JSON.stringify({ providerId, paymentId: r.returnValue.paymentId, payload: toHex(payload) }),
+      }).then((x) => x.json()).catch((e) => ({ error: String(e) }));
+      const ok = String(j.result ?? "").toLowerCase() === expected.toLowerCase();
+      push({
+        label: ok ? "provider returned SHA-256 = what this phone computed; signed receipt released the escrow" : "job result did not match (escrow can be reclaimed after the window)",
+        status: ok && j.receipt?.status === "success" ? "success" : j.receipt?.status ?? "failed", error: j.receipt?.error ?? j.error,
+        explorerUrl: j.receipt?.explorerUrl, evmHash: j.receipt?.evmHash,
+      });
     } finally {
       setBusy(null);
     }
@@ -159,7 +179,7 @@ export default function MachinePage() {
       {(registered || reg?.revoked) && (
         <section className={s.actions}>
           <button className={s.btn} disabled={!!busy || reg?.revoked} onClick={attest}>{busy === "attest" ? "Attesting…" : "1 · Answer challenge (attest)"}</button>
-          <button className={`${s.btn} ${s.pay}`} disabled={!!busy} onClick={pay}>{busy === "pay" ? "Paying…" : "2 · Pay 0.01 fUSD for a service"}</button>
+          <button className={`${s.btn} ${s.pay}`} disabled={!!busy} onClick={pay}>{busy === "pay" ? "Paying…" : "2 · Buy a compute job (0.01 fUSD, escrowed)"}</button>
         </section>
       )}
 

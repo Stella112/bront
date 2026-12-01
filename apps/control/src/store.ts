@@ -7,6 +7,9 @@ export interface MachineRecord {
   machineId: Hex;
   label: string;
   kind: "agent" | "phone";
+  /** v3: consumer machines pay; provider machines sell a service category (e.g. COMPUTE) and sign receipts */
+  role?: "consumer" | "provider";
+  category?: string; // provider category label, e.g. COMPUTE
   deviceClass: string; // label, e.g. bront-edge-node
   keyHash: Hex;
   pubkey: Hex; // public data

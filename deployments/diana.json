@@ -1,17 +1,19 @@
 {
   "network": "qorechain-diana",
   "evmChainId": 9800,
+  "version": "v3",
   "relayer": {
     "qor1": "qor17pyy5awzzkdvdyug83kj3pnva2wdtmzs75m0pv",
     "evm": "0xF0484a75c2159AC693883C6d28866CEA9CD5EC50"
   },
   "contracts": {
-    "ReleaseRegistry": "0x0a6271fc11b19be907526ba9d1432f7b18ecb248",
-    "FleetRegistry": "0x8f599d8f3ac5e778ec47fd8191ad74febcd7a8e9",
-    "Attestation": "0x47e993e22b8f23c253dcaa5bc922984dfeed09c9",
-    "MachineWallet": "0xa2fc5a0799b89afd6062dc75c05d8b5f8d058252",
+    "ReleaseRegistry": "0xf8b2555b1b60dda376e8c48d09cbb7e57666bd04",
+    "FleetRegistry": "0x0eb82a1b72961d9319b46611e36abe796eeaf81a",
+    "Attestation": "0xb4ee37ad032e409813ee754c1d2434f4fcfd79a9",
+    "MachineWallet": "0x7da336fb5636d271c426246ed12368ef35d6ed5d",
     "fUSD": "0x97143B771D34ddb9130b807b135Ae675A5a963CA",
-    "ClassicalMachineWallet": "0xd85e75228f253fb952d4ddc3db91a744f5424cbd"
+    "ClassicalMachineWallet": "0x6ea20e44887efef263fc7806a1d422a44c00f368",
+    "FixChannel": "0x979954a1329a53c95923a72389a10c366ecb35f5"
   },
   "deviceClasses": {
     "bront-edge-node": "0xdaa9d789aa3933dea2f8980b64e88c16ca66824a1c643b5724edaf7a8056476d",
@@ -20,68 +22,101 @@
   "params": {
     "challengeBlocks": 600,
     "freshnessSeconds": 1800,
-    "dailyCap": "1000000"
+    "dailyCap": "1000000",
+    "receiptWindowBlocks": 150
   },
-  "payees": {
-    "chargingStation": "0x3db2aCa478Cb073F6e3b07aaB097e5704951ACDC"
+  "categories": {
+    "COMPUTE": "0x074857e05d62b9f75577f70f4b36b982aa4c7696044a9a486fedd31e6d44e9fd",
+    "CHARGING": "0x8c0e3e255752aa84998600fa5264fc552c285c2e8eedfc4088e783c34bbd58cc",
+    "MAPS": "0xd5833aa9029e8ab72b6d747548586e561cfb30b12f3f70a4cf5e89170edc0b95",
+    "REPAIR": "0x8eebe93cfeaa6d69ff8782a36bab614e30311dcaec127bbdb1001628a70d701a"
   },
   "keyHashes": {
-    "maker": "0x6c0855b70942c823125e209d913b05e5b8ca4748ad20fb1b6997fff6fe8065a4",
-    "auditor": "0x4fb57848b1392acdd16961947367a464ea7ab1a13366b45e633457aed4e71f36",
-    "operator": "0x81837f37034ee339be0226645c5b4b6e16d75c43363409a40c0fc988d1949b3d",
+    "maker": "0x6cdc2078e797beef32401dc73b8c6e86f5a2ebf1d0ad1752525404a977b9ac58",
+    "auditor": "0x76fb87594a60b4b03fb0b2a718038fd60e890a917891970192dce12021927816",
+    "operator": "0x332d0deaa36113891edd6a74a6eb32a07f9ef63bea2f9f42d7e4c78410cd8043",
     "attacker": "0xc827969cc9b47859f13c634c79c5fa20171c279c11e331bedb8989481a7754d4"
   },
   "machines": {},
   "txs": [
     {
       "step": "deploy ReleaseRegistry",
-      "hash": "0x81b70f3cdf44cec2c65080cd12073a75cc9ed74ef688098477d57566cad3e6f5",
-      "cosmosHash": "A76A82ECE9D8011BF5173ECDB4F8CA661B05D6D5BAFBDCCD711F9B7D8BCE4510"
+      "hash": "0x416a6bcdbae6fe482459808ac067652606a7d8c624d0e9f44f4303f04960901d"
     },
     {
       "step": "deploy FleetRegistry",
-      "hash": "0xcdd6eaa47be7ed1df2440ad69ff9eccaa2b1c47407089ef066f197d86e4a394b",
-      "cosmosHash": "3EE9E5C94717A3404008916B11AA940EBDD1E7659CD4CD3625DECF107FE25336"
+      "hash": "0x31928f74095b0d4cdf4dc12fa0b87de962e6684a97b5cdad16bb85737b7d6e3a"
     },
     {
       "step": "deploy Attestation",
-      "hash": "0x1d9f821c67f676a76a06236314f95774977918862818468767190338cec7d0d9",
-      "cosmosHash": "CAF4E473A44DFB58136667A2BC24B4404737C9C084037DC2BCD9E4E4D542FE2C"
+      "hash": "0xd05bcc7167f86ae3374ac2c1560e193090b6667a7fb16b941aab08a134adfe7d"
     },
     {
       "step": "deploy MachineWallet",
-      "hash": "0x2f2b52a1e3b4d8e0a2e34e46ff0e30e2f4b3b4efb0ee9f459ce89b41d28e5810",
-      "cosmosHash": "06C9857A1461E8196DF888ABDB2A160E285722D9A3A1F2C24829E3EF2A81C595"
+      "hash": "0x1a332ae10b144b51e4b2af872c451034b0ca3928fa8c1d3e1c2de33a75f55279"
+    },
+    {
+      "step": "deploy FixChannel",
+      "hash": "0xd00fc7b09055d0a2038b82dde262674386db3ed375a4259e927e222993c4363c"
     },
     {
       "step": "deploy ClassicalMachineWallet",
-      "hash": "0x1d13c340d39b769851a038eb7453ae67f1261267925efa158d1fd181b1650004",
-      "cosmosHash": "1C37C38B6F415F9573CF7B0AC83770370FB205B8B823FD830ED96CDC45F0066C"
+      "hash": "0x3814c03d1b292e3d7509756551e62826209c68a78bcb125039c7b97b2a9adfda"
     },
     {
-      "step": "registerRoleKey maker",
-      "hash": "0x7e2911e760be2a514bdef5c0d8d8bd093822bc7ff2df837355763e551df99eb6",
-      "cosmosHash": "C919B0E7B5E5135B817F90FABB9FC893E2BC0CE654A8A35087A0F5EBB7773B1E"
+      "step": "Bront Devices ceremony: register maker ML-DSA-87 key (proof of possession)",
+      "hash": "0x4006a8f7487c21f510ee65fb19b4a38182cea9743a5d9a75788a0367a28bd990"
     },
     {
-      "step": "registerRoleKey auditor",
-      "hash": "0x86098e004fad7ea2cc21cad07a1476b24e6e874c4407650428f808e059dc363a",
-      "cosmosHash": "DB9CA52A40F6AAF6157EB335EC542E0406591AE9ECF4999604CBFEEE70CD46CE"
+      "step": "Bront Devices ceremony: register auditor ML-DSA-87 key (proof of possession)",
+      "hash": "0x1864d9e1ee249f33c36bd26962b4c35e74c2d28553b5354b6797c2ff3bd8bcee"
     },
     {
-      "step": "registerRoleKey operator",
-      "hash": "0x4a47d2c5976482225a0930a3d7ba796a601c3e99f1f66669b25c770574f8e8d9",
-      "cosmosHash": "B824E1F2E844CEBF418DF54D69A79EED79AE8A3666B8FA1C5C2C4DBD0B12A608"
+      "step": "Bront Devices ceremony: register operator ML-DSA-87 key (proof of possession)",
+      "hash": "0x0743fb268abbaaf8b7ec38ed49ae3370652d7a17425cf7f2ddbb3c387b2358b1"
     },
     {
-      "step": "lockRoles",
-      "hash": "0x6740170317a21590fe793a2709b0ec0377fced6a07b2cf163190b01eaafb034a",
-      "cosmosHash": "941DD1598547DFE344E3CFE8FACCE4ABEBF362E5DBC6B0B22C7B395E597B4CB6"
+      "step": "Bront Devices ceremony: lock roles",
+      "hash": "0x7bed699d7bf1d4ecac1d506a1dc66a61255b330866c25ca500e592e31e32e70d"
     },
     {
       "step": "fund ClassicalMachineWallet 5 fUSD (weak control)",
-      "hash": "0x78066e98b3edeaf53e831ed2aab2b6447e40af4a0113442828bd925b299a996b",
-      "cosmosHash": "89EDDC0BCB6BDFBCF91EF5424DF2B75A60DCAF7284DB944BF4F7AF22D4020AF0"
+      "hash": "0x1e0bbfab4ac80212e0779b6df9952cd021221b39cce8a17da615de5e57e5f68f"
+    },
+    {
+      "step": "Bront Devices: propose Bront Node 2.0.0",
+      "hash": "0xc69de5271be6ab6245ba49958d84820c4c4aa834818e79ff1532a95eb2b9864f"
+    },
+    {
+      "step": "Bront Devices: maker approves Bront Node 2.0.0 (ML-DSA-87)",
+      "hash": "0xfa5b3e48d20a2db2cd04ab8554da689bde53f8d2af282c74c3632d4d5f1bba2e"
+    },
+    {
+      "step": "Bront Devices: auditor approves Bront Node 2.0.0 (ML-DSA-87)",
+      "hash": "0x8ccb7e51ad6363585ea0a890e912b14f96a534238cced2b281e23afcde34438b"
+    },
+    {
+      "step": "Bront Devices: activate Bront Node 2.0.0 (2-of-3)",
+      "hash": "0x684c20fed1a65f30a94424398843e357d5c6ef6a701217ea1fdf8a175b7dc36d"
     }
-  ]
+  ],
+  "maker": {
+    "name": "Bront Devices",
+    "label": "Bront Devices — a demo manufacturer run by the BRONT team, not a third-party company",
+    "custody": "Demo custody: one person (Maris) holds all three role key files (maker, auditor, operator). A real maker would split them across people and an offline machine.",
+    "roles": {
+      "maker": {
+        "keyHash": "0x6cdc2078e797beef32401dc73b8c6e86f5a2ebf1d0ad1752525404a977b9ac58",
+        "registerTx": "0x4006a8f7487c21f510ee65fb19b4a38182cea9743a5d9a75788a0367a28bd990"
+      },
+      "auditor": {
+        "keyHash": "0x76fb87594a60b4b03fb0b2a718038fd60e890a917891970192dce12021927816",
+        "registerTx": "0x1864d9e1ee249f33c36bd26962b4c35e74c2d28553b5354b6797c2ff3bd8bcee"
+      },
+      "operator": {
+        "keyHash": "0x332d0deaa36113891edd6a74a6eb32a07f9ef63bea2f9f42d7e4c78410cd8043",
+        "registerTx": "0x0743fb268abbaaf8b7ec38ed49ae3370652d7a17425cf7f2ddbb3c387b2358b1"
+      }
+    }
+  }
 }

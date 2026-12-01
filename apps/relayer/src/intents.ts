@@ -25,12 +25,20 @@ export const ACTIONS = {
   approveRelease: "ReleaseRegistry",
   activateRelease: "ReleaseRegistry",
   revokeRelease: "ReleaseRegistry",
+  recallRelease: "ReleaseRegistry",
   registerMachine: "FleetRegistry",
   revokeMachine: "FleetRegistry",
+  bindKemKey: "FleetRegistry",
   requestChallenge: "Attestation",
   submitAttestation: "Attestation",
   setPolicy: "MachineWallet",
   payService: "MachineWallet",
+  confirmDelivery: "MachineWallet",
+  reclaim: "MachineWallet",
+  /** MachineWallet.withdraw (machine-signed cash-out); named apart from the weak wallet's withdraw below. */
+  machineWithdraw: "MachineWallet",
+  publishFix: "FixChannel",
+  ackFix: "FixChannel",
   /** Funding a machine (local callers only): approve the EXACT amount, then deposit. */
   approve: "fUSD",
   deposit: "MachineWallet",
@@ -38,9 +46,14 @@ export const ACTIONS = {
   withdraw: "ClassicalMachineWallet",
 } as const;
 export type Action = keyof typeof ACTIONS;
+/** Relayer action names that differ from the contract function name. */
+const FN: Partial<Record<Action, string>> = { machineWithdraw: "withdraw" };
+export const fnName = (a: Action): string => FN[a] ?? a;
 
 /** What a PUBLIC caller (internet, via Caddy) may submit: a machine's own signed actions only. */
-export const PUBLIC_ACTIONS = new Set<Action>(["requestChallenge", "submitAttestation", "payService"]);
+export const PUBLIC_ACTIONS = new Set<Action>([
+  "requestChallenge", "submitAttestation", "payService", "confirmDelivery", "reclaim", "bindKemKey", "ackFix",
+]);
 
 /** Global budget for public forced (on-chain refusal) submissions. */
 export const PUBLIC_FORCED_PER_HOUR = Number(process.env.PUBLIC_FORCED_PER_HOUR ?? 20);
@@ -76,7 +89,7 @@ export function decodeRevert(data: Hex | undefined): { name: string; args: unkno
 }
 
 function fnAbi(action: Action): AbiFunction {
-  const f = (ABI[ACTIONS[action]] as Abi).find((i) => i.type === "function" && i.name === action) as AbiFunction | undefined;
+  const f = (ABI[ACTIONS[action]] as Abi).find((i) => i.type === "function" && i.name === fnName(action)) as AbiFunction | undefined;
   if (!f) throw new Error(`ABI has no function ${action}`);
   return f;
 }
@@ -104,7 +117,7 @@ export function coerceArgs(action: Action, raw: unknown): unknown[] {
   const out = f.inputs.map((inp, i) => conv(inp.type, raw[i]));
   // full ABI validation (types, sizes) — throws on any mismatch
   try {
-    encodeFunctionData({ abi: [f], functionName: action, args: out } as any);
+    encodeFunctionData({ abi: [f], functionName: fnName(action), args: out } as any);
   } catch (e) {
     throw new IntentError(400, { error: "args do not match the ABI", detail: (e as Error).message.split("\n")[0] });
   }
@@ -156,13 +169,14 @@ export async function submitIntent(
   const contract = ACTIONS[action];
   const address = d.contracts[contract] as Address;
   const abi = ABI[contract] as Abi;
+  const functionName = fnName(action);
 
   return enqueue(async () => {
     const wallet = await walletClient();
     // 1) simulate
     let simError: { name: string; args: unknown[] } | undefined;
     try {
-      await publicClient.simulateContract({ address, abi, functionName: action, args, account: wallet.account } as any);
+      await publicClient.simulateContract({ address, abi, functionName, args, account: wallet.account } as any);
     } catch (e) {
       const reverted = e instanceof BaseError ? (e.walk((x) => x instanceof ContractFunctionRevertedError) as ContractFunctionRevertedError | null) : null;
       simError = reverted?.data
@@ -182,8 +196,8 @@ export async function submitIntent(
     let hash: Hex;
     try {
       hash = simError
-        ? await wallet.sendTransaction({ to: address, data: encodeFunctionData({ abi, functionName: action, args } as any), gas: FORCED_GAS })
-        : await wallet.writeContract({ address, abi, functionName: action, args } as any);
+        ? await wallet.sendTransaction({ to: address, data: encodeFunctionData({ abi, functionName, args } as any), gas: FORCED_GAS })
+        : await wallet.writeContract({ address, abi, functionName, args } as any);
     } catch (e) {
       const kind = classifyEvmWindowRejection(e);
       throw new IntentError(kind ? 503 : 502, { error: "broadcast refused", window: kind ?? null, detail: String((e as Error).message).split("\n")[0] });
@@ -201,8 +215,15 @@ export async function submitIntent(
       const logs = parseEventLogs({ abi, logs: r.logs }) as any[];
       const proposed = logs.find((l) => l.eventName === "ReleaseProposed");
       const challenge = logs.find((l) => l.eventName === "ChallengeIssued");
+      const escrowed = logs.find((l) => l.eventName === "PaymentEscrowed");
+      const fixVote = logs.find((l) => l.eventName === "FixVote");
+      const fixPublished = logs.find((l) => l.eventName === "FixPublished");
+      const recalled = logs.find((l) => l.eventName === "ReleaseRecalled");
       if (proposed) result.returnValue = { releaseId: proposed.args.releaseId.toString() };
       if (challenge) result.returnValue = { challenge: challenge.args.challenge, expiresAtBlock: challenge.args.expiresAtBlock.toString() };
+      if (escrowed) result.returnValue = { paymentId: escrowed.args.paymentId, amount: escrowed.args.amount.toString() };
+      if (fixVote) result.returnValue = { fixId: fixVote.args.fixId, published: !!fixPublished };
+      if (recalled) result.returnValue = { recalled: true, releaseId: recalled.args.releaseId.toString() };
     }
     result.cosmosHash = await cosmosHashOf(hash);
     if (result.cosmosHash) result.explorerUrl = explorerTx(result.cosmosHash);

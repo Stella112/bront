@@ -8,6 +8,9 @@
 // POST /approve-registration {machineId}    [admin]
 // POST /machines/revoke {machineId}         [admin]
 // POST /release/approve {deviceClass, version, manifestHash}  [admin]
+// POST /release/recall {releaseId, reason, severity}           [admin] (2-of-3: maker + auditor sign)
+// GET  /providers                           active provider machines (from the local agents' /status)
+// POST /job {providerId, paymentId, payload}  forwards a buyer's job to the local provider agent (public, rate-limited)
 // POST /demo/attacker-push | rollback | replay | classical | agent-overspend | agent-pay-now
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import type { Hex } from "viem";
@@ -17,7 +20,7 @@ import { relayerHealth } from "./relayer-client.js";
 import { appendRun, findMachine, loadMachines, recentRuns, upsertMachine } from "./store.js";
 import {
   AGENT_PORTS, agentStatus, approveRegistration, approveRelease, checkRequest, demoAgent, demoAttackerPush,
-  demoClassical, demoReplay, demoRollback, phoneFirmware, revokeMachine, type Step,
+  demoClassical, demoReplay, demoRollback, phoneFirmware, recallRelease, revokeMachine, type Step,
 } from "./actions.js";
 
 void DEVICE_CLASS;
@@ -63,16 +66,21 @@ async function buildState() {
   const day = now / 86400n;
   const fresh = BigInt(dep.params.freshnessSeconds);
   const machines = await Promise.all(loadMachines().map(async (m) => {
-    const [mc, last, fw, spent, bal] = await Promise.all([
+    const [mc, last, fw, spent, bal, relId] = await Promise.all([
       read<any>("FleetRegistry", "getMachine", [m.machineId]),
       read<bigint | number>("Attestation", "lastFreshAt", [m.machineId]),
       read<number>("Attestation", "firmwareVersion", [m.machineId]),
       read<bigint>("MachineWallet", "spentOnDay", [m.machineId, day]),
       read<bigint>("MachineWallet", "balanceOf", [m.machineId]),
+      read<bigint>("Attestation", "lastReleaseId", [m.machineId]),
     ]);
     const t = BigInt(last);
+    const stoppedByRecall = t > 0n && (await read<boolean>("ReleaseRegistry", "isBlockedByRecall", [relId]));
     return {
       machineId: m.machineId, label: m.label, kind: m.kind, deviceClass: m.deviceClass, shortCode: m.shortCode, status: m.status,
+      role: mc.registered ? (Number(mc.kind) === 1 ? "provider" : "consumer") : m.role ?? "consumer",
+      category: m.category ?? null, kemKeyBound: mc.registered && mc.kemKeyHash !== "0x" + "0".repeat(64),
+      lastReleaseId: t > 0n ? Number(relId) : null, stoppedByRecall,
       registered: mc.registered, revoked: mc.revoked, attestedFirmware: Number(fw) ? fmtV(Number(fw)) : null,
       lastAttestationAgeSec: t ? Number(now - t) : null, attestationFresh: t > 0n && t + fresh >= now,
       spentToday: Number(spent) / 1e6, dailyCap: Number(dep.params.dailyCap) / 1e6, balance: Number(bal) / 1e6, txs: m.txs.slice(-6),
@@ -84,7 +92,11 @@ async function buildState() {
   const releases = rels.map((r, i) => ({
     id: i, deviceClass: labels[String(r.deviceClass).toLowerCase()] ?? "other", version: fmtV(Number(r.version)), manifestHash: r.manifestHash,
     approvals: ["maker", "auditor", "operator"].filter((_, b) => (Number(r.approvalMask) >> b) & 1),
-    status: r.revoked ? "revoked" : r.approved ? "approved" : "pending",
+    status: r.recalled ? (Number(r.recallSeverity) === 2 ? "recalled" : "recalled (advisory)") : r.revoked ? "revoked" : r.approved ? "approved" : "pending",
+    recall: r.recalled || Number(r.recallMask) ? {
+      done: r.recalled, severity: Number(r.recallSeverity), reasonHash: r.recallReason, at: Number(r.recalledAt) || null,
+      votes: ["maker", "auditor", "operator"].filter((_, b) => (Number(r.recallMask) >> b) & 1),
+    } : null,
   })).reverse();
   const [agents, relayer, weak] = await Promise.all([
     Promise.all(AGENT_PORTS.map(agentStatus)),
@@ -93,7 +105,8 @@ async function buildState() {
   ]);
   return {
     network: { name: "QoreChain Diana testnet", evmChainId: 9800, explorer: "https://explore.qore.network" },
-    contracts: dep.contracts, deviceClasses: dep.deviceClasses, serviceProvider: dep.payees.chargingStation,
+    contracts: dep.contracts, deviceClasses: dep.deviceClasses, categories: dep.categories ?? {}, maker: dep.maker ?? null,
+    providers: machines.filter((m) => m.role === "provider"),
     blockTime: Number(now), relayer, agents: agents.filter(Boolean), machines, releases,
     lastApproved: Object.fromEntries(await Promise.all(Object.keys(dep.deviceClasses ?? {}).map(async (k) => {
       const v = Number(await read<number>("ReleaseRegistry", "lastApprovedVersion", [classHash(k)]));
@@ -104,6 +117,13 @@ async function buildState() {
     runs: recentRuns().slice(0, 10),
     busy,
   };
+}
+
+async function localProviders() {
+  const st = await Promise.all(AGENT_PORTS.map(async (port) => ({ port, s: await agentStatus(port) })));
+  return st
+    .filter((x) => x.s?.role === "provider" && x.s?.onChain?.registered && !x.s?.onChain?.revoked)
+    .map((x) => ({ port: x.port, machineId: String(x.s.machineId), label: String(x.s.machine), category: String(x.s.category), version: x.s.running?.version }));
 }
 
 // ---- http
@@ -139,6 +159,7 @@ createServer(async (req, res) => {
     if (req.method === "GET" && url === "/pending") return send(res, 200, loadMachines().filter((m) => m.status !== "registered"));
     if (req.method === "GET" && url === "/firmware/phone") return send(res, 200, phoneFirmware());
     if (req.method === "GET" && url === "/runs") return send(res, 200, recentRuns());
+    if (req.method === "GET" && url === "/providers") return send(res, 200, await localProviders());
     if (req.method === "GET" && url.startsWith("/machine/")) {
       const m = findMachine(url.slice(9));
       if (!m) return send(res, 404, { error: "unknown machine" });
@@ -147,6 +168,17 @@ createServer(async (req, res) => {
     }
     if (req.method !== "POST") return send(res, 404, { error: "not found" });
 
+    if (url === "/job") {
+      if (pub && limited(ip, 10, 60)) return send(res, 429, { error: "rate limited" });
+      const b = await body(req);
+      const prov = (await localProviders()).find((p) => p.machineId.toLowerCase() === String(b.providerId).toLowerCase());
+      if (!prov) return send(res, 404, { error: "provider is not running on this host" });
+      const r = await fetch(`http://127.0.0.1:${prov.port}/job`, {
+        method: "POST", headers: { "content-type": "application/json" },
+        body: JSON.stringify({ paymentId: b.paymentId, payload: b.payload }), signal: AbortSignal.timeout(180_000),
+      });
+      return send(res, r.status, await r.json());
+    }
     if (url === "/register-request") {
       if (pub && limited(ip, 5, 30)) return send(res, 429, { error: "rate limited" });
       const rec = checkRequest(await body(req));
@@ -178,6 +210,15 @@ createServer(async (req, res) => {
       needAdmin();
       const b = await body(req);
       return send(res, 200, await runDemo(`approve ${b.deviceClass} ${b.version}`, () => approveRelease(String(b.deviceClass), String(b.version), b.manifestHash as Hex)));
+    }
+    if (url === "/release/recall") {
+      needAdmin();
+      const b = await body(req);
+      const sev = Number(b.severity ?? 2);
+      if (sev !== 1 && sev !== 2) return send(res, 400, { error: "severity must be 1 (advisory) or 2 (stop payments)" });
+      const reason = String(b.reason ?? "").slice(0, 200);
+      if (!reason) return send(res, 400, { error: "reason required" });
+      return send(res, 200, await runDemo("recall release #" + b.releaseId, () => recallRelease(BigInt(b.releaseId), reason, sev as 1 | 2)));
     }
     const demo = url.match(/^\/demo\/([a-z-]+)$/)?.[1];
     if (demo) {

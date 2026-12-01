@@ -1,10 +1,9 @@
-// v2 setup on Diana: register the 3 role keys (ML-DSA-87 proof of possession) + lock roles, and fund the
+// v3 setup on Diana (after the Bront Devices ceremony registered + locked the role keys): fund the
 // DELIBERATELY WEAK ClassicalMachineWallet for the side-by-side demo. Idempotent.
 // Machines are registered later by the control service (maker credential + machine PoP).
 // Requires a scoped window: node dist/window.js scoped
 import { type Hex } from "viem";
-import * as E from "@bront/pq";
-import { keyHash, pubHex, sign } from "@bront/pq";
+import { keyHash } from "@bront/pq";
 import { publicClient, walletClient, json } from "./lib/chain.js";
 import { recordTx } from "./lib/deployments.js";
 import { loadDemoKeys, ROLE_NAMES } from "./lib/demo-keys.js";
@@ -26,15 +25,8 @@ async function send(step: string, name: Parameters<typeof at>[0], functionName: 
   return r;
 }
 
-const R = d.contracts.ReleaseRegistry;
-for (const [role, n] of ROLE_NAMES.entries()) {
-  const have = (await read("ReleaseRegistry", "roleKeyHash", [BigInt(role)])) as Hex;
-  if (have !== "0x" + "0".repeat(64)) { console.log(`  = ${n} key already registered`); continue; }
-  const msg = E.encodeRegisterRoleKey({ chainId: 9800n, verifyingContract: R }, { role, keyHash: keyHash(keys[n]) });
-  await send(`registerRoleKey ${n}`, "ReleaseRegistry", "registerRoleKey", [role, pubHex(keys[n]), sign(keys[n], msg)]);
-}
-if (!(await read("ReleaseRegistry", "rolesLocked"))) await send("lockRoles", "ReleaseRegistry", "lockRoles", []);
-else console.log("  = roles already locked");
+// Role keys are registered by the Bront Devices ceremony (scripts/dist/maker/ceremony.js), run before this.
+if (!(await read("ReleaseRegistry", "rolesLocked"))) throw new Error("run the maker ceremony first (node dist/maker/ceremony.js)");
 
 const weak = d.contracts.ClassicalMachineWallet!;
 const weakBal = (await read("fUSD", "balanceOf", [weak])) as bigint;

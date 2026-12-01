@@ -9,6 +9,8 @@ test("allowlist covers exactly the BRONT actions plus the weak-control withdraw"
   assert.deepEqual(Object.keys(ACTIONS).sort(), [
     "activateRelease", "approveRelease", "payService", "proposeRelease", "registerMachine",
     "requestChallenge", "revokeMachine", "revokeRelease", "setPolicy", "submitAttestation", "withdraw",
+    // v3
+    "recallRelease", "bindKemKey", "confirmDelivery", "reclaim", "machineWithdraw", "publishFix", "ackFix",
   ].concat(["approve", "deposit"]).sort());
 });
 
@@ -17,6 +19,9 @@ test("public callers may only submit a machine's own actions", async () => {
   await assert.rejects(submitIntent({ action: "revokeMachine", args: [] }, pub), (e: unknown) => e instanceof IntentError && e.status === 403);
   await assert.rejects(submitIntent({ action: "withdraw", args: [] }, pub), (e: unknown) => e instanceof IntentError && e.status === 403);
   await assert.rejects(submitIntent({ action: "approve", args: [] }, pub), (e: unknown) => e instanceof IntentError && e.status === 403);
+  await assert.rejects(submitIntent({ action: "recallRelease", args: [] }, pub), (e: unknown) => e instanceof IntentError && e.status === 403);
+  await assert.rejects(submitIntent({ action: "publishFix", args: [] }, pub), (e: unknown) => e instanceof IntentError && e.status === 403);
+  await assert.rejects(submitIntent({ action: "machineWithdraw", args: [] }, pub), (e: unknown) => e instanceof IntentError && e.status === 403);
 });
 
 test("public forced submissions share a capped hourly budget", () => {
@@ -34,10 +39,13 @@ test("args are coerced from JSON by ABI type", () => {
   const out = coerceArgs("proposeRelease", ["0x" + "11".repeat(32), "1003000", "0x" + "22".repeat(32)]);
   assert.equal(out[1], 1003000); // uint32 -> number
   const pay = coerceArgs("payService", [
-    "0x" + "11".repeat(32), "1003000", "0x" + "44".repeat(32), "0x" + "33".repeat(20), "5000000", "7", "1800000000", "0xaa", "0xbb",
+    "0x" + "11".repeat(32), "0x" + "55".repeat(32), "0x" + "66".repeat(32), "1003000", "0x" + "44".repeat(32), "5000000", "7", "1800000000", "0xaa", "0xbb",
   ]);
-  assert.equal(pay[1], 1003000); // uint32 version -> number
-  assert.equal(pay[4], 5000000n); // uint256 amount -> bigint
+  assert.equal(pay[3], 1003000); // uint32 version -> number
+  assert.equal(pay[5], 5000000n); // uint256 amount -> bigint
+  // aliased action: machineWithdraw -> MachineWallet.withdraw(bytes32,address,uint256,uint256,uint256,bytes,bytes)
+  const w = coerceArgs("machineWithdraw", ["0x" + "11".repeat(32), "0x" + "33".repeat(20), "10", "1", "2", "0xaa", "0xbb"]);
+  assert.equal(w[2], 10n);
 });
 
 test("wrong arg count or shape is a 400", () => {

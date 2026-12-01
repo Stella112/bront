@@ -204,3 +204,42 @@ Each scenario was started with its button on the Next.js dashboard (apps/web →
 | 7 | robot-1 buys 10 fUSD more | **reverted: OverDailyCap(45000000, 10000000, 50000000)** | `1F1B27F1E02EEE90103E4650A6F9D95BF49F87183CAA487EDF9BA7A6EEE0ECF4` |
 
 All 7 dashboard runs: allMatched = true.
+
+## v3 contracts (change orders 2-4) — CURRENT, deployed 2026-12-01
+
+Recall (9.1), trusted providers + escrow (9.2), FixChannel (9.3). Same deployer/relayer. Earlier deployments stay on-chain as history (v2 record: deployments/diana-v2.json).
+
+| Contract | Address |
+|---|---|
+| ReleaseRegistry | `0xf8b2555b1b60dda376e8c48d09cbb7e57666bd04` |
+| FleetRegistry | `0x0eb82a1b72961d9319b46611e36abe796eeaf81a` |
+| Attestation | `0xb4ee37ad032e409813ee754c1d2434f4fcfd79a9` |
+| MachineWallet | `0x7da336fb5636d271c426246ed12368ef35d6ed5d` |
+| fUSD | `0x97143B771D34ddb9130b807b135Ae675A5a963CA` |
+| ClassicalMachineWallet (DELIBERATELY WEAK control) | `0x6ea20e44887efef263fc7806a1d422a44c00f368` |
+| FixChannel | `0x979954a1329a53c95923a72389a10c366ecb35f5` |
+
+Params: challenge 600 blocks, freshness 1800 s, receipt window 150 blocks, daily cap 1 fUSD per consumer machine.
+
+### Bront Devices ceremony + first release (Bront Devices is a demo manufacturer run by the BRONT team, not a third-party company; one person, Maris, holds all three role key files)
+
+| Step | EVM tx hash |
+|---|---|
+| deploy ReleaseRegistry | `0x416a6bcdbae6fe482459808ac067652606a7d8c624d0e9f44f4303f04960901d` |
+| deploy FleetRegistry | `0x31928f74095b0d4cdf4dc12fa0b87de962e6684a97b5cdad16bb85737b7d6e3a` |
+| deploy Attestation | `0xd05bcc7167f86ae3374ac2c1560e193090b6667a7fb16b941aab08a134adfe7d` |
+| deploy MachineWallet | `0x1a332ae10b144b51e4b2af872c451034b0ca3928fa8c1d3e1c2de33a75f55279` |
+| deploy FixChannel | `0xd00fc7b09055d0a2038b82dde262674386db3ed375a4259e927e222993c4363c` |
+| deploy ClassicalMachineWallet | `0x3814c03d1b292e3d7509756551e62826209c68a78bcb125039c7b97b2a9adfda` |
+| Bront Devices ceremony: register maker ML-DSA-87 key (proof of possession) | `0x4006a8f7487c21f510ee65fb19b4a38182cea9743a5d9a75788a0367a28bd990` |
+| Bront Devices ceremony: register auditor ML-DSA-87 key (proof of possession) | `0x1864d9e1ee249f33c36bd26962b4c35e74c2d28553b5354b6797c2ff3bd8bcee` |
+| Bront Devices ceremony: register operator ML-DSA-87 key (proof of possession) | `0x0743fb268abbaaf8b7ec38ed49ae3370652d7a17425cf7f2ddbb3c387b2358b1` |
+| Bront Devices ceremony: lock roles | `0x7bed699d7bf1d4ecac1d506a1dc66a61255b330866c25ca500e592e31e32e70d` |
+| fund ClassicalMachineWallet 5 fUSD (weak control) | `0x1e0bbfab4ac80212e0779b6df9952cd021221b39cce8a17da615de5e57e5f68f` |
+| Bront Devices: propose Bront Node 2.0.0 | `0xc69de5271be6ab6245ba49958d84820c4c4aa834818e79ff1532a95eb2b9864f` |
+| Bront Devices: maker approves Bront Node 2.0.0 (ML-DSA-87) | `0xfa5b3e48d20a2db2cd04ab8554da689bde53f8d2af282c74c3632d4d5f1bba2e` |
+| Bront Devices: auditor approves Bront Node 2.0.0 (ML-DSA-87) | `0x8ccb7e51ad6363585ea0a890e912b14f96a534238cced2b281e23afcde34438b` |
+| Bront Devices: activate Bront Node 2.0.0 (2-of-3) | `0x684c20fed1a65f30a94424398843e357d5c6ef6a701217ea1fdf8a175b7dc36d` |
+
+Role key hashes: maker `0x6cdc2078e797beef32401dc73b8c6e86f5a2ebf1d0ad1752525404a977b9ac58`, auditor `0x76fb87594a60b4b03fb0b2a718038fd60e890a917891970192dce12021927816`, operator `0x332d0deaa36113891edd6a74a6eb32a07f9ef63bea2f9f42d7e4c78410cd8043`.
+Bront Node 2.0.0 manifest `0xef484df07e2cec1ed8916f71bfe0361cf6e3962a9b1b68912120ddb34106cb3d` approved BEFORE it was deployed to the VPS (docs/releases/2.0.0.md).

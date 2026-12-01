@@ -7,10 +7,16 @@ export interface Deployment {
   network: "qorechain-diana";
   evmChainId: 9800;
   relayer: { qor1: string; evm: Address };
-  contracts: { ReleaseRegistry: Address; FleetRegistry: Address; Attestation: Address; MachineWallet: Address; fUSD: Address; ClassicalMachineWallet?: Address };
+  version?: string; // "v3" from change orders 2-4
+  contracts: {
+    ReleaseRegistry: Address; FleetRegistry: Address; Attestation: Address; MachineWallet: Address; fUSD: Address;
+    ClassicalMachineWallet?: Address; FixChannel?: Address;
+  };
+  maker?: { name: string; label: string; custody: string; roles: Record<string, { keyHash: string; registerTx?: string }> };
   deviceClasses?: Record<string, string>; // label -> keccak256(label)
-  params: { challengeBlocks: number; freshnessSeconds: number; dailyCap: string };
-  payees: { chargingStation: Address };
+  params: { challengeBlocks: number; freshnessSeconds: number; dailyCap: string; receiptWindowBlocks?: number };
+  categories?: Record<string, string>; // label -> keccak256(label), e.g. COMPUTE
+  payees?: { chargingStation: Address }; // v1/v2 only (v3 pays provider MACHINES)
   keyHashes: Record<string, string>;
   machines: Record<string, string>; // name -> machineId
   txs: { step: string; hash: string; cosmosHash?: string }[]; // hash = EVM tx hash; cosmosHash = explorer hash

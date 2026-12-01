@@ -4,8 +4,8 @@ import { readFileSync, existsSync } from "node:fs";
 import { decodeFunctionData, keccak256, toBytes, type Address, type Hex } from "viem";
 import { deriveUnifiedAccount } from "@qorechain/sdk";
 import {
-  encodeApproveRelease, encodeMachinePoP, encodeRegisterMachine, encodeRevokeMachine, encodeSetPolicy,
-  keyHash, pubHex, sign, verify, type PQKey,
+  encodeApproveRelease, encodeMachinePoP, encodeRecallRelease, encodeRegisterMachine, encodeRevokeMachine, encodeSetPolicy,
+  category, keyHash, pubHex, sign, verify, KIND, type PQKey,
 } from "@bront/pq";
 import { ABI, loadDemoKeys, loadEnv, publicClient } from "@bront/scripts";
 import { intent, type RelayerResult } from "./relayer-client.js";
@@ -14,7 +14,10 @@ import { findMachine, upsertMachine, type MachineRecord } from "./store.js";
 
 const keys = loadDemoKeys();
 const ROLE = { maker: 0, auditor: 1, operator: 2 } as const;
-const FUNDING = { agent: 5_000_000n, phone: 1_000_000n }; // fUSD (6 decimals)
+const FUNDING = { agent: 5_000_000n, phone: 1_000_000n }; // fUSD (6 decimals), consumers only
+export const CATEGORIES = ["COMPUTE", "CHARGING", "MAPS", "REPAIR"] as const;
+/** consumer machines may buy these (operator policy) */
+const CONSUMER_POLICY = [category("COMPUTE")];
 
 export interface Step { title: string; expected?: { status: string; error?: string }; ok?: boolean; status?: string; error?: string; errorArgs?: unknown[]; evmHash?: string; cosmosHash?: string; explorerUrl?: string; note?: string }
 const step = (title: string, r: RelayerResult, expected?: Step["expected"]): Step => ({
@@ -32,6 +35,9 @@ export function checkRequest(b: any): MachineRecord {
   if (!/^0x[0-9a-fA-F]{64}$/.test(b?.machineId ?? "")) throw new Error("machineId must be bytes32 hex");
   if (!["agent", "phone"].includes(b.kind)) throw new Error("kind must be agent|phone");
   if (!["bront-edge-node", "bront-phone-web"].includes(b.deviceClass)) throw new Error("unknown device class");
+  const role = (b.role ?? "consumer") as "consumer" | "provider";
+  if (!["consumer", "provider"].includes(role)) throw new Error("role must be consumer|provider");
+  if (role === "provider" && !(CATEGORIES as readonly string[]).includes(b.category)) throw new Error("provider category must be one of " + CATEGORIES.join(", "));
   const pubkey = b.pubkey as Hex;
   if (!/^0x[0-9a-fA-F]+$/.test(pubkey) || pubkey.length !== 2 + 2592 * 2) throw new Error("pubkey must be a 2592-byte ML-DSA-87 key");
   const kh = keccak256(pubkey);
@@ -40,6 +46,7 @@ export function checkRequest(b: any): MachineRecord {
   if (!verify(pubkey, pop, b.popSig)) throw new Error("proof of possession does not verify (ML-DSA-87)");
   return {
     machineId: b.machineId, label: String(b.label ?? b.kind).slice(0, 40), kind: b.kind, deviceClass: b.deviceClass,
+    role, category: role === "provider" ? b.category : undefined,
     keyHash: kh, pubkey, popSig: b.popSig, status: "pending", createdAt: new Date().toISOString(), shortCode: shortCode(b.machineId), txs: [],
   };
 }
@@ -53,19 +60,25 @@ export async function approveRegistration(machineId: string): Promise<MachineRec
   if (!onChain.registered) {
     const nonce = await freshNonce("FleetRegistry", keyHash(keys.maker));
     const dl = await deadline();
-    const msg = encodeRegisterMachine(domain("FleetRegistry"), { machineId: rec.machineId, deviceClass: classHash(rec.deviceClass), machineKeyHash: rec.keyHash, nonce, deadline: dl });
-    const r = record("maker registers machine (ML-DSA-87 credential + machine PoP)", await intent("registerMachine", [
-      rec.machineId, classHash(rec.deviceClass), rec.pubkey, pubHex(keys.maker), sign(keys.maker, msg), rec.popSig, nonce, dl,
+    const provider = rec.role === "provider";
+    const kind = provider ? KIND.PROVIDER : KIND.CONSUMER;
+    const serviceCategory = provider ? category(rec.category!) : (("0x" + "0".repeat(64)) as Hex);
+    const msg = encodeRegisterMachine(domain("FleetRegistry"), {
+      machineId: rec.machineId, deviceClass: classHash(rec.deviceClass), machineKeyHash: rec.keyHash, kind, serviceCategory, nonce, deadline: dl,
+    });
+    const what = provider ? rec.category + " provider" : "consumer";
+    const r = record("Bront Devices (maker) registers the machine as " + what + " (ML-DSA-87 credential + machine PoP)", await intent("registerMachine", [
+      rec.machineId, classHash(rec.deviceClass), kind, serviceCategory, rec.pubkey, pubHex(keys.maker), sign(keys.maker, msg), rec.popSig, nonce, dl,
     ]));
     if (r.status !== "success") { rec.status = "failed"; upsertMachine(rec); return rec; }
   }
-  const payee = dep.payees.chargingStation as Address;
-  if (!(await read<boolean>("MachineWallet", "isApprovedPayee", [rec.machineId, payee]))) {
+  if (rec.role === "provider") { rec.status = "registered"; upsertMachine(rec); return rec; } // providers earn; no spending policy
+  if (!(await read<boolean>("MachineWallet", "isCategoryAllowed", [rec.machineId, CONSUMER_POLICY[0]]))) {
     const nonce = await freshNonce("MachineWallet", keyHash(keys.operator));
     const dl = await deadline();
     const cap = BigInt(dep.params.dailyCap);
-    const msg = encodeSetPolicy(domain("MachineWallet"), { machineId: rec.machineId, dailyCap: cap, payees: [payee], nonce, deadline: dl });
-    record("operator sets spending policy (ML-DSA-87)", await intent("setPolicy", [rec.machineId, cap, [payee], pubHex(keys.operator), nonce, dl, sign(keys.operator, msg)]));
+    const msg = encodeSetPolicy(domain("MachineWallet"), { machineId: rec.machineId, dailyCap: cap, categories: CONSUMER_POLICY, nonce, deadline: dl });
+    record("operator sets spending policy: COMPUTE, daily cap (ML-DSA-87)", await intent("setPolicy", [rec.machineId, cap, CONSUMER_POLICY, pubHex(keys.operator), nonce, dl, sign(keys.operator, msg)]));
   }
   if ((await read<bigint>("MachineWallet", "balanceOf", [rec.machineId])) === 0n) {
     const amount = FUNDING[rec.kind];
@@ -106,6 +119,21 @@ export async function approveRelease(deviceClassLabel: string, versionStr: strin
     steps.push(step(`${role} approves (ML-DSA-87)`, await intent("approveRelease", await signApproval(keys[role], ROLE[role], rel))));
   }
   steps.push(step(`activate ${fmtV(version)} (2-of-3 quorum)`, await intent("activateRelease", [rel.releaseId])));
+  return steps;
+}
+
+// ------------------------------------------------------------------ recall (9.1): 2 distinct roles, same reason + severity
+export async function recallRelease(releaseId: bigint, reason: string, severity: 1 | 2, roles: ("maker" | "auditor" | "operator")[] = ["maker", "auditor"]): Promise<Step[]> {
+  const reasonHash = keccak256(toBytes(reason));
+  const steps: Step[] = [];
+  for (const role of roles) {
+    const k = keys[role];
+    const nonce = await freshNonce("ReleaseRegistry", keyHash(k));
+    const dl = await deadline();
+    const msg = encodeRecallRelease(domain("ReleaseRegistry"), { releaseId, reasonHash, severity, role: ROLE[role], nonce, deadline: dl });
+    steps.push(step(role + " signs the recall of release #" + releaseId + " (severity " + severity + ", ML-DSA-87)",
+      await intent("recallRelease", [releaseId, reasonHash, severity, ROLE[role], pubHex(k), nonce, dl, sign(k, msg)])));
+  }
   return steps;
 }
 
@@ -169,14 +197,15 @@ export async function demoClassical(): Promise<Step[]> {
   const amt = weakBal < 250_000n ? weakBal : 250_000n;
   if (amt > 0n) steps.push(step(`stolen classical key drains the WEAK control wallet (${Number(amt) / 1e6} fUSD to attacker)`, await intent("withdraw", [to, amt]), { status: "success" }));
   else steps.push({ title: "weak control wallet already empty", ok: true, note: "drained in earlier runs" });
-  // same key vs BRONT: forge the operator's signature to add the attacker as payee
-  const agent = (await import("./store.js")).loadMachines().find((m) => m.kind === "agent" && m.status === "registered");
+  // same key vs BRONT: forge the operator's signature to lift the machine's cap and open every category
+  const agent = (await import("./store.js")).loadMachines().find((m) => m.kind === "agent" && m.status === "registered" && m.role !== "provider");
   if (!agent) return [...steps, { title: "no BRONT machine registered yet", ok: false }];
   const nonce = await freshNonce("MachineWallet", keyHash(keys.attacker));
   const dl = await deadline();
-  const msg = encodeSetPolicy(domain("MachineWallet"), { machineId: agent.machineId, dailyCap: 10n ** 12n, payees: [to], nonce, deadline: dl });
-  steps.push(step("same stolen key tries to add itself as payee on BRONT (forged operator signature)",
-    await intent("setPolicy", [agent.machineId, 10n ** 12n, [to], pubHex(keys.operator), nonce, dl, sign(keys.attacker, msg)], true), { status: "reverted", error: "InvalidPQSignature" }));
+  const all = CATEGORIES.map((c) => category(c));
+  const msg = encodeSetPolicy(domain("MachineWallet"), { machineId: agent.machineId, dailyCap: 10n ** 12n, categories: all, nonce, deadline: dl });
+  steps.push(step("same stolen key tries to rewrite the machine's spending policy on BRONT (forged operator signature)",
+    await intent("setPolicy", [agent.machineId, 10n ** 12n, all, pubHex(keys.operator), nonce, dl, sign(keys.attacker, msg)], true), { status: "reverted", error: "InvalidPQSignature" }));
   return steps;
 }
 

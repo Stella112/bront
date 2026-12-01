@@ -14,6 +14,7 @@ export const ABI = {
   MachineWallet: abiOf("MachineWallet"),
   fUSD: erc20Abi as Abi,
   ClassicalMachineWallet: abiOf("ClassicalMachineWallet"),
+  FixChannel: abiOf("FixChannel"),
 };
 
 export type ContractName = keyof typeof ABI;
