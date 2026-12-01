@@ -354,6 +354,38 @@
   },
   {
     "era": "v3",
+    "feature": "release",
+    "what": "Bront Devices: propose Bront Node 2.3.0",
+    "evmHash": "0x013e190c463243d1efcfb2f172af167e45b04f6563efc0e9565300493ec36012",
+    "expect": "success",
+    "source": "deployments/diana.json"
+  },
+  {
+    "era": "v3",
+    "feature": "release",
+    "what": "Bront Devices: maker approves Bront Node 2.3.0 (ML-DSA-87)",
+    "evmHash": "0x555f1e1d8c15db04285422aa1bf4623cfecf732a4761d0b7c7df014626fc4e8c",
+    "expect": "success",
+    "source": "deployments/diana.json"
+  },
+  {
+    "era": "v3",
+    "feature": "release",
+    "what": "Bront Devices: auditor approves Bront Node 2.3.0 (ML-DSA-87)",
+    "evmHash": "0x12917b2ca71282d83f6902f02b1c0fba59e18c3a07c1f88b5387a7f6e1da41e7",
+    "expect": "success",
+    "source": "deployments/diana.json"
+  },
+  {
+    "era": "v3",
+    "feature": "release",
+    "what": "Bront Devices: activate Bront Node 2.3.0 (2-of-3)",
+    "evmHash": "0xd9a499bf26364d8e7a2d566e132f8b9b62bc30dd2cbc608ca18dd0389b6f5c95",
+    "expect": "success",
+    "source": "deployments/diana.json"
+  },
+  {
+    "era": "v3",
     "feature": "payment",
     "what": "policy demo, step agent-overspend — agent tries to spend over its per-payment maximum",
     "evmHash": "0xf73bddd0af9b21c858cc8b5514860c0320e840736c591a0dfb602457480fa636",
@@ -1027,6 +1059,204 @@
     "error": "authenticator not permitted",
     "source": "evidence/spending-rules.json",
     "explorerUrl": "https://explore.qore.network/tx/5EA8E6AECBD4DD976F812CB1F505B6734FBE62EDBA8C02F113D683BFF55996C8"
+  },
+  {
+    "era": "v4",
+    "feature": "rollup",
+    "what": "bront-1: createRollup bront-1 (custom profile = optimistic settlement, qledger-v1, based sequencing, stake 10,000 QOR)",
+    "evmHash": "",
+    "cosmosHash": "60E0E18B8B10BF643B3755D33809547836F7B1AF11B6DD743B84D001C896F10D",
+    "lane": "native",
+    "expect": "success",
+    "source": "evidence/rollup.json",
+    "explorerUrl": "https://explore.qore.network/tx/60E0E18B8B10BF643B3755D33809547836F7B1AF11B6DD743B84D001C896F10D"
+  },
+  {
+    "era": "v4",
+    "feature": "rollup",
+    "what": "bront-1: bond the submitter (1,000 QOR)",
+    "evmHash": "",
+    "cosmosHash": "501801E0FD1208F315FEC8389599C3EE18D14044D92AC5FF934BEB53A579C254",
+    "lane": "native",
+    "expect": "success",
+    "source": "evidence/rollup.json",
+    "explorerUrl": "https://explore.qore.network/tx/501801E0FD1208F315FEC8389599C3EE18D14044D92AC5FF934BEB53A579C254"
+  },
+  {
+    "era": "v4",
+    "feature": "rollup",
+    "what": "bront-1 spike R3: deposit 2 QOR into rollup account A",
+    "evmHash": "",
+    "cosmosHash": "5EE962D587F8B03722B1591CEBFA90A71CE5CA6CE13B264752EA3348ED5ADEC5",
+    "lane": "native",
+    "expect": "success",
+    "source": "evidence/rollup.json",
+    "explorerUrl": "https://explore.qore.network/tx/5EE962D587F8B03722B1591CEBFA90A71CE5CA6CE13B264752EA3348ED5ADEC5"
+  },
+  {
+    "era": "v4",
+    "feature": "rollup",
+    "what": "bront-1 spike R3: PAY: A pays B 0.1 QOR (qledger transfer, ML-DSA-44 signed)",
+    "evmHash": "",
+    "cosmosHash": "F98C192490611E95D667520A4C863D932A9F17EB0774756D372DF55CE074F7CC",
+    "lane": "native",
+    "expect": "success",
+    "source": "evidence/rollup.json",
+    "explorerUrl": "https://explore.qore.network/tx/F98C192490611E95D667520A4C863D932A9F17EB0774756D372DF55CE074F7CC"
+  },
+  {
+    "era": "v4",
+    "feature": "rollup",
+    "what": "bront-1 spike R3: CHECKIN record posted as non-ledger inbox data",
+    "evmHash": "",
+    "cosmosHash": "C33E55C95E50795656B1591D483A42A94FA0E89AF36835843BF7183CCAC60401",
+    "lane": "native",
+    "expect": "success",
+    "source": "evidence/rollup.json",
+    "explorerUrl": "https://explore.qore.network/tx/C33E55C95E50795656B1591D483A42A94FA0E89AF36835843BF7183CCAC60401"
+  },
+  {
+    "era": "v4",
+    "feature": "rollup",
+    "what": "bront-1 spike R3: B withdraws 0.05 QOR to QoreChain",
+    "evmHash": "",
+    "cosmosHash": "AE4EB86AE87D6085B56B56FEA78426481FD84A68E17D3B626736F8DE2560DCE2",
+    "lane": "native",
+    "expect": "success",
+    "source": "evidence/rollup.json",
+    "explorerUrl": "https://explore.qore.network/tx/AE4EB86AE87D6085B56B56FEA78426481FD84A68E17D3B626736F8DE2560DCE2"
+  },
+  {
+    "era": "v4",
+    "feature": "rollup",
+    "what": "bront-1 spike R3: batch 0: 4 inbox entries, anchor signed with ML-DSA-87",
+    "evmHash": "",
+    "cosmosHash": "862DC586720C646AC963B935F72F26237D4B217C4D54FBC2EF2FB5687CAD0A0B",
+    "lane": "native",
+    "expect": "success",
+    "source": "evidence/rollup.json",
+    "explorerUrl": "https://explore.qore.network/tx/862DC586720C646AC963B935F72F26237D4B217C4D54FBC2EF2FB5687CAD0A0B"
+  },
+  {
+    "era": "v4",
+    "feature": "rollup",
+    "what": "bront-1 withdrawal #0 from batch 0 paid on QoreChain (Merkle proof vs the batch withdrawals root, after the challenge window)",
+    "evmHash": "",
+    "cosmosHash": "23EDE0F42B4D683EB936E1436E33291DB91C9128FB29E3168487C7678078466F",
+    "lane": "native",
+    "expect": "success",
+    "source": "evidence/rollup.json",
+    "explorerUrl": "https://explore.qore.network/tx/23EDE0F42B4D683EB936E1436E33291DB91C9128FB29E3168487C7678078466F"
+  },
+  {
+    "era": "v4",
+    "feature": "rollup",
+    "what": "bront-1 batch 1 anchored (ML-DSA-87 anchor signature), 8 inbox entries",
+    "evmHash": "",
+    "cosmosHash": "82B2C4D64B766647799C3C0FDFAD01FC66080A390312365902DB72F35C782C57",
+    "lane": "native",
+    "expect": "success",
+    "source": "evidence/rollup.json",
+    "explorerUrl": "https://explore.qore.network/tx/82B2C4D64B766647799C3C0FDFAD01FC66080A390312365902DB72F35C782C57"
+  },
+  {
+    "era": "v4",
+    "feature": "rollup",
+    "what": "bront-1 BIND (batch 1)",
+    "evmHash": "",
+    "cosmosHash": "58EB5A8660329BD01ED85C2492389AA15D1D312117C00305A7FF81E8F2543E58",
+    "lane": "native",
+    "expect": "success",
+    "source": "evidence/rollup.json",
+    "explorerUrl": "https://explore.qore.network/tx/58EB5A8660329BD01ED85C2492389AA15D1D312117C00305A7FF81E8F2543E58"
+  },
+  {
+    "era": "v4",
+    "feature": "rollup",
+    "what": "bront-1 CHECKIN (batch 1)",
+    "evmHash": "",
+    "cosmosHash": "44DC53F52992321FCC2D1F81E77AA33F7EBC87463390AC179E83D6622346B976",
+    "lane": "native",
+    "expect": "success",
+    "source": "evidence/rollup.json",
+    "explorerUrl": "https://explore.qore.network/tx/44DC53F52992321FCC2D1F81E77AA33F7EBC87463390AC179E83D6622346B976"
+  },
+  {
+    "era": "v4",
+    "feature": "rollup",
+    "what": "bront-1 BIND (batch 1)",
+    "evmHash": "",
+    "cosmosHash": "1A21CE54AE6EC28818F6FD8BD9FA3E5D499A54BEF9D9356E0E73B945CB784282",
+    "lane": "native",
+    "expect": "success",
+    "source": "evidence/rollup.json",
+    "explorerUrl": "https://explore.qore.network/tx/1A21CE54AE6EC28818F6FD8BD9FA3E5D499A54BEF9D9356E0E73B945CB784282"
+  },
+  {
+    "era": "v4",
+    "feature": "rollup",
+    "what": "bront-1 DEPOSIT (batch 1) 2000000 uqor",
+    "evmHash": "",
+    "cosmosHash": "0E0AD175F718C6CD8D273CBEBE48717247D84481A2E00B30728FE6240ACFE41A",
+    "lane": "native",
+    "expect": "success",
+    "source": "evidence/rollup.json",
+    "explorerUrl": "https://explore.qore.network/tx/0E0AD175F718C6CD8D273CBEBE48717247D84481A2E00B30728FE6240ACFE41A"
+  },
+  {
+    "era": "v4",
+    "feature": "rollup",
+    "what": "bront-1 CHECKIN (batch 1)",
+    "evmHash": "",
+    "cosmosHash": "3651C80DD60B4D54C164F7D9FE4FF28B6C498B08AD6B7C876A99284B2D0B14C0",
+    "lane": "native",
+    "expect": "success",
+    "source": "evidence/rollup.json",
+    "explorerUrl": "https://explore.qore.network/tx/3651C80DD60B4D54C164F7D9FE4FF28B6C498B08AD6B7C876A99284B2D0B14C0"
+  },
+  {
+    "era": "v4",
+    "feature": "rollup",
+    "what": "bront-1 PAY (batch 1) 1000 uqor",
+    "evmHash": "",
+    "cosmosHash": "5FF617B716983CD4408180283102CAD4402E808CE6B343FFFA19F6DF064CA8F7",
+    "lane": "native",
+    "expect": "success",
+    "source": "evidence/rollup.json",
+    "explorerUrl": "https://explore.qore.network/tx/5FF617B716983CD4408180283102CAD4402E808CE6B343FFFA19F6DF064CA8F7"
+  },
+  {
+    "era": "v4",
+    "feature": "rollup",
+    "what": "bront-1 PAY (batch 1) 1000 uqor",
+    "evmHash": "",
+    "cosmosHash": "8DD646635FC0FA31A26C28449169A645125B551CE961730B1FA5D3EE9FCA2EFC",
+    "lane": "native",
+    "expect": "success",
+    "source": "evidence/rollup.json",
+    "explorerUrl": "https://explore.qore.network/tx/8DD646635FC0FA31A26C28449169A645125B551CE961730B1FA5D3EE9FCA2EFC"
+  },
+  {
+    "era": "v4",
+    "feature": "rollup",
+    "what": "bront-1 PAY (batch 1) 1000 uqor",
+    "evmHash": "",
+    "cosmosHash": "C12FF3D091EEC0D7388E213A00BF9589AEEF82D23B68FDC59001EF840DF304C8",
+    "lane": "native",
+    "expect": "success",
+    "source": "evidence/rollup.json",
+    "explorerUrl": "https://explore.qore.network/tx/C12FF3D091EEC0D7388E213A00BF9589AEEF82D23B68FDC59001EF840DF304C8"
+  },
+  {
+    "era": "v4",
+    "feature": "rollup",
+    "what": "bront-1 WITHDRAW (pending batch) 3000 uqor",
+    "evmHash": "",
+    "cosmosHash": "B36B7F3CF7BC8161D8280BE7365747349E1A91F30F4749FE81458CA26390800B",
+    "lane": "native",
+    "expect": "success",
+    "source": "evidence/rollup.json",
+    "explorerUrl": "https://explore.qore.network/tx/B36B7F3CF7BC8161D8280BE7365747349E1A91F30F4749FE81458CA26390800B"
   },
   {
     "era": "v2",

@@ -79,11 +79,14 @@ for (const f of readdirSync(evDir).filter((f) => /^fix-.*\.json$/.test(f))) {
 }
 
 // 2b) native-lane claims (spending rules): Cosmos tx hashes, no EVM receipt
-const sr = repoPath("evidence/spending-rules.json");
-if (existsSync(sr)) for (const c of JSON.parse(readFileSync(sr, "utf8")).claims) {
-  if (seen.has(c.cosmosHash)) continue;
-  seen.add(c.cosmosHash);
-  claims.push({ era: "v4", feature: "spending-rules", what: c.what, evmHash: "", cosmosHash: c.cosmosHash, lane: "native", expect: c.expect, error: c.reason, source: "evidence/spending-rules.json", explorerUrl: `https://explore.qore.network/tx/${c.cosmosHash}` });
+for (const [file, feature] of [["spending-rules.json", "spending-rules"], ["rollup.json", "rollup"]] as const) {
+  const f = repoPath(`evidence/${file}`);
+  if (!existsSync(f)) continue;
+  for (const c of JSON.parse(readFileSync(f, "utf8")).claims) {
+    if (!c.cosmosHash || seen.has(c.cosmosHash)) continue;
+    seen.add(c.cosmosHash);
+    claims.push({ era: "v4", feature, what: c.what, evmHash: "", cosmosHash: c.cosmosHash, lane: "native", expect: c.expect, error: c.reason, source: `evidence/${file}`, explorerUrl: `https://explore.qore.network/tx/${c.cosmosHash}` });
+  }
 }
 
 // 3) earlier refusals (v2 contracts)

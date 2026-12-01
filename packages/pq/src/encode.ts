@@ -34,6 +34,12 @@ export const TYPES = {
   PublishFix:
     "PublishFix(uint256 recalledReleaseId,uint256 fixedReleaseId,bytes32 envelopeHash,bytes32 recipientsHash,uint32 recipientCount,string vaultUri,uint8 role,uint256 nonce,uint256 deadline)",
   AckFix: "AckFix(bytes32 machineId,bytes32 fixId,bytes32 installedManifestHash,uint256 nonce,uint256 deadline)",
+  /** OFF-CHAIN (bront-1): a machine binds its rollup (qledger) account to its BRONT ML-DSA-87 identity. */
+  RollupAccount: "RollupAccount(bytes32 machineId,bytes32 accountId)",
+  /** OFF-CHAIN (bront-1): a machine's health check-in, posted to the rollup inbox (no balance change). */
+  Checkin: "Checkin(bytes32 machineId,uint256 releaseId,bytes32 manifestHash,bytes32 challengeRef,uint256 timestamp)",
+  /** OFF-CHAIN (bront-1): the watchtower's signed verdict on one batch. */
+  WatchVerdict: "WatchVerdict(uint256 batchIndex,bytes32 stateRoot,bool rootOk,uint32 checkedPays,uint32 violations)",
   /** OFF-CHAIN: the maker's ML-DSA-87 signature over a sealed fix envelope (checked by machines before opening). */
   FixEnvelope: "FixEnvelope(bytes32 envelopeHash,uint256 fixedReleaseId,bytes32 fixedManifestHash)",
 } as const;
@@ -246,3 +252,21 @@ export const encodeFixEnvelope = (d: Domain, p: { envelopeHash: Hex; fixedReleas
 
 /** QoreSeal context for BRONT fix bundles (HKDF info binds chain + purpose). */
 export const FIX_SEAL = { chainId: "qorechain-diana", purpose: "bront-fix-v1" } as const;
+
+/** bront-1 off-chain messages use this domain: chain 9800, verifyingContract = 0 (no EVM contract checks them). */
+export const ROLLUP_DOMAIN: Domain = { chainId: 9800n, verifyingContract: "0x0000000000000000000000000000000000000000" };
+
+export const encodeRollupAccount = (p: { machineId: Hex; accountId: Hex }): Hex =>
+  encodeAbiParameters([...head, { type: "bytes32" }, { type: "bytes32" }], [...h(ROLLUP_DOMAIN, "RollupAccount"), p.machineId, p.accountId]);
+
+export const encodeCheckin = (p: { machineId: Hex; releaseId: bigint; manifestHash: Hex; challengeRef: Hex; timestamp: bigint }): Hex =>
+  encodeAbiParameters(
+    [...head, { type: "bytes32" }, { type: "uint256" }, { type: "bytes32" }, { type: "bytes32" }, { type: "uint256" }],
+    [...h(ROLLUP_DOMAIN, "Checkin"), p.machineId, p.releaseId, p.manifestHash, p.challengeRef, p.timestamp],
+  );
+
+export const encodeWatchVerdict = (p: { batchIndex: bigint; stateRoot: Hex; rootOk: boolean; checkedPays: number; violations: number }): Hex =>
+  encodeAbiParameters(
+    [...head, { type: "uint256" }, { type: "bytes32" }, { type: "bool" }, { type: "uint32" }, { type: "uint32" }],
+    [...h(ROLLUP_DOMAIN, "WatchVerdict"), p.batchIndex, p.stateRoot, p.rootOk, p.checkedPays, p.violations],
+  );

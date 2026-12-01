@@ -38,13 +38,18 @@ for r in maker auditor operator; do
   ssh $SSHO "$HOST" "test -f $DEST/keys/maker/$r.seed" || { ssh $SSHO "$HOST" "mkdir -p $DEST/keys/maker && chmod 700 $DEST/keys/maker"; scp $SSHO -q "keys/maker/$r.seed" "$HOST:$DEST/keys/maker/$r.seed"; ssh $SSHO "$HOST" "chmod 600 $DEST/keys/maker/$r.seed"; echo "   Bront Devices $r key copied"; }
 done
 [ -f keys/relayer-funding.ed25519 ] && { ssh $SSHO "$HOST" "test -f $DEST/keys/relayer-funding.ed25519" || { scp $SSHO -q keys/relayer-funding.ed25519 "$HOST:$DEST/keys/relayer-funding.ed25519"; ssh $SSHO "$HOST" "chmod 600 $DEST/keys/relayer-funding.ed25519"; echo "   rule-bound funding key copied"; }; }
+# bront-1 rollup (change order 11): operator + watchtower demo accounts, and the spike R3 state (batch 0's ledger)
+for f in keys/rollup/operator.json keys/rollup/watchtower.json keys/rollup/watchtower-verdict.seed apps/rollup/data/bront1-state.json; do
+  [ -f "$f" ] || continue
+  ssh $SSHO "$HOST" "test -f $DEST/$f" || { ssh $SSHO "$HOST" "mkdir -p $DEST/$(dirname $f) && chmod 700 $DEST/$(dirname $f)"; scp $SSHO -q "$f" "$HOST:$DEST/$f"; ssh $SSHO "$HOST" "chmod 600 $DEST/$f"; echo "   $f copied"; }
+done
 ssh $SSHO "$HOST" "test -f $DEST/apps/control/control.env" || ssh $SSHO "$HOST" "umask 077; echo CONTROL_ADMIN_TOKEN=\$(openssl rand -hex 24) > $DEST/apps/control/control.env; echo '   control admin token generated (read it on the VPS: $DEST/apps/control/control.env)'"
 
 echo "==> install + build on the VPS"
 ssh $SSHO "$HOST" "rm -rf $DEST/apps/sim"   # removed from the repo (change order 8.1); tar never deletes stale dirs
 ssh $SSHO "$HOST" "cd $DEST && pnpm install --frozen-lockfile --reporter=silent \
   && pnpm -C packages/pq build && pnpm -C scripts build && pnpm -C apps/relayer build \
-  && pnpm -C apps/control build $( [ $AGENTS = 1 ] && echo '&& pnpm -C apps/agent build' ) $( [ $WEB = 1 ] && echo '&& NEXT_PUBLIC_CONTROL_URL=/api/control NEXT_PUBLIC_RELAYER_URL=/api/relayer pnpm -C apps/web build' )"
+  && pnpm -C apps/control build && pnpm -C apps/rollup build $( [ $AGENTS = 1 ] && echo '&& pnpm -C apps/agent build' ) $( [ $WEB = 1 ] && echo '&& NEXT_PUBLIC_CONTROL_URL=/api/control NEXT_PUBLIC_RELAYER_URL=/api/relayer pnpm -C apps/web build' )"
 
 echo "==> agent identities (ML-DSA-87 keys generated on the VPS; only public data printed)"
 ssh $SSHO "$HOST" "cd $DEST && node apps/agent/dist/src/agent.js init agent-1 8811 && node apps/agent/dist/src/agent.js init agent-2 8812"
@@ -54,8 +59,8 @@ ssh $SSHO "$HOST" "cd $DEST/apps/agent/env && { grep -q '^AGENT_ROLE=' agent-1.e
 
 echo "==> systemd"
 ssh $SSHO "$HOST" "cp $DEST/scripts/vps/systemd/* /etc/systemd/system/ && systemctl daemon-reload \
-  && systemctl enable --now bront-relayer bront-control bront-window-renew.timer \
-  && systemctl restart bront-relayer bront-control \
+  && systemctl enable --now bront-relayer bront-control bront-window-renew.timer bront-rollup-gateway bront-rollup-watchtower \
+  && systemctl restart bront-relayer bront-control bront-rollup-gateway bront-rollup-watchtower \
   && systemctl enable bront-agent@agent-1 bront-agent@agent-2 $( [ $AGENTS = 1 ] && echo '&& systemctl restart bront-agent@agent-1 bront-agent@agent-2' ) \
   $( [ $WEB = 1 ] && echo '&& systemctl enable bront-web && systemctl restart bront-web' )"
 

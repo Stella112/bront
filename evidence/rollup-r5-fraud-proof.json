@@ -1,0 +1,11 @@
+{
+  "batch": 1,
+  "entries": 8,
+  "proofBytes": 31054,
+  "chainRoot": "adccc79a692a45e7a148f2044a8a3e63c1fbbc789b89f1d894b565becbe73b38",
+  "honestRoot": "adccc79a692a45e7a148f2044a8a3e63c1fbbc789b89f1d894b565becbe73b38",
+  "honestMatchesChain": true,
+  "fraudOnRealRoot": false,
+  "fraudOnWrongRoot": true,
+  "note": "checkQledgerFraud decides a proof as the chain does: true = the published root is wrong (challenge succeeds)"
+}

@@ -219,6 +219,22 @@
     {
       "step": "journal demo: TrustJournal.revokeMachine -> EVM revocation + Native journal receipt in one tx",
       "hash": "0x2f5b0a343187d3b8b75164045866507a90c6e21a6c927fa650b396c48623a591"
+    },
+    {
+      "step": "Bront Devices: propose Bront Node 2.3.0",
+      "hash": "0x013e190c463243d1efcfb2f172af167e45b04f6563efc0e9565300493ec36012"
+    },
+    {
+      "step": "Bront Devices: maker approves Bront Node 2.3.0 (ML-DSA-87)",
+      "hash": "0x555f1e1d8c15db04285422aa1bf4623cfecf732a4761d0b7c7df014626fc4e8c"
+    },
+    {
+      "step": "Bront Devices: auditor approves Bront Node 2.3.0 (ML-DSA-87)",
+      "hash": "0x12917b2ca71282d83f6902f02b1c0fba59e18c3a07c1f88b5387a7f6e1da41e7"
+    },
+    {
+      "step": "Bront Devices: activate Bront Node 2.3.0 (2-of-3)",
+      "hash": "0xd9a499bf26364d8e7a2d566e132f8b9b62bc30dd2cbc608ca18dd0389b6f5c95"
     }
   ],
   "maker": {

@@ -43,3 +43,4 @@ apps/agent/data/
 apps/control/data/
 release-artifacts/
 apps/agent/build-test/
+apps/rollup/data/

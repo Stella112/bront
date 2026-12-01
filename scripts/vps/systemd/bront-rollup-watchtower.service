@@ -1,0 +1,13 @@
+[Unit]
+Description=BRONT bront-1 watchtower (re-executes every batch, checks trust rules, signs verdicts, files fraud proofs)
+After=network-online.target bront-rollup-gateway.service
+
+[Service]
+WorkingDirectory=/opt/bront
+Environment=NODE_ENV=production
+ExecStart=/usr/bin/node apps/rollup/dist/src/watchtower.js
+Restart=always
+RestartSec=15
+
+[Install]
+WantedBy=multi-user.target

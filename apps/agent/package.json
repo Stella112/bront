@@ -1,6 +1,6 @@
 {
   "name": "@bront/agent",
-  "version": "2.2.0",
+  "version": "2.3.0",
   "private": true,
   "license": "MIT",
   "description": "BRONT machine agent: an edge compute node that attests to the exact build it runs and pays for a service",
@@ -14,6 +14,7 @@
     "@bront/pq": "workspace:*",
     "@bront/scripts": "workspace:*",
     "@qorechain/qoreseal": "0.1.0",
+    "@qorechain/rdk": "0.9.0",
     "@qorechain/sdk": "0.14.0",
     "viem": "2.58.8"
   },

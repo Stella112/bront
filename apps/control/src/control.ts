@@ -310,6 +310,13 @@ createServer(async (req, res) => {
       return send(res, 200, { generatedAt: new Date().toISOString(), deployment: dep.version ?? "v3", contracts: dep.contracts, total: rows.length, rows: rows.slice(0, Number(q.get("limit") ?? 500)) });
     }
     if (req.method === "GET" && url === "/maker") return send(res, 200, await makerPage());
+    // bront-1 (change order 11): public read-only views of the gateway and the independent watchtower
+    if (req.method === "GET" && url.startsWith("/rollup/")) {
+      const target = url === "/rollup/watch" ? "http://127.0.0.1:8821/" : `http://127.0.0.1:8820${url}`;
+      const r = await fetch(target, { signal: AbortSignal.timeout(30_000) }).catch(() => null);
+      if (!r) return send(res, 503, { error: "bront-1 service offline" });
+      return send(res, r.status, await r.json());
+    }
     if (req.method === "GET" && url.startsWith("/passport/")) return send(res, 200, await passport(url.slice(10)));
     if (req.method === "GET" && url === "/incidents") return send(res, 200, { ...(await incidentList()), local: incidentState().slice(0, 50) });
     if (req.method === "GET" && url.startsWith("/vault/")) {

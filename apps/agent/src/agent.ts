@@ -29,6 +29,7 @@ import {
 import { ABI, loadDeployment, publicClient } from "@bront/scripts";
 import { RELEASE_NOTE } from "./release.js";
 import { checkFixes, ensureKem, fixState, kemState, type FixCtx } from "./fix.js";
+import { checkin as rollupCheckin, ensureBound, payProvider, rollupState, withdrawEarnings, type RollupCtx } from "./rollup.js";
 
 const ROOT = fileURLToPath(new URL("../../", import.meta.url)); // the build we run: apps/agent/ or apps/agent/releases/<v>/
 const DIST = join(ROOT, "dist");
@@ -358,10 +359,24 @@ async function cycle() {
       await reclaimDue();
       await buyJob(PAY_AMOUNT); // even when attestation was refused: the chain must refuse the payment too
     }
+    // 11: bront-1 — bind once, a signed CHECKIN every cycle, and (consumers) cheap rollup payments to the provider
+    await rollupCycle().catch((e) => log({ action: "rollup-error", error: String((e as Error).message).split("\n")[0] }));
   } catch (e) {
     log({ action: "cycle-error", error: String((e as Error).message).split("\n")[0] });
   } finally {
     state.nextCycleAt = new Date(Date.now() + CYCLE_MS).toISOString();
+  }
+}
+
+const rollupCtx = (): RollupCtx => ({ KEY, MACHINE_ID, SEED: env.AGENT_SEED as Hex, MANIFEST, log });
+async function rollupCycle() {
+  await ensureBound(rollupCtx());
+  if (!state.lastAttestation?.ok || !state.lastAttestation.evmHash) return; // check in only on a fresh, accepted attestation
+  const relId = await read<bigint>("Attestation", "lastReleaseId", [MACHINE_ID]);
+  await rollupCheckin(rollupCtx(), relId, state.lastAttestation.evmHash as Hex);
+  if (ROLE === "consumer") {
+    const prov = await resolveProvider();
+    if (prov) await payProvider(rollupCtx(), prov);
   }
 }
 
@@ -391,7 +406,7 @@ async function statusJson() {
       spentToday: Number(spent) / 1e6, dailyCap: Number(dep.params.dailyCap) / 1e6, balance: Number(bal) / 1e6,
     },
     lastAttestation: state.lastAttestation, lastPayment: state.lastPayment, lastJob: state.lastJob,
-    kem: kemState, fixes: fixState,
+    kem: kemState, fixes: fixState, rollup: rollupState,
     provider: ROLE === "consumer" ? { url: PROVIDER_URL, machineId: providerId } : undefined,
     escrows: ROLE === "consumer" ? escrows.slice(0, 10) : undefined,
     served: ROLE === "provider" ? served.slice(0, 10) : undefined,
@@ -422,6 +437,8 @@ createServer(async (req, res) => {
     if (req.method === "POST" && url === "/demo/pay-now") return send(200, await buyJob(PAY_AMOUNT));
     if (req.method === "POST" && url === "/demo/pay-no-job") return send(200, await pay(PAY_AMOUNT)); // escrow, never ask for the job (reclaim demo)
     if (req.method === "POST" && url === "/demo/reclaim-due") return send(200, await reclaimDue());
+    if (req.method === "POST" && url === "/demo/rollup-now") { await rollupCycle(); return send(200, rollupState); }
+    if (req.method === "POST" && url === "/demo/rollup-withdraw") return send(200, await withdrawEarnings(rollupCtx(), kemState.account || ""));
     if (req.method === "POST" && url === "/demo/check-fixes") { await checkFixes(fixCtx()); return send(200, { fixes: fixState, kem: kemState }); }
     if (req.method === "POST" && url === "/demo/attest-now") return send(200, { ok: await attest(), lastAttestation: state.lastAttestation });
     if (req.method === "POST" && url === "/demo/overspend") {

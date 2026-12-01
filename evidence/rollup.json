@@ -1,0 +1,119 @@
+{
+  "description": "bront-1 machine payments rollup (qledger-v1, optimistic, based sequencing) on QoreChain Diana. Native (Cosmos) tx hashes.",
+  "receiptVerification": {
+    "algorithm": "ML-DSA-87",
+    "stateRoot": "a5b5e8bc2674f8b1962daf27cf796422aebb2cd062df33ade71f49d3793e8996",
+    "valid": true,
+    "checks": {
+      "rollupLayerBinding": true,
+      "batchStateRoot": true,
+      "anchorOnChain": true,
+      "creatorAuthority": true,
+      "pqcSignature": true,
+      "chainBinding": true
+    },
+    "forgedValid": false
+  },
+  "rejectedByGateway": [
+    {
+      "at": "2026-12-01T23:16:52.535Z",
+      "machineId": "0x7578665780e5d13b66fe94b0a60f163390d7ee732b133e3b596ba2a48a228f9d",
+      "providerId": "0x480b94c157b6ce062998e5842d7420fcc02259c4a4e230e53fc6efc53981c920",
+      "amount": "1000",
+      "code": 1,
+      "reason": "NOT_BOUND"
+    }
+  ],
+  "claims": [
+    {
+      "what": "bront-1: createRollup bront-1 (custom profile = optimistic settlement, qledger-v1, based sequencing, stake 10,000 QOR)",
+      "cosmosHash": "60E0E18B8B10BF643B3755D33809547836F7B1AF11B6DD743B84D001C896F10D",
+      "expect": "success"
+    },
+    {
+      "what": "bront-1: bond the submitter (1,000 QOR)",
+      "cosmosHash": "501801E0FD1208F315FEC8389599C3EE18D14044D92AC5FF934BEB53A579C254",
+      "expect": "success"
+    },
+    {
+      "what": "bront-1 spike R3: deposit 2 QOR into rollup account A",
+      "cosmosHash": "5EE962D587F8B03722B1591CEBFA90A71CE5CA6CE13B264752EA3348ED5ADEC5",
+      "expect": "success"
+    },
+    {
+      "what": "bront-1 spike R3: PAY: A pays B 0.1 QOR (qledger transfer, ML-DSA-44 signed)",
+      "cosmosHash": "F98C192490611E95D667520A4C863D932A9F17EB0774756D372DF55CE074F7CC",
+      "expect": "success"
+    },
+    {
+      "what": "bront-1 spike R3: CHECKIN record posted as non-ledger inbox data",
+      "cosmosHash": "C33E55C95E50795656B1591D483A42A94FA0E89AF36835843BF7183CCAC60401",
+      "expect": "success"
+    },
+    {
+      "what": "bront-1 spike R3: B withdraws 0.05 QOR to QoreChain",
+      "cosmosHash": "AE4EB86AE87D6085B56B56FEA78426481FD84A68E17D3B626736F8DE2560DCE2",
+      "expect": "success"
+    },
+    {
+      "what": "bront-1 spike R3: batch 0: 4 inbox entries, anchor signed with ML-DSA-87",
+      "cosmosHash": "862DC586720C646AC963B935F72F26237D4B217C4D54FBC2EF2FB5687CAD0A0B",
+      "expect": "success"
+    },
+    {
+      "what": "bront-1 withdrawal #0 from batch 0 paid on QoreChain (Merkle proof vs the batch withdrawals root, after the challenge window)",
+      "cosmosHash": "23EDE0F42B4D683EB936E1436E33291DB91C9128FB29E3168487C7678078466F",
+      "expect": "success"
+    },
+    {
+      "what": "bront-1 batch 1 anchored (ML-DSA-87 anchor signature), 8 inbox entries",
+      "cosmosHash": "82B2C4D64B766647799C3C0FDFAD01FC66080A390312365902DB72F35C782C57",
+      "expect": "success"
+    },
+    {
+      "what": "bront-1 BIND (batch 1)",
+      "cosmosHash": "58EB5A8660329BD01ED85C2492389AA15D1D312117C00305A7FF81E8F2543E58",
+      "expect": "success"
+    },
+    {
+      "what": "bront-1 CHECKIN (batch 1)",
+      "cosmosHash": "44DC53F52992321FCC2D1F81E77AA33F7EBC87463390AC179E83D6622346B976",
+      "expect": "success"
+    },
+    {
+      "what": "bront-1 BIND (batch 1)",
+      "cosmosHash": "1A21CE54AE6EC28818F6FD8BD9FA3E5D499A54BEF9D9356E0E73B945CB784282",
+      "expect": "success"
+    },
+    {
+      "what": "bront-1 DEPOSIT (batch 1) 2000000 uqor",
+      "cosmosHash": "0E0AD175F718C6CD8D273CBEBE48717247D84481A2E00B30728FE6240ACFE41A",
+      "expect": "success"
+    },
+    {
+      "what": "bront-1 CHECKIN (batch 1)",
+      "cosmosHash": "3651C80DD60B4D54C164F7D9FE4FF28B6C498B08AD6B7C876A99284B2D0B14C0",
+      "expect": "success"
+    },
+    {
+      "what": "bront-1 PAY (batch 1) 1000 uqor",
+      "cosmosHash": "5FF617B716983CD4408180283102CAD4402E808CE6B343FFFA19F6DF064CA8F7",
+      "expect": "success"
+    },
+    {
+      "what": "bront-1 PAY (batch 1) 1000 uqor",
+      "cosmosHash": "8DD646635FC0FA31A26C28449169A645125B551CE961730B1FA5D3EE9FCA2EFC",
+      "expect": "success"
+    },
+    {
+      "what": "bront-1 PAY (batch 1) 1000 uqor",
+      "cosmosHash": "C12FF3D091EEC0D7388E213A00BF9589AEEF82D23B68FDC59001EF840DF304C8",
+      "expect": "success"
+    },
+    {
+      "what": "bront-1 WITHDRAW (pending batch) 3000 uqor",
+      "cosmosHash": "B36B7F3CF7BC8161D8280BE7365747349E1A91F30F4749FE81458CA26390800B",
+      "expect": "success"
+    }
+  ]
+}

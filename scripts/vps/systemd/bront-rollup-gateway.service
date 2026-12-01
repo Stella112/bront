@@ -1,0 +1,13 @@
+[Unit]
+Description=BRONT bront-1 gateway + batch submitter (trust rules, inbox posts, ML-DSA-87 anchored batches, withdrawals)
+After=network-online.target bront-control.service
+
+[Service]
+WorkingDirectory=/opt/bront
+Environment=NODE_ENV=production BATCH_MINUTES=10
+ExecStart=/usr/bin/node apps/rollup/dist/src/gateway.js
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

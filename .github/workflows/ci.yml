@@ -46,8 +46,11 @@ jobs:
           pnpm -C apps/relayer build
           pnpm -C apps/control build
           pnpm -C apps/agent build
+          pnpm -C apps/rollup build
           pnpm -C apps/web build
       - name: relayer tests (node:test)
         run: pnpm -C apps/relayer test
       - name: agent sealed-fix tests (node:test, real ML-KEM-1024 + ML-DSA-87)
         run: pnpm -C apps/agent test
+      - name: bront-1 rollup tests (node:test, qledger-v1 + ML-DSA-87 records)
+        run: pnpm -C apps/rollup test
