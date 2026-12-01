@@ -49,3 +49,5 @@ jobs:
           pnpm -C apps/web build
       - name: relayer tests (node:test)
         run: pnpm -C apps/relayer test
+      - name: agent sealed-fix tests (node:test, real ML-KEM-1024 + ML-DSA-87)
+        run: pnpm -C apps/agent test

@@ -42,3 +42,4 @@ apps/agent/data/
 # control runtime state
 apps/control/data/
 release-artifacts/
+apps/agent/build-test/

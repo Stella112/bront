@@ -18,6 +18,9 @@ for a in "$@"; do case "$a" in --web) WEB=1;; --no-agent-restart) AGENTS=0;; esa
 cd "$(dirname "$0")/../.."
 
 echo "==> shipping code to $HOST:$DEST"
+# a sealed-fix install (change order 9.3) leaves apps/agent/dist as a symlink into apps/agent/releases/<v>/;
+# a normal deploy replaces it with a real directory so the build never writes into an installed release
+[ $AGENTS = 1 ] && ssh $SSHO "$HOST" "[ -L $DEST/apps/agent/dist ] && rm $DEST/apps/agent/dist || true"
 tar -czf - \
   --exclude=node_modules --exclude=.git --exclude=.env --exclude=keys --exclude='*/data' \
   --exclude=apps/agent/env --exclude=apps/control/control.env --exclude=apps/web/.next \

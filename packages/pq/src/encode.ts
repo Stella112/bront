@@ -28,6 +28,8 @@ export const TYPES = {
   PublishFix:
     "PublishFix(uint256 recalledReleaseId,uint256 fixedReleaseId,bytes32 envelopeHash,bytes32 recipientsHash,uint32 recipientCount,string vaultUri,uint8 role,uint256 nonce,uint256 deadline)",
   AckFix: "AckFix(bytes32 machineId,bytes32 fixId,bytes32 installedManifestHash,uint256 nonce,uint256 deadline)",
+  /** OFF-CHAIN: the maker's ML-DSA-87 signature over a sealed fix envelope (checked by machines before opening). */
+  FixEnvelope: "FixEnvelope(bytes32 envelopeHash,uint256 fixedReleaseId,bytes32 fixedManifestHash)",
 } as const;
 
 export type ActionName = keyof typeof TYPES;
@@ -194,3 +196,13 @@ export const encodeWithdraw = (d: Domain, p: { machineId: Hex; to: Address; amou
     [...head, { type: "bytes32" }, { type: "address" }, { type: "uint256" }, { type: "uint256" }, { type: "uint256" }],
     [...h(d, "Withdraw"), p.machineId, p.to, p.amount, p.nonce, p.deadline],
   );
+
+/** Off-chain message the maker signs over a sealed fix (domain = the FixChannel contract). */
+export const encodeFixEnvelope = (d: Domain, p: { envelopeHash: Hex; fixedReleaseId: bigint; fixedManifestHash: Hex }): Hex =>
+  encodeAbiParameters(
+    [...head, { type: "bytes32" }, { type: "uint256" }, { type: "bytes32" }],
+    [...h(d, "FixEnvelope"), p.envelopeHash, p.fixedReleaseId, p.fixedManifestHash],
+  );
+
+/** QoreSeal context for BRONT fix bundles (HKDF info binds chain + purpose). */
+export const FIX_SEAL = { chainId: "qorechain-diana", purpose: "bront-fix-v1" } as const;

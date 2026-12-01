@@ -28,20 +28,28 @@ import {
 } from "@bront/pq";
 import { ABI, loadDeployment, publicClient } from "@bront/scripts";
 import { RELEASE_NOTE } from "./release.js";
+import { checkFixes, ensureKem, fixState, kemState, type FixCtx } from "./fix.js";
 
-const ROOT = fileURLToPath(new URL("../../", import.meta.url)); // apps/agent/
+const ROOT = fileURLToPath(new URL("../../", import.meta.url)); // the build we run: apps/agent/ or apps/agent/releases/<v>/
 const DIST = join(ROOT, "dist");
+/** apps/agent — stable across sealed-fix installs (which run from apps/agent/releases/<version>/) */
+const HOME = ROOT.replace(/[\\/]releases[\\/][^\\/]+[\\/]?$/, "/");
 const env = process.env;
 
 // ------------------------------------------------------------------ init (key generation)
 if (process.argv[2] === "init") {
   const [name, port] = [process.argv[3], process.argv[4]];
   if (!name || !port) throw new Error("usage: agent.js init <name> <port>");
-  mkdirSync(join(ROOT, "env"), { recursive: true });
-  const file = join(ROOT, "env", `${name}.env`);
+  mkdirSync(join(HOME, "env"), { recursive: true });
+  const file = join(HOME, "env", `${name}.env`);
   if (!existsSync(file)) {
     const seed = "0x" + randomBytes(32).toString("hex");
     writeFileSync(file, `AGENT_NAME=${name}\nAGENT_PORT=${port}\nAGENT_SEED=${seed}\nCYCLE_MINUTES=15\nPAY_AMOUNT=10000\n`, { mode: 0o600 });
+  }
+  // v2.1.0 (9.3): the machine's own native account + ML-KEM-1024 key derive from this mnemonic (secret, never printed)
+  if (!/^AGENT_MNEMONIC=/m.test(readFileSync(file, "utf8"))) {
+    const { generateMnemonic } = await import("@qorechain/sdk");
+    appendFileSync(file, `AGENT_MNEMONIC=${generateMnemonic(256)}\n`);
   }
   const seed = readFileSync(file, "utf8").match(/^AGENT_SEED=(0x[0-9a-f]{64})$/m)![1] as Hex;
   const k = keyFromSeed(toBytes(seed));
@@ -95,7 +103,7 @@ const read = <T = any>(c: keyof typeof ABI, functionName: string, args: unknown[
 
 interface Tx { at: string; action: string; status: string; error?: string; evmHash?: string; explorerUrl?: string }
 const txs: Tx[] = [];
-const LOG_DIR = join(ROOT, "data");
+const LOG_DIR = join(HOME, "data");
 mkdirSync(LOG_DIR, { recursive: true });
 function log(entry: Record<string, unknown>) {
   const line = JSON.stringify({ at: new Date().toISOString(), agent: NAME, ...entry }, (_k, v) => (typeof v === "bigint" ? v.toString() : v));
@@ -342,6 +350,10 @@ async function cycle() {
     }
     if (!localCheck.ok) await verifyReleaseLocally(); // re-check until our build is verified locally
     await attest(); // providers attest too: a payer may only pay a freshly attested provider
+    // 9.3: KEM identity (once) + sealed-fix watcher (auto-install of a newer APPROVED release, then ackFix)
+    if (!kemState.bound) await ensureKem(fixCtx()).catch((e) => log({ action: "kem-error", error: String((e as Error).message).split("\n")[0] }));
+    await checkFixes(fixCtx()).catch((e) => log({ action: "fix-error", error: String((e as Error).message).split("\n")[0] }));
+    if (fixState.installing) return;
     if (ROLE === "consumer") {
       await reclaimDue();
       await buyJob(PAY_AMOUNT); // even when attestation was refused: the chain must refuse the payment too
@@ -352,6 +364,11 @@ async function cycle() {
     state.nextCycleAt = new Date(Date.now() + CYCLE_MS).toISOString();
   }
 }
+
+const fixCtx = (): FixCtx => ({
+  NAME, HOME, KEY, MACHINE_ID, VERSION, MANIFEST, DEVICE_CLASS, CONTROL, contracts: dep.contracts as Record<string, string>,
+  read, intent, log, freshNonce, deadline, getLogsChunked,
+});
 
 async function statusJson() {
   const day = (await publicClient.getBlock()).timestamp / 86400n;
@@ -374,6 +391,7 @@ async function statusJson() {
       spentToday: Number(spent) / 1e6, dailyCap: Number(dep.params.dailyCap) / 1e6, balance: Number(bal) / 1e6,
     },
     lastAttestation: state.lastAttestation, lastPayment: state.lastPayment, lastJob: state.lastJob,
+    kem: kemState, fixes: fixState,
     provider: ROLE === "consumer" ? { url: PROVIDER_URL, machineId: providerId } : undefined,
     escrows: ROLE === "consumer" ? escrows.slice(0, 10) : undefined,
     served: ROLE === "provider" ? served.slice(0, 10) : undefined,
@@ -404,6 +422,7 @@ createServer(async (req, res) => {
     if (req.method === "POST" && url === "/demo/pay-now") return send(200, await buyJob(PAY_AMOUNT));
     if (req.method === "POST" && url === "/demo/pay-no-job") return send(200, await pay(PAY_AMOUNT)); // escrow, never ask for the job (reclaim demo)
     if (req.method === "POST" && url === "/demo/reclaim-due") return send(200, await reclaimDue());
+    if (req.method === "POST" && url === "/demo/check-fixes") { await checkFixes(fixCtx()); return send(200, { fixes: fixState, kem: kemState }); }
     if (req.method === "POST" && url === "/demo/attest-now") return send(200, { ok: await attest(), lastAttestation: state.lastAttestation });
     if (req.method === "POST" && url === "/demo/overspend") {
       const day = (await publicClient.getBlock()).timestamp / 86400n;

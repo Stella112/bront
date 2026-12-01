@@ -11,8 +11,13 @@
 // POST /release/recall {releaseId, reason, severity}           [admin] (2-of-3: maker + auditor sign)
 // GET  /providers                           active provider machines (from the local agents' /status)
 // POST /job {providerId, paymentId, payload}  forwards a buyer's job to the local provider agent (public, rate-limited)
+// GET  /vault/<file>                        sealed fix envelopes (ciphertext; public on purpose) + their .sig.json
+// POST /fund-native {machineId, address}     LOCAL ONLY: 1 test QOR, once per registered machine, so its own native
+//                                            account can register its ML-KEM-1024 key (MsgRegisterKEMKey)
 // POST /demo/attacker-push | rollback | replay | classical | agent-overspend | agent-pay-now
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
+import { existsSync, readFileSync, mkdirSync, writeFileSync } from "node:fs";
+import { relayerAccount, sendNative, NET } from "@bront/scripts";
 import type { Hex } from "viem";
 import { DEVICE_CLASS } from "@bront/scripts";
 import { dep, read, classHash, fmtV, blockTime } from "./chain.js";
@@ -119,6 +124,9 @@ async function buildState() {
   };
 }
 
+const VAULT = new URL("../../data/vault/", import.meta.url);
+const FUNDED = new URL("../../data/native-funded.json", import.meta.url);
+
 async function localProviders() {
   const st = await Promise.all(AGENT_PORTS.map(async (port) => ({ port, s: await agentStatus(port) })));
   return st
@@ -160,6 +168,14 @@ createServer(async (req, res) => {
     if (req.method === "GET" && url === "/firmware/phone") return send(res, 200, phoneFirmware());
     if (req.method === "GET" && url === "/runs") return send(res, 200, recentRuns());
     if (req.method === "GET" && url === "/providers") return send(res, 200, await localProviders());
+    if (req.method === "GET" && url.startsWith("/vault/")) {
+      const name = url.slice(7);
+      if (!/^[A-Za-z0-9._-]{1,120}$/.test(name)) return send(res, 400, { error: "bad name" });
+      const f = new URL(name, VAULT);
+      if (!existsSync(f)) return send(res, 404, { error: "not found" });
+      res.writeHead(200, { "content-type": name.endsWith(".json") ? "application/json" : "application/octet-stream", "access-control-allow-origin": "*" });
+      return res.end(readFileSync(f));
+    }
     if (req.method === "GET" && url.startsWith("/machine/")) {
       const m = findMachine(url.slice(9));
       if (!m) return send(res, 404, { error: "unknown machine" });
@@ -168,6 +184,25 @@ createServer(async (req, res) => {
     }
     if (req.method !== "POST") return send(res, 404, { error: "not found" });
 
+    if (url === "/fund-native") {
+      if (pub) return send(res, 403, { error: "local only" });
+      const b = await body(req);
+      const rec = findMachine(String(b.machineId));
+      if (!rec || rec.status !== "registered") return send(res, 404, { error: "unknown or unregistered machine" });
+      if (!/^qor1[0-9a-z]{38,60}$/.test(String(b.address))) return send(res, 400, { error: "address must be qor1…" });
+      const funded = existsSync(FUNDED) ? JSON.parse(readFileSync(FUNDED, "utf8")) : {};
+      if (funded[rec.machineId]) return send(res, 409, { error: "already funded", ...funded[rec.machineId] });
+      const relayer = await relayerAccount();
+      const msg = { typeUrl: "/cosmos.bank.v1beta1.MsgSend", value: { fromAddress: relayer.cosmos, toAddress: String(b.address), amount: [{ denom: "uqor", amount: "1000000" }] } };
+      const t = await exclusive("fund native account", () => sendNative(relayer, [msg], 300000, 60000));
+      if (t.code !== 0) return send(res, 502, { error: "bank send failed", rawLog: t.rawLog });
+      funded[rec.machineId] = { address: b.address, cosmosHash: t.transactionHash, explorerUrl: `${NET.explorer}/tx/${t.transactionHash}`, at: new Date().toISOString() };
+      mkdirSync(VAULT, { recursive: true });
+      writeFileSync(FUNDED, JSON.stringify(funded, null, 2));
+      rec.txs.push({ step: "operator funds the machine's native account with 1 test QOR (for its KEM key registration)", explorerUrl: funded[rec.machineId].explorerUrl, status: "success" });
+      upsertMachine(rec);
+      return send(res, 200, funded[rec.machineId]);
+    }
     if (url === "/job") {
       if (pub && limited(ip, 10, 60)) return send(res, 429, { error: "rate limited" });
       const b = await body(req);

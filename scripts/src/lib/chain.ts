@@ -64,8 +64,11 @@ async function accountSeq(address: string) {
 }
 
 /** Sign hybrid (secp256k1 + ML-DSA-87) and broadcast native-lane messages. */
-export async function sendNative(account: UnifiedAccount, messages: any[], gas: number, feeUqor: number) {
-  const signer = new EthNativeSigner(account, { signMode: "hybrid", rest: NET.rest });
+export async function sendNative(
+  account: UnifiedAccount, messages: any[], gas: number, feeUqor: number,
+  opts: { signMode?: "hybrid" | "classical"; registry?: any } = {},
+) {
+  const signer = new EthNativeSigner(account, { signMode: opts.signMode ?? "hybrid", rest: NET.rest, ...(opts.registry ? { registry: opts.registry } : {}) });
   const client = await StargateClient.connect(NET.rpc);
   try {
     const { accountNumber, sequence } = await accountSeq(account.cosmos);
