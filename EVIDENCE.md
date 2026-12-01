@@ -115,7 +115,7 @@ These come from [evidence/refusals.json](evidence/refusals.json). `pnpm judge` r
 | 40 | v3 | release | Bront Devices: activate Bront Node 2.2.0 (2-of-3) | success | `0x8dac874aea…` | deployments/diana.json |
 | 41 | v3 | deploy | deploy TrustJournal (cross-VM trust journal, 10.5) | success | `0x85a673f959…` | deployments/diana.json |
 | 42 | v3 | fleet | journal demo: register a throwaway demo machine (maker credential) | success | `0x4a9a2431c8…` | deployments/diana.json |
-| 43 | v3 | fleet | journal demo: revoke + forced Native failure -> whole tx reverts (atomic) | success | `0xf323986395…` | deployments/diana.json |
+| 43 | v3 | fleet | journal demo: revoke + forced Native failure -> whole tx reverts (atomic) | revert JournalWriteFailed | `0xf323986395…` | deployments/diana.json |
 | 44 | v3 | fleet | journal demo: TrustJournal.revokeMachine -> EVM revocation + Native journal receipt in one tx | success | `0x2f5b0a3431…` | deployments/diana.json |
 | 45 | v3 | payment | policy demo, step agent-overspend — agent tries to spend over its per-payment maximum | revert OverPerTxMax | [0xf73bddd0af…](https://explore.qore.network/tx/A4FF16CFEC98DB6A0CDA9AD10651160CA1DFB05520633141FD2ECFC04DC681EB) | evidence/policy-demo.jsonl |
 | 46 | v3 | payment | policy demo, step agent-override — agent pays ABOVE its per-payment maximum with a single-use operator override (ML-DSA-87) | success | [0x0091cb038d…](https://explore.qore.network/tx/E7357B76021795695EB54A42D69751974643B9D54482A11CE75CC5E45D2DDA02) | evidence/policy-demo.jsonl |

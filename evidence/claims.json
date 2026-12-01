@@ -340,7 +340,8 @@
     "feature": "fleet",
     "what": "journal demo: revoke + forced Native failure -> whole tx reverts (atomic)",
     "evmHash": "0xf323986395350e96411f4f90df9e1491ce14e5dbce55955884d453a432219f8d",
-    "expect": "success",
+    "expect": "reverted",
+    "error": "JournalWriteFailed",
     "source": "deployments/diana.json"
   },
   {

@@ -34,7 +34,11 @@ const featureOf = (s: string) =>
 
 // 1) deployment record
 const d = loadDeployment();
-for (const t of d.txs) add({ era: "v3", feature: featureOf(t.step), what: t.step, evmHash: t.hash, expect: "success", source: "deployments/diana.json" });
+for (const t of d.txs) {
+  // a few recorded steps are deliberate on-chain refusals (e.g. the cross-VM atomicity demo): expect a revert there
+  const intendedRevert = /->\s*whole tx reverts/i.test(t.step);
+  add({ era: "v3", feature: featureOf(t.step), what: t.step, evmHash: t.hash, expect: intendedRevert ? "reverted" : "success", error: intendedRevert ? "JournalWriteFailed" : undefined, source: "deployments/diana.json" });
+}
 
 // 2) demo transcripts: walk every JSON result for objects that carry a tx hash and an outcome
 function walk(o: any, label: string, source: string) {
