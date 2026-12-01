@@ -22,6 +22,7 @@ import { existsSync, readFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { relayerAccount, sendNative, NET } from "@bront/scripts";
 import { keccak256, toBytes } from "viem";
 import { proofRows } from "./proof.js";
+import { incidentList, incidentState, processIncidents } from "./incidents.js";
 import type { Hex } from "viem";
 import { DEVICE_CLASS } from "@bront/scripts";
 import { dep, read, classHash, fmtV, blockTime } from "./chain.js";
@@ -125,6 +126,76 @@ async function buildState() {
     phoneFirmware: phoneFirmware(),
     runs: recentRuns().slice(0, 10),
     busy,
+  };
+}
+
+/** pqcKeyStatus precompile (0x…0A02): (registered, algorithmId, pubkey, possessionProven) — 4 values, spike S3. */
+async function pqcKeyStatus(evmAddress: string) {
+  const { publicClient } = await import("@bront/scripts");
+  const { encodeFunctionData, decodeAbiParameters, parseAbi } = await import("viem");
+  const raw = await publicClient.call({
+    to: "0x0000000000000000000000000000000000000a02",
+    data: encodeFunctionData({ abi: parseAbi(["function pqcKeyStatus(address)"]), functionName: "pqcKeyStatus", args: [evmAddress as `0x${string}`] }),
+  });
+  const [registered, algorithmId, , possessionProven] = decodeAbiParameters([{ type: "bool" }, { type: "uint8" }, { type: "bytes" }, { type: "bool" }], raw.data!);
+  return { precompile: "0x…0A02", registered, algorithmId: Number(algorithmId), algorithm: Number(algorithmId) === 1 ? "ML-DSA-87" : String(algorithmId), possessionProven };
+}
+
+/** Machine trust passport (9.5): everything from chain (+ the machine's own public /status for its native account). */
+async function passport(idRaw: string) {
+  const id = idRaw.toLowerCase();
+  if (!/^0x[0-9a-f]{64}$/.test(id)) throw Object.assign(new Error("machine id must be bytes32 hex"), { status: 400 });
+  const now = await blockTime();
+  const day = now / 86400n;
+  const m = await read<any>("FleetRegistry", "getMachine", [id]);
+  if (!m.registered) throw Object.assign(new Error("unknown machine"), { status: 404 });
+  const [last, fw, relId, credential, hw] = await Promise.all([
+    read<bigint | number>("Attestation", "lastFreshAt", [id]), read<number>("Attestation", "firmwareVersion", [id]),
+    read<bigint>("Attestation", "lastReleaseId", [id]), read<boolean>("FleetRegistry", "hasActiveCredential", [id]),
+    read<[boolean, string, string]>("HardwareKeyRegistry" as any, "hardwareKey", [id]),
+  ]);
+  const rel = BigInt(last) > 0n ? await read<any>("ReleaseRegistry", "getRelease", [relId]) : null;
+  const labels = Object.fromEntries(Object.entries(dep.deviceClasses ?? {}).map(([k, v]) => [String(v).toLowerCase(), k]));
+  const catLabels = Object.entries(dep.categories ?? {});
+  const spend = [];
+  for (const [label, hash] of catLabels) {
+    const [cap, perTx] = await read<[bigint, bigint, bigint]>("MachineWallet", "categoryPolicy", [id, hash]);
+    const allowed = await read<boolean>("MachineWallet", "isCategoryAllowed", [id, hash]);
+    if (!allowed) continue;
+    const spent = await read<bigint>("MachineWallet", "categorySpentOnDay", [id, hash, day]);
+    spend.push({ category: label, spentToday: Number(spent) / 1e6, dailyCap: Number(cap) / 1e6, perTxMax: Number(perTx) / 1e6 });
+  }
+  const rec = findMachine(id);
+  const statuses = rec?.kind === "agent" ? await Promise.all(AGENT_PORTS.map(agentStatus)) : [];
+  const agentIdx = statuses.findIndex((a) => a?.machineId?.toLowerCase() === id);
+  const agent = agentIdx >= 0 ? statuses[agentIdx] : null;
+  const nativeAccount = agent?.kem?.account ?? null;
+  let pqc = null;
+  if (nativeAccount) {
+    const { qoreAddresses } = await import("@qorechain/sdk");
+    pqc = { account: nativeAccount, ...(await pqcKeyStatus(qoreAddresses({ cosmos: nativeAccount }).evm)) };
+  }
+  const zero = "0x" + "0".repeat(64);
+  const rows = (await proofRows()).filter((r) => r.machineId?.toLowerCase() === id).slice(0, 20);
+  return {
+    machineId: id, label: rec?.label ?? null, kind: rec?.kind === "agent" ? "VPS edge node (Bront Node)" : rec?.kind === "phone" ? "phone (Bront Phone Node)" : null,
+    makerCredential: { active: credential, makerKeyHash: m.makerKeyHash, maker: "Bront Devices (demo manufacturer run by the BRONT team)" },
+    deviceClass: labels[String(m.deviceClass).toLowerCase()] ?? m.deviceClass,
+    role: Number(m.kind) === 1 ? "provider" : "consumer", serviceCategory: Number(m.kind) === 1 ? (catLabels.find(([, h]) => h.toLowerCase() === String(m.serviceCategory).toLowerCase())?.[0] ?? m.serviceCategory) : null,
+    revoked: m.revoked,
+    release: rel ? {
+      id: Number(relId), version: fmtV(Number(rel.version)), manifestHash: rel.manifestHash,
+      approvals: ["maker", "auditor", "operator"].filter((_, b) => (Number(rel.approvalMask) >> b) & 1),
+      recalled: rel.recalled, recallSeverity: Number(rel.recallSeverity) || null,
+      blockedByRecall: await read<boolean>("ReleaseRegistry", "isBlockedByRecall", [relId]),
+    } : null,
+    attestation: { lastAt: Number(last) || null, ageSec: BigInt(last) ? Number(now - BigInt(last)) : null, fresh: BigInt(last) > 0n && BigInt(last) + BigInt(dep.params.freshnessSeconds) >= now, firmware: Number(fw) ? fmtV(Number(fw)) : null },
+    kemKeyBound: m.kemKeyHash !== zero, kemKeyHash: m.kemKeyHash,
+    hardwareKeyBound: hw[0],
+    nativeAccountPqcKeyStatus: pqc,
+    spendToday: spend, balance: Number(await read<bigint>("MachineWallet", "balanceOf", [id])) / 1e6,
+    txs: rows.map((r) => ({ at: r.at, feature: r.feature, detail: r.detail, result: r.result, reason: r.reason, evmHash: r.evmHash, explorerUrl: r.explorerUrl })),
+    agentStatus: agentIdx >= 0 ? `/agents/${agentIdx + 1}/status` : null,
   };
 }
 
@@ -239,6 +310,8 @@ createServer(async (req, res) => {
       return send(res, 200, { generatedAt: new Date().toISOString(), deployment: dep.version ?? "v3", contracts: dep.contracts, total: rows.length, rows: rows.slice(0, Number(q.get("limit") ?? 500)) });
     }
     if (req.method === "GET" && url === "/maker") return send(res, 200, await makerPage());
+    if (req.method === "GET" && url.startsWith("/passport/")) return send(res, 200, await passport(url.slice(10)));
+    if (req.method === "GET" && url === "/incidents") return send(res, 200, { ...(await incidentList()), local: incidentState().slice(0, 50) });
     if (req.method === "GET" && url.startsWith("/vault/")) {
       const name = url.slice(7);
       if (!/^[A-Za-z0-9._-]{1,120}$/.test(name)) return send(res, 400, { error: "bad name" });
@@ -255,6 +328,10 @@ createServer(async (req, res) => {
     }
     if (req.method !== "POST") return send(res, 404, { error: "not found" });
 
+    if (url === "/incidents/process") {
+      needAdmin();
+      return send(res, 200, await exclusive("incident reports", () => processIncidents()));
+    }
     if (url === "/reprovision") {
       // after a MachineWallet redeploy: policy + funding for every registered, unrevoked machine (idempotent)
       if (pub) return send(res, 403, { error: "local only" });
@@ -380,3 +457,9 @@ createServer(async (req, res) => {
     send(res, err.status ?? 500, { error: String(err.message).split("\n")[0] });
   }
 }).listen(PORT, "127.0.0.1", () => console.log(`BRONT control on http://127.0.0.1:${PORT}`));
+
+// insurer feed: post new sealed incident reports every 10 minutes (bounded per run; each is a real tx)
+setInterval(() => {
+  if (busy) return;
+  exclusive("incident reports", () => processIncidents()).then((r) => r.length && console.log(JSON.stringify({ incidents: r.map((x) => [x.kind, x.refTxHash, x.error ?? "posted"]) }))).catch((e) => console.log("incidents:", String(e.message).split(String.fromCharCode(10))[0]));
+}, Number(process.env.INCIDENT_INTERVAL_MS ?? 600_000));

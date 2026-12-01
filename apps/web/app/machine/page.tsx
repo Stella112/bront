@@ -7,7 +7,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import QRCode from "qrcode";
 import { keccak256, toBytes, toHex, type Address, type Hex } from "viem";
-import { category, encodeAttest, encodeBindKemKey, encodeMachinePoP, encodePayService, FIX_SEAL, keyFromSeed, keyHash, pubHex, sign, type PQKey } from "@bront/pq";
+import { category, encodeAttest, encodeBindHardwareKey, encodeBindKemKey, encodeMachinePoP, encodePayService, FIX_SEAL, keyFromSeed, keyHash, pubHex, sign, type PQKey } from "@bront/pq";
 import { open as openSealed, sealKeysFromSeed, isQoreSealError, type SealKeyPair } from "@qorechain/qoreseal";
 import { api, CONTROL, RELAYER, short } from "@/lib/api";
 import s from "./machine.module.css";
@@ -189,6 +189,83 @@ export default function MachinePage() {
     }
   }
 
+  // ------------------------------------------------------------------ hardware passkey (change order 10.3)
+  // WebAuthn (W3C Level 2): navigator.credentials.create with ES256 (alg -7, P-256), key kept in the phone's secure
+  // hardware; getPublicKey() returns SPKI DER whose last 64 bytes are x ‖ y. Assertions return DER (r, s).
+  const PASSKEY_KEY = "bront-phone-passkey-v1";
+  const b64u = (b: Uint8Array) => btoa(String.fromCharCode(...b)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  const fromB64u = (s: string) => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
+  const N = 0xffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551n;
+  function derToRS(der: Uint8Array): [Hex, Hex] {
+    let i = 2; // 0x30 len
+    const rl = der[i + 1]; const r = der.slice(i + 2, i + 2 + rl); i = i + 2 + rl;
+    const sl = der[i + 1]; const sv = der.slice(i + 2, i + 2 + sl);
+    const big = (b: Uint8Array) => BigInt(toHex(b));
+    let sn = big(sv);
+    if (sn > N / 2n) sn = N - sn; // low-s, as OpenZeppelin P256 requires
+    return [toHex(big(r), { size: 32 }), toHex(sn, { size: 32 })];
+  }
+
+  async function bindPasskey() {
+    if (!key || !machineId || !dep) return;
+    setBusy("passkey");
+    try {
+      const cred = (await navigator.credentials.create({
+        publicKey: {
+          rp: { name: "BRONT machine", id: location.hostname },
+          user: { id: new Uint8Array(toBytes(machineId).slice(0, 32)), name: `bront-${machineId.slice(2, 10)}`, displayName: "BRONT phone machine" },
+          challenge: crypto.getRandomValues(new Uint8Array(32)),
+          pubKeyCredParams: [{ type: "public-key", alg: -7 }],
+          authenticatorSelection: { userVerification: "preferred", residentKey: "preferred" },
+          timeout: 60_000,
+        },
+      })) as PublicKeyCredential;
+      const spki = new Uint8Array((cred.response as AuthenticatorAttestationResponse).getPublicKey()!);
+      const xy = spki.slice(spki.length - 64);
+      const qx = toHex(xy.slice(0, 32)), qy = toHex(xy.slice(32));
+      localStorage.setItem(PASSKEY_KEY, JSON.stringify({ id: b64u(new Uint8Array(cred.rawId)), qx, qy }));
+      const nonce = BigInt(Date.now()) * 1000n + BigInt(Math.floor(Math.random() * 1000));
+      const deadline = BigInt(Math.floor(Date.now() / 1000) + 3600);
+      const msg = encodeBindHardwareKey(dom("HardwareKeyRegistry"), { machineId, qx, qy, nonce, deadline });
+      const r = await intent("bindHardwareKey", [machineId, qx, qy, pubHex(key), nonce, deadline, sign(key, msg)], true);
+      push({ label: "bind hardware passkey (P-256) to this machine's ML-DSA-87 identity", status: r.status, error: r.error?.name ?? r.error, explorerUrl: r.explorerUrl, evmHash: r.evmHash });
+    } catch (e) {
+      push({ label: "passkey creation", status: "error", error: (e as Error).message });
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function payWithPasskey() {
+    if (!key || !machineId || !dep || !fw) return;
+    const stored = localStorage.getItem(PASSKEY_KEY);
+    if (!stored) { push({ label: "no passkey on this phone yet", status: "—" }); return; }
+    setBusy("paypk");
+    try {
+      const { id: credId } = JSON.parse(stored);
+      const providers = (await api(`${CONTROL}/providers`)) as { machineId: Hex }[];
+      const providerId = (providers[0]?.machineId ?? ("0x" + "0".repeat(64))) as Hex;
+      const a = { machineId, providerId, category: COMPUTE, version: fw.versionUint, manifestHash: fw.manifestHash, amount: 10_000n,
+        nonce: BigInt(Date.now()) * 1000n + BigInt(Math.floor(Math.random() * 1000)), deadline: BigInt(Math.floor(Date.now() / 1000) + 3600) };
+      const msg = encodePayService(dom("MachineWallet"), a);
+      const challenge = new Uint8Array(toBytes(keccak256(msg))); // the passkey signs the SAME payment the ML-DSA key signs
+      const asr = (await navigator.credentials.get({
+        publicKey: { challenge, allowCredentials: [{ type: "public-key", id: fromB64u(credId) }], userVerification: "preferred", timeout: 60_000, rpId: location.hostname },
+      })) as PublicKeyCredential;
+      const resp = asr.response as AuthenticatorAssertionResponse;
+      const clientDataJSON = new TextDecoder().decode(resp.clientDataJSON);
+      const [r, sv] = derToRS(new Uint8Array(resp.signature));
+      const auth = { r, s: sv, challengeIndex: clientDataJSON.indexOf('"challenge"'), typeIndex: clientDataJSON.indexOf('"type"'),
+        authenticatorData: toHex(new Uint8Array(resp.authenticatorData)), clientDataJSON };
+      const res = await intent("payServiceWithPasskey", [a, pubHex(key), sign(key, msg), auth], true);
+      push({ label: "pay with BOTH signatures (ML-DSA-87 + hardware passkey)", status: res.status, error: res.error?.name ?? res.error, explorerUrl: res.explorerUrl, evmHash: res.evmHash });
+    } catch (e) {
+      push({ label: "passkey payment", status: "error", error: (e as Error).message });
+    } finally {
+      setBusy(null);
+    }
+  }
+
   const registered = reg?.registered && !reg?.revoked;
   return (
     <main className={s.wrap}>
@@ -223,6 +300,8 @@ export default function MachinePage() {
         <section className={s.actions}>
           <button className={s.btn} disabled={!!busy || reg?.revoked} onClick={attest}>{busy === "attest" ? "Attesting…" : "1 · Answer challenge (attest)"}</button>
           <button className={`${s.btn} ${s.pay}`} disabled={!!busy} onClick={pay}>{busy === "pay" ? "Paying…" : "2 · Buy a compute job (0.01 fUSD, escrowed)"}</button>
+          <button className={s.btn} disabled={!!busy || reg?.revoked} onClick={bindPasskey}>{busy === "passkey" ? "Creating passkey…" : "5 · Create + bind hardware passkey"}</button>
+          <button className={`${s.btn} ${s.pay}`} disabled={!!busy} onClick={payWithPasskey}>{busy === "paypk" ? "Paying…" : "6 · Pay with BOTH signatures (ML-DSA-87 + passkey)"}</button>
           <button className={s.btn} disabled={!!busy || reg?.revoked} onClick={bindKem}>{busy === "kem" ? "Binding…" : "3 · Bind ML-KEM-1024 key (sealed fixes)"}</button>
           <button className={s.btn} disabled={!!busy} onClick={tryOpenFix}>{busy === "open" ? "Opening…" : "4 · Try to open the latest sealed fix"}</button>
         </section>

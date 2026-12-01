@@ -8,6 +8,7 @@ export interface Deployment {
   evmChainId: 9800;
   relayer: { qor1: string; evm: Address };
   version?: string; // "v3" from change orders 2-4
+  kemPublicKeys?: { insurer: string; auditor: string }; // ML-KEM-1024 PUBLIC keys incident reports are sealed to
   previous?: Record<string, string>; // superseded contracts kept as on-chain history (e.g. FixChannel_v3_0)
   deployBlock?: number; // first block of this deployment (proof feed scans from here)
   contracts: {

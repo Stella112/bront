@@ -11,7 +11,7 @@ import { dep, fmtV } from "./chain.js";
 export interface ProofRow {
   block: number; at: number; logIndex: number;
   evmHash: Hex; cosmosHash?: string; explorerUrl?: string;
-  feature: "maker" | "release" | "recall" | "fleet" | "attestation" | "policy" | "payment" | "fix" | "refusal";
+  feature: "maker" | "release" | "recall" | "fleet" | "attestation" | "policy" | "payment" | "fix" | "refusal" | "insurer" | "hardware-key";
   kind: string; result: "success" | "reverted"; reason?: string;
   machineId?: string; detail: string;
 }
@@ -25,8 +25,9 @@ interface Cache { lastBlock: number; rows: ProofRow[]; times: Record<string, num
 const load = (): Cache => (existsSync(CACHE) ? JSON.parse(readFileSync(CACHE, "utf8")) : { lastBlock: (dep as any).deployBlock ?? 0, rows: [], times: {}, cosmos: {} });
 const save = (c: Cache) => { mkdirSync(DIR, { recursive: true }); writeFileSync(CACHE, JSON.stringify(c)); };
 
-const ALL_ABI: Abi = ["ReleaseRegistry", "FleetRegistry", "Attestation", "MachineWallet", "FixChannel"].flatMap((n) => (ABI as any)[n] as Abi);
-const addresses = (["ReleaseRegistry", "FleetRegistry", "Attestation", "MachineWallet", "FixChannel"] as const)
+const NAMES = ["ReleaseRegistry", "FleetRegistry", "Attestation", "MachineWallet", "FixChannel", "HardwareKeyRegistry", "IncidentFeed"] as const;
+const ALL_ABI: Abi = NAMES.flatMap((n) => ((ABI as any)[n] ?? []) as Abi);
+const addresses = NAMES
   .map((n) => (dep.contracts as any)[n] as Address).filter(Boolean)
   .concat(Object.values((dep as any).previous ?? {}) as Address[]); // superseded contracts stay in the proof history
 const s = (h: unknown) => String(h).slice(0, 10) + "…";
@@ -46,7 +47,14 @@ function describe(name: string, a: any): Pick<ProofRow, "feature" | "detail" | "
     case "MachineRevokedEvent": return { feature: "fleet", machineId: a.machineId, detail: "machine revoked by the operator (ML-DSA-87)" };
     case "KemKeyBound": return { feature: "fleet", machineId: a.machineId, detail: `ML-KEM-1024 key bound to the machine's ML-DSA-87 identity ${s(a.kemKeyHash)}` };
     case "Attested": return { feature: "attestation", machineId: a.machineId, detail: `fresh attestation: ${fmtV(Number(a.version))} manifest ${s(a.manifestHash)}` };
-    case "PolicySet": return { feature: "policy", machineId: a.machineId, detail: `operator policy: cap ${Number(a.dailyCap) / 1e6} fUSD/day, ${a.categories.length} categories` };
+    case "PolicySet": return { feature: "policy", machineId: a.machineId, detail: a.dailyCaps
+      ? `operator policy: ${a.categories.length} categor${a.categories.length === 1 ? "y" : "ies"}, caps ${a.dailyCaps.map((c: bigint) => Number(c) / 1e6).join("/")} fUSD/day, per-payment max ${a.perTxMax.map((c: bigint) => Number(c) / 1e6).join("/")}${a.providers.length ? `, ${a.providers.length} approved provider(s)` : ", any trusted provider"}`
+      : `operator policy: cap ${Number(a.dailyCap) / 1e6} fUSD/day, ${a.categories.length} categories` };
+    case "OverrideUsed": return { feature: "policy", machineId: a.machineId, detail: `single-use operator override (ML-DSA-87) let one payment exceed the caps` };
+    case "PasskeyVerified": return { feature: "hardware-key", machineId: a.machineId, detail: `payment signed with BOTH ML-DSA-87 and the hardware passkey (WebAuthn P-256)` };
+    case "HardwareKeyBound": return { feature: "hardware-key", machineId: a.machineId, detail: `hardware passkey (P-256) bound to the machine's ML-DSA-87 identity` };
+    case "InsurerRegistered": return { feature: "insurer", detail: `demo insurer ML-DSA-87 key (proof of possession) + ML-KEM-1024 key hash registered` };
+    case "IncidentPosted": return { feature: "insurer", machineId: a.machineId === "0x" + "0".repeat(64) ? undefined : a.machineId, detail: `sealed incident report (kind ${a.kind}) for tx ${s(a.refTxHash)}, envelope ${s(a.envelopeHash)}` };
     case "Deposited": return { feature: "policy", machineId: a.machineId, detail: `funded ${Number(a.amount) / 1e6} fUSD` };
     case "PaymentEscrowed": return { feature: "payment", machineId: a.payer, detail: `paid ${Number(a.amount) / 1e6} fUSD into escrow for provider ${s(a.provider)}` };
     case "DeliveryConfirmed": return { feature: "payment", machineId: a.provider, detail: `provider receipt released escrow ${s(a.paymentId)} (result ${s(a.resultHash)})` };
@@ -64,6 +72,7 @@ const FEATURE_OF_ACTION: Record<string, ProofRow["feature"]> = {
   registerMachine: "fleet", revokeMachine: "fleet", bindKemKey: "fleet", requestChallenge: "attestation", submitAttestation: "attestation",
   setPolicy: "policy", payService: "payment", confirmDelivery: "payment", reclaim: "payment", machineWithdraw: "payment",
   publishFix: "fix", ackFix: "fix", withdraw: "refusal",
+  payServiceWithPasskey: "hardware-key", payServiceWithOverride: "policy", bindHardwareKey: "hardware-key", postIncident: "insurer",
 };
 
 let building: Promise<ProofRow[]> | null = null;

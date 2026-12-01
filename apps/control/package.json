@@ -12,6 +12,7 @@
   "dependencies": {
     "@bront/pq": "workspace:*",
     "@bront/scripts": "workspace:*",
+    "@qorechain/qoreseal": "0.1.0",
     "@qorechain/sdk": "0.14.0",
     "viem": "2.58.8"
   },

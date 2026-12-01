@@ -17,7 +17,8 @@ const DEMOS: { id: string; title: string; expected: string }[] = [
   { id: "rollback", title: "Push an older version", expected: "Reverts: VersionRollback" },
   { id: "replay", title: "Replay a real agent attestation (copied from the chain)", expected: "Reverts: ChallengeUsed" },
   { id: "agent-pay-now", title: "Healthy machine (agent-1) buys a compute job from agent-2", expected: "Escrowed, provider receipt releases it" },
-  { id: "agent-overspend", title: "Machine (agent-1) exceeds its daily cap", expected: "Reverts: OverDailyCap" },
+  { id: "agent-overspend", title: "Machine (agent-1) exceeds its spending limit", expected: "Reverts: OverPerTxMax or OverDailyCap" },
+  { id: "agent-override", title: "Operator override: ONE payment above the limit", expected: "Single-use operator ML-DSA-87 override, payment succeeds" },
   { id: "classical", title: "Stolen classical key: weak wallet vs BRONT", expected: "Weak wallet drained · BRONT: InvalidPQSignature" },
 ];
 
@@ -79,7 +80,7 @@ export default function Page() {
         <div>
           <h1 className={s.title}>BRONT — Machine Trust Network</h1>
           <p className={s.tag}>Trust is built into every machine · QoreChain Diana testnet (EVM chain id 9800)</p>
-          <p className={s.meta}><a href="/proof">proof (every claim, with tx)</a> · <a href="/maker">Bront Devices (demo maker)</a> · <a href="/machine">phone machine</a></p>
+          <p className={s.meta}><a href="/proof">proof (every claim, with tx)</a> · <a href="/maker">Bront Devices (demo maker)</a> · <a href="/insurer">insurer (demo)</a> · <a href="/machine">phone machine</a></p>
         </div>
         <div className={s.meta}>
           {st?.relayer ? (
@@ -123,7 +124,7 @@ export default function Page() {
               const a = agents.find((x) => x.machineId?.toLowerCase() === m.machineId.toLowerCase());
               return (
                 <tr key={m.machineId}>
-                  <td>{m.label} <span className={s.chip}>{m.kind === "agent" ? "VPS edge node" : "phone"}</span> <span className={`${s.chip} ${m.role === "provider" ? s.chipOn : ""}`}>{m.role === "provider" ? `${m.category ?? "COMPUTE"} provider` : "consumer"}</span>{m.kemKeyBound && <span className={s.chip} title="ML-KEM-1024 key bound (sealed fixes)">KEM</span>}<div className={`${s.hash} mono`}>{short(m.machineId)}</div></td>
+                  <td>{m.label} <span className={s.chip}>{m.kind === "agent" ? "VPS edge node" : "phone"}</span> <span className={`${s.chip} ${m.role === "provider" ? s.chipOn : ""}`}>{m.role === "provider" ? `${m.category ?? "COMPUTE"} provider` : "consumer"}</span>{m.kemKeyBound && <span className={s.chip} title="ML-KEM-1024 key bound (sealed fixes)">KEM</span>}<div className={`${s.hash} mono`}><a href={`/m/${m.machineId}`}>{short(m.machineId)} · passport</a></div></td>
                   <td>
                     {a ? <>v{a.running.version} <span className={`${s.badge} ${a.running.approvedOnChain ? s.ok : s.bad}`}>{a.running.approvedOnChain ? "approved build" : "UNAPPROVED build"}</span><div className={`${s.hash} mono`}>{short(a.running.manifestHash)}</div></> : m.attestedFirmware ?? "—"}
                   </td>
