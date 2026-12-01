@@ -44,3 +44,5 @@ apps/control/data/
 release-artifacts/
 apps/agent/build-test/
 apps/rollup/data/
+.vercel/
+apps/web/.vercel/

@@ -237,3 +237,10 @@ Helpers: spikes/chain.mjs (EthNativeSigner + cosmjs StargateClient 0.39.0 as bro
 - Bug found and fixed: the first JSON BIND/CHECKIN records (hex key + signature, ~15 KB) exceeded qledger-v1's 6,144-byte post limit; switched to compact binary records (4,695 / 4,743 bytes) with the public key read from the machine's registration calldata.
 - Proof: batch 1 (8 entries) anchored; watchtower verdict root OK, 2 binds + 2 check-ins verified, 3/3 payments pass; the gateway rejected an unbound account's PAY (NOT_BOUND); judge 172/172 PASS (154 claims incl. 18 rollup txs). TS tests: rollup 3/3.
 - Not done: rollup trust court (11.4); the provider's earnings withdrawal is paid only after its batch is final.
+
+## 2 Dec — Dashboard on Vercel (description §7)
+- **Did:** deployed `apps/web` to Vercel as a remote build: https://bront-orpin.vercel.app. `next.config.ts` rewrites `/api/*` and `/agents/*` to `BRONT_ORIGIN=https://bront.38-49-209-149.sslip.io` (the VPS stays the origin for the machines, relayer, control and rollup).
+- **Secrets:** the upload was a staging copy of git-tracked files only (`apps/web`, `packages/pq`, workspace manifests and lockfile); no `.env`, `keys/` or `data/`. Vercel project root is `apps/web`. `.vercel/` is git-ignored.
+- **Checked:** `/`, `/proof`, `/rollup`, `/maker`, `/insurer`, `/machine`, `/api/control/state`, `/api/control/proof`, `/agents/1|2/status`, `/api/relayer/health` all return 200 with live data. `/rollup` shows batch 2 anchored (`E39DFF6D…`).
+- **Files:** README (Try it → Vercel URL), docs/DESCRIPTION_CORRECTIONS.md (§7 done), .gitignore, apps/web/.gitignore.
+- Real vs simulated: nothing simulated; this is only hosting.
