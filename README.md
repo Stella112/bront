@@ -133,7 +133,7 @@ v1/v2 (earlier contracts, still on-chain):
 
 ## Future integration (not built — labelled honestly)
 
-- **bront-1 machine payments rollup** (change order 11): the RDK path is understood (spike R1, [OPEN_QUESTIONS.md Q10](OPEN_QUESTIONS.md)) but creating a rollup on Diana needs a 10,000 QOR stake plus a 1,000 QOR bond; nothing is claimed until it runs on testnet.
+- **bront-1 machine payments rollup** (change order 11): moved to Future by decision. Spike R1 read the live RDK parameters: creating a rollup on Diana needs a 10,000 QOR stake plus a 1,000 QOR submitter bond, far above faucet funding ([OPEN_QUESTIONS.md Q10](OPEN_QUESTIONS.md)). The design (ML-DSA-87-signed PAY/CHECKIN inbox, trust rules from the v3 registries, watchtower) is in [IDEAS.md](IDEAS.md). Nothing about bront-1 is claimed.
 - **Hardware root of trust:** TPM or secure-element measured boot signing the manifest, instead of software self-hashing. See [LIMITS.md](LIMITS.md).
 - **Role keys held by three people / HSMs** instead of one person (today: one person holds all three Bront Devices key files).
 - **QoreX signing EVM transactions directly**, removing the relayer.

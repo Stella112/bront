@@ -209,3 +209,7 @@ Helpers: spikes/chain.mjs (EthNativeSigner + cosmjs StargateClient 0.39.0 as bro
 - Clean run: Bront Node 2.1.2 (honest note: recall drill, no known vulnerability) released 2-of-3 (release #3), tarball manifest verified locally = approved 0xcf0838fb…, sealed fix 2.1.0 -> 2.1.2 published 2-of-3 (maker 0x06485899…, auditor 0x26a13296…) to 2 recipients + auditor. On their next cycle, with no human on the VPS, both agents verified, opened, installed (symlink switch), restarted, attested 2.1.2, ackFix'd (agent-1 Cosmos 2B3776C8…, agent-2 DC589FD4…) and payments resumed (job receipt 0x547d20d9…). fixStats: 2/2 acked, recall->publish 952 s, median publish->install 792 s.
 - Proof: `node scripts/dist/evidence.js` -> 112 claims; `node scripts/dist/judge.js` -> 127/127 PASS.
 - Not done: the phone's "try to open" attempt needs Maris's phone (revoke it from the dashboard, then tap "Try to open the latest sealed fix").
+
+## 2026-12-01 — Decision: bront-1 rollup moved to Future (Maris)
+- Spike R1 showed Diana requires a 10,000 QOR rollup stake + 1,000 QOR submitter bond; the relayer holds ~79 QOR. Maris chose to move the rollup to Future rather than request a grant. README "Future integration", IDEAS.md and OPEN_QUESTIONS Q10 updated. No rollup code, nothing claimed.
+
