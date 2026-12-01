@@ -7,7 +7,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import QRCode from "qrcode";
 import { keccak256, toBytes, toHex, type Address, type Hex } from "viem";
-import { category, encodeAttest, encodeMachinePoP, encodePayService, keyFromSeed, keyHash, pubHex, sign, type PQKey } from "@bront/pq";
+import { category, encodeAttest, encodeBindKemKey, encodeMachinePoP, encodePayService, FIX_SEAL, keyFromSeed, keyHash, pubHex, sign, type PQKey } from "@bront/pq";
+import { open as openSealed, sealKeysFromSeed, isQoreSealError, type SealKeyPair } from "@qorechain/qoreseal";
 import { api, CONTROL, RELAYER, short } from "@/lib/api";
 import s from "./machine.module.css";
 
@@ -28,6 +29,7 @@ function loadOrCreateSeed(): Hex {
 
 export default function MachinePage() {
   const [key, setKey] = useState<PQKey | null>(null);
+  const [kem, setKem] = useState<SealKeyPair | null>(null);
   const [dep, setDep] = useState<any>(null);
   const [fw, setFw] = useState<any>(null);
   const [reg, setReg] = useState<any>(null);
@@ -38,7 +40,10 @@ export default function MachinePage() {
 
   useEffect(() => {
     // ML-DSA-87 keygen in the browser (@qorechain/pqc via @bront/pq, pure JS)
-    setKey(keyFromSeed(toBytes(loadOrCreateSeed())));
+    const seed = loadOrCreateSeed();
+    setKey(keyFromSeed(toBytes(seed)));
+    // ML-KEM-1024 key for sealed fixes (QoreSeal), derived in this browser from the same local seed
+    setKem(sealKeysFromSeed(toBytes(keccak256(toBytes(seed + "|bront-phone-kem-v1")))));
     api(`${RELAYER}/deployment`).then(setDep).catch((e) => setErr(String(e.message)));
     api(`${CONTROL}/firmware/phone`).then(setFw).catch(() => undefined);
   }, []);
@@ -146,6 +151,44 @@ export default function MachinePage() {
     }
   }
 
+  /** Bind this phone's ML-KEM-1024 key to its ML-DSA-87 identity on-chain (FleetRegistry.bindKemKey). */
+  async function bindKem() {
+    if (!key || !machineId || !dep || !kem) return;
+    setBusy("kem");
+    try {
+      const nonce = BigInt(Date.now()) * 1000n + BigInt(Math.floor(Math.random() * 1000));
+      const deadline = BigInt(Math.floor(Date.now() / 1000) + 3600);
+      const kemKeyHash = keccak256(kem.mlkemPublicKey);
+      const msg = encodeBindKemKey(dom("FleetRegistry"), { machineId, kemKeyHash, nonce, deadline });
+      const r = await intent("bindKemKey", [machineId, toHex(kem.mlkemPublicKey), pubHex(key), nonce, deadline, sign(key, msg)], true);
+      push({ label: "bind ML-KEM-1024 key (for sealed fixes)", status: r.status, error: r.error?.name ?? r.error, explorerUrl: r.explorerUrl, evmHash: r.evmHash });
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  /** Try to open the newest sealed fix with this phone's KEM key. Only listed recipients can (QoreSeal ML-KEM-1024). */
+  async function tryOpenFix() {
+    if (!kem) return;
+    setBusy("open");
+    try {
+      const m = await api(`${CONTROL}/maker`);
+      const fix = m.fixes?.[m.fixes.length - 1];
+      if (!fix) { push({ label: "no sealed fix published yet", status: "—" }); return; }
+      const envelope = new Uint8Array(await (await fetch(fix.vaultUri)).arrayBuffer());
+      try {
+        const plain = openSealed({ ...FIX_SEAL, envelope, keys: kem });
+        push({ label: `opened sealed fix ${short(fix.fixId, 8)} (${plain.length} bytes): this phone is a recipient`, status: "success" });
+      } catch (e) {
+        push({ label: `cannot open sealed fix ${short(fix.fixId, 8)} (${envelope.length} bytes of ciphertext): not a recipient — revoked or not in this device class`, status: "refused on this phone", error: isQoreSealError(e) ? e.code : String(e) });
+      }
+    } catch (e) {
+      push({ label: "sealed fix check failed", status: "error", error: (e as Error).message });
+    } finally {
+      setBusy(null);
+    }
+  }
+
   const registered = reg?.registered && !reg?.revoked;
   return (
     <main className={s.wrap}>
@@ -180,6 +223,8 @@ export default function MachinePage() {
         <section className={s.actions}>
           <button className={s.btn} disabled={!!busy || reg?.revoked} onClick={attest}>{busy === "attest" ? "Attesting…" : "1 · Answer challenge (attest)"}</button>
           <button className={`${s.btn} ${s.pay}`} disabled={!!busy} onClick={pay}>{busy === "pay" ? "Paying…" : "2 · Buy a compute job (0.01 fUSD, escrowed)"}</button>
+          <button className={s.btn} disabled={!!busy || reg?.revoked} onClick={bindKem}>{busy === "kem" ? "Binding…" : "3 · Bind ML-KEM-1024 key (sealed fixes)"}</button>
+          <button className={s.btn} disabled={!!busy} onClick={tryOpenFix}>{busy === "open" ? "Opening…" : "4 · Try to open the latest sealed fix"}</button>
         </section>
       )}
 

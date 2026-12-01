@@ -8,6 +8,7 @@ export interface Deployment {
   evmChainId: 9800;
   relayer: { qor1: string; evm: Address };
   version?: string; // "v3" from change orders 2-4
+  deployBlock?: number; // first block of this deployment (proof feed scans from here)
   contracts: {
     ReleaseRegistry: Address; FleetRegistry: Address; Attestation: Address; MachineWallet: Address; fUSD: Address;
     ClassicalMachineWallet?: Address; FixChannel?: Address;

@@ -98,11 +98,27 @@
     {
       "step": "Bront Devices: activate Bront Node 2.0.0 (2-of-3)",
       "hash": "0x684c20fed1a65f30a94424398843e357d5c6ef6a701217ea1fdf8a175b7dc36d"
+    },
+    {
+      "step": "Bront Devices: propose Bront Node 2.1.0",
+      "hash": "0x3e2949acec7d95f93a601e8818fefb6aa9a55057eb822dab45e2b8fa554a0a9b"
+    },
+    {
+      "step": "Bront Devices: maker approves Bront Node 2.1.0 (ML-DSA-87)",
+      "hash": "0x3e5341199300261d78f742af26399a5393d7caa39b7c8da95eb5155ca068350d"
+    },
+    {
+      "step": "Bront Devices: auditor approves Bront Node 2.1.0 (ML-DSA-87)",
+      "hash": "0xd8c4023de723a6affb564877b71b6d058e4c3d6a65c8a6ab4f805920a3f7115c"
+    },
+    {
+      "step": "Bront Devices: activate Bront Node 2.1.0 (2-of-3)",
+      "hash": "0x12544d7867e722ff229283845bdea823047e130bd8615a382369f21cae666450"
     }
   ],
   "maker": {
     "name": "Bront Devices",
-    "label": "Bront Devices — a demo manufacturer run by the BRONT team, not a third-party company",
+    "label": "Bront Devices \u2014 a demo manufacturer run by the BRONT team, not a third-party company",
     "custody": "Demo custody: one person (Maris) holds all three role key files (maker, auditor, operator). A real maker would split them across people and an offline machine.",
     "roles": {
       "maker": {
@@ -118,5 +134,6 @@
         "registerTx": "0x0743fb268abbaaf8b7ec38ed49ae3370652d7a17425cf7f2ddbb3c387b2358b1"
       }
     }
-  }
+  },
+  "deployBlock": 11077874
 }

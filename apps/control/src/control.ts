@@ -11,6 +11,8 @@
 // POST /release/recall {releaseId, reason, severity}           [admin] (2-of-3: maker + auditor sign)
 // GET  /providers                           active provider machines (from the local agents' /status)
 // POST /job {providerId, paymentId, payload}  forwards a buyer's job to the local provider agent (public, rate-limited)
+// GET  /proof?machine=&feature=&result=     every claim as a row with a testnet tx hash (10.1)
+// GET  /maker                               Bront Devices: keys, products, releases, recalls, sealed fixes, advisories (10.2)
 // GET  /vault/<file>                        sealed fix envelopes (ciphertext; public on purpose) + their .sig.json
 // POST /fund-native {machineId, address}     LOCAL ONLY: 1 test QOR, once per registered machine, so its own native
 //                                            account can register its ML-KEM-1024 key (MsgRegisterKEMKey)
@@ -18,6 +20,8 @@
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { existsSync, readFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { relayerAccount, sendNative, NET } from "@bront/scripts";
+import { keccak256, toBytes } from "viem";
+import { proofRows } from "./proof.js";
 import type { Hex } from "viem";
 import { DEVICE_CLASS } from "@bront/scripts";
 import { dep, read, classHash, fmtV, blockTime } from "./chain.js";
@@ -126,6 +130,60 @@ async function buildState() {
 
 const VAULT = new URL("../../data/vault/", import.meta.url);
 const FUNDED = new URL("../../data/native-funded.json", import.meta.url);
+const RECALLS = new URL("../../data/recalls.json", import.meta.url);
+
+/** Bront Devices public page data: everything from chain (+ recall reason texts the maker published). */
+async function makerPage() {
+  const rows = await proofRows();
+  const tx = (pred: (r: (typeof rows)[number]) => boolean) => rows.filter(pred).map((r) => ({ detail: r.detail, evmHash: r.evmHash, explorerUrl: r.explorerUrl, at: r.at }));
+  const count = Number(await read<bigint>("ReleaseRegistry", "releaseCount"));
+  const recallTexts = existsSync(RECALLS) ? JSON.parse(readFileSync(RECALLS, "utf8")) : {};
+  const labels = Object.fromEntries(Object.entries(dep.deviceClasses ?? {}).map(([k, v]) => [String(v).toLowerCase(), k]));
+  const releases = await Promise.all(Array.from({ length: count }, async (_, i) => {
+    const r = await read<any>("ReleaseRegistry", "getRelease", [BigInt(i)]);
+    const re = new RegExp(`^release #${i}[: ]`);
+    return {
+      id: i, product: labels[String(r.deviceClass).toLowerCase()] === "bront-edge-node" ? "Bront Node" : labels[String(r.deviceClass).toLowerCase()] === "bront-phone-web" ? "Bront Phone Node" : "other",
+      version: fmtV(Number(r.version)), manifestHash: r.manifestHash,
+      status: r.recalled ? (Number(r.recallSeverity) === 2 ? "recalled" : "recalled (advisory)") : r.revoked ? "revoked" : r.approved ? "approved" : "pending (not approved)",
+      approvals: ["maker", "auditor", "operator"].filter((_, b) => (Number(r.approvalMask) >> b) & 1),
+      txs: tx((x) => (x.feature === "release" || x.feature === "recall") && re.test(x.detail)),
+      recall: r.recalled ? { severity: Number(r.recallSeverity), reasonHash: r.recallReason, reason: recallTexts[String(i)]?.reason ?? null, at: Number(r.recalledAt) } : null,
+    };
+  }));
+  const nFix = Number(await read<bigint>("FixChannel", "fixCount"));
+  const fixes = await Promise.all(Array.from({ length: nFix }, async (_, i) => {
+    const id = await read<string>("FixChannel", "fixIds", [BigInt(i)]);
+    const f = await read<any>("FixChannel", "getFix", [id]);
+    const [recipients, acks, recallToPublish, medianAck] = await read<any[]>("FixChannel", "fixStats", [id]);
+    return {
+      fixId: id, recalledReleaseId: Number(f.recalledReleaseId), fixedReleaseId: Number(f.fixedReleaseId), envelopeHash: f.envelopeHash, vaultUri: f.vaultUri,
+      publishedAt: Number(f.publishedAt), stats: { recipients: Number(recipients), acks: Number(acks), recallToPublishSec: Number(recallToPublish), medianPublishToAckSec: Number(medianAck) },
+      txs: tx((x) => x.feature === "fix" && x.detail.includes(String(id).slice(0, 10))),
+      acks: rows.filter((x) => x.kind === "FixAcked").length ? tx((x) => x.kind === "FixAcked") : [],
+    };
+  }));
+  const advisories = releases.filter((r) => r.recall).map((r) => {
+    const fix = fixes.find((f) => f.recalledReleaseId === r.id);
+    return {
+      id: `BD-ADV-${String(r.id).padStart(3, "0")}`, product: r.product, affected: r.version, severity: r.recall!.severity === 2 ? "stop payments" : "advisory",
+      reason: r.recall!.reason ?? `(reason hash ${r.recall!.reasonHash})`, recalledAt: r.recall!.at,
+      recallTxs: r.txs.filter((t) => /recall/i.test(t.detail)),
+      fix: fix ? { fixedRelease: releases[fix.fixedReleaseId]?.version, fixId: fix.fixId, publishedAt: fix.publishedAt, stats: fix.stats, txs: fix.txs } : null,
+      remedy: fix ? "sealed fix delivered to the fleet (installed automatically)" : "install a newer approved release",
+    };
+  });
+  return {
+    maker: dep.maker ?? null,
+    disclaimer: "Bront Devices is a demo manufacturer run by the BRONT team, not a third-party company.",
+    keys: tx((x) => x.feature === "maker"),
+    products: [
+      { name: "Bront Node", deviceClass: "bront-edge-node", what: "edge compute agent on a VPS (apps/agent), shipped as a versioned tarball with a manifest hash" },
+      { name: "Bront Phone Node", deviceClass: "bront-phone-web", what: "the phone machine page (apps/web/machine); firmware = the page build hash (honest label: not hardware)" },
+    ],
+    releases: releases.reverse(), fixes, advisories,
+  };
+}
 
 async function localProviders() {
   const st = await Promise.all(AGENT_PORTS.map(async (port) => ({ port, s: await agentStatus(port) })));
@@ -168,6 +226,16 @@ createServer(async (req, res) => {
     if (req.method === "GET" && url === "/firmware/phone") return send(res, 200, phoneFirmware());
     if (req.method === "GET" && url === "/runs") return send(res, 200, recentRuns());
     if (req.method === "GET" && url === "/providers") return send(res, 200, await localProviders());
+    if (req.method === "GET" && url.startsWith("/proof")) {
+      const q = new URL(url, "http://x").searchParams;
+      let rows = await proofRows();
+      const m = q.get("machine")?.toLowerCase(), f = q.get("feature"), r = q.get("result");
+      if (m) rows = rows.filter((x) => x.machineId?.toLowerCase() === m);
+      if (f) rows = rows.filter((x) => x.feature === f);
+      if (r) rows = rows.filter((x) => x.result === r);
+      return send(res, 200, { generatedAt: new Date().toISOString(), deployment: dep.version ?? "v3", contracts: dep.contracts, total: rows.length, rows: rows.slice(0, Number(q.get("limit") ?? 500)) });
+    }
+    if (req.method === "GET" && url === "/maker") return send(res, 200, await makerPage());
     if (req.method === "GET" && url.startsWith("/vault/")) {
       const name = url.slice(7);
       if (!/^[A-Za-z0-9._-]{1,120}$/.test(name)) return send(res, 400, { error: "bad name" });
@@ -194,7 +262,18 @@ createServer(async (req, res) => {
       if (funded[rec.machineId]) return send(res, 409, { error: "already funded", ...funded[rec.machineId] });
       const relayer = await relayerAccount();
       const msg = { typeUrl: "/cosmos.bank.v1beta1.MsgSend", value: { fromAddress: relayer.cosmos, toAddress: String(b.address), amount: [{ denom: "uqor", amount: "1000000" }] } };
-      const t = await exclusive("fund native account", () => sendNative(relayer, [msg], 300000, 60000));
+      // The relayer's ONE account signs EVM txs (relayer service) and this native send: their shared sequence can
+      // race ("account sequence mismatch"), so retry a few times with a fresh sequence.
+      const t = await exclusive("fund native account", async () => {
+        for (let i = 0; ; i++) {
+          try {
+            return await sendNative(relayer, [msg], 300000, 60000);
+          } catch (e) {
+            if (i >= 4 || !/sequence mismatch/i.test(String((e as Error).message))) throw e;
+            await new Promise((r) => setTimeout(r, 3000 + 2000 * i));
+          }
+        }
+      });
       if (t.code !== 0) return send(res, 502, { error: "bank send failed", rawLog: t.rawLog });
       funded[rec.machineId] = { address: b.address, cosmosHash: t.transactionHash, explorerUrl: `${NET.explorer}/tx/${t.transactionHash}`, at: new Date().toISOString() };
       mkdirSync(VAULT, { recursive: true });
@@ -253,6 +332,10 @@ createServer(async (req, res) => {
       if (sev !== 1 && sev !== 2) return send(res, 400, { error: "severity must be 1 (advisory) or 2 (stop payments)" });
       const reason = String(b.reason ?? "").slice(0, 200);
       if (!reason) return send(res, 400, { error: "reason required" });
+      const recalls = existsSync(RECALLS) ? JSON.parse(readFileSync(RECALLS, "utf8")) : {};
+      recalls[String(b.releaseId)] = { reason, reasonHash: keccak256(toBytes(reason)), severity: sev, at: new Date().toISOString() };
+      mkdirSync(VAULT, { recursive: true });
+      writeFileSync(RECALLS, JSON.stringify(recalls, null, 2));
       return send(res, 200, await runDemo("recall release #" + b.releaseId, () => recallRelease(BigInt(b.releaseId), reason, sev as 1 | 2)));
     }
     const demo = url.match(/^\/demo\/([a-z-]+)$/)?.[1];
