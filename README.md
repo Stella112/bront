@@ -13,7 +13,8 @@
 2. **See the proof:** **[/proof](https://bront.38-49-209-149.sslip.io/proof)** lists every approval, attestation, payment, receipt, reclaim, recall, sealed fix and **on-chain refusal** (decoded revert reason), newest first, each with an explorer link. Filter by machine, feature and result.
 3. **Meet the maker:** **[/maker](https://bront.38-49-209-149.sslip.io/maker)** is Bront Devices (*a demo manufacturer run by the BRONT team, not a third-party company*): its ML-DSA-87 role keys and their registration txs, every release with its approvals, recalls, sealed fixes and security advisories.
 4. **Make your phone a machine:** open **[/machine](https://bront.38-49-209-149.sslip.io/machine)**. It generates an ML-DSA-87 key in the browser and shows a QR code; once the maker approves it, tap *Attest*, *Buy a compute job*, *Bind KEM key* or *Try to open the latest sealed fix*.
-5. **Check everything yourself:** `pnpm install && pnpm build && pnpm judge` re-checks every claimed transaction ([EVIDENCE.md](EVIDENCE.md), generated into `evidence/claims.json`) against the live chain and re-derives every refusal reason by replaying it (last run, 1 Dec after audit #1 fixes: **128/128 PASS**, 113 claimed txs).
+5. **Check everything yourself:** `pnpm install && pnpm build && pnpm judge` re-checks every claimed transaction ([EVIDENCE.md](EVIDENCE.md), generated into `evidence/claims.json`) against the live chain and re-derives every refusal reason by replaying it (last run, 1 Dec 23:30 UTC: **172/172 PASS**, 154 claimed transactions across the EVM lane, native spending rules and the bront-1 rollup).
+6. **More pages:** every machine has a public passport at `/m/<machineId>` (QR code, credential, release, attestation, recall/revocation, KEM and passkey status, spend per category, last 20 txs); [/rollup](https://bront.38-49-209-149.sslip.io/rollup) shows the bront-1 rollup batches and watchtower verdicts; [/insurer](https://bront.38-49-209-149.sslip.io/insurer) is the demo insurer's view of sealed incident reports.
 
 ![BRONT dashboard, live](docs/screenshots/dashboard-v2-live.jpg)
 
@@ -30,7 +31,10 @@ Robots, vehicles and industrial devices stay in the field for 10–20 years. The
 | **ReleaseRegistry** | A release (device class, version, **manifest hash**) becomes installable only after **2-of-3 ML-DSA-87 approvals from distinct roles** (maker, auditor, operator). Versions only go up. **Recall** (9.1): 2 distinct roles recall a release with a reason and a severity; severity 2 stops payments at once and raises the class's recall floor, so only a *strictly newer* approved release brings machines back. A recalled release can never be approved again. |
 | **FleetRegistry** | A machine joins only with a **maker credential** (the maker's ML-DSA-87 signature over the machine id, key, **kind** and **service category**) plus the machine's own **proof of possession**. Consumers pay; providers (e.g. `COMPUTE`) sell. A machine binds its **ML-KEM-1024** key with its own ML-DSA-87 signature. Revocation by the operator is permanent. |
 | **Attestation** | A **single-use, expiring challenge**, answered with an ML-DSA-87 signature over the challenge, the version and the **hash of the software it actually runs**. It must match an approved, non-recalled release. Replays and expired answers fail. |
-| **MachineWallet** (Trust Gate) | `payService` runs the **six checks** on the payer and checks the **provider** (registered provider of that category, credential, not revoked, fresh, approved non-recalled release; otherwise `ProviderNotTrusted(reason)`). The money goes to **escrow**; the provider's ML-DSA-87 **delivery receipt** (`confirmDelivery`, with the result hash) releases it; with no receipt the payer **reclaims** after the receipt window. Daily caps count escrow. |
+| **MachineWallet** v4 (Trust Gate) | `payService` runs the **six checks** on the payer and checks the **provider** (registered provider of that category, credential, not revoked, fresh, approved non-recalled release; otherwise `ProviderNotTrusted(reason)`). The operator's policy sets **per category a daily cap and a per-payment maximum** and optionally a list of **approved providers**; a **single-use, expiring operator override** (ML-DSA-87) lets one payment exceed them. The money goes to **escrow**; the provider's ML-DSA-87 **delivery receipt** releases it; with no receipt the payer **reclaims** after the receipt window. A machine with a bound passkey pays only with **both** signatures (`HardwareKeyRequired` otherwise). |
+| **HardwareKeyRegistry** | A machine binds a **WebAuthn passkey** (P-256 key in the phone's secure hardware) with its own ML-DSA-87 signature; nobody can rebind it without that signature. Passkey assertions are verified on-chain with OpenZeppelin's audited WebAuthn/P256 code (Diana has no RIP-7212 precompile). |
+| **IncidentFeed** | A demo **insurer** (ML-DSA-87 key with proof of possession + ML-KEM-1024 key) receives an incident report for every recall, revocation, refused payment, fix and late fix: sealed with QoreSeal to the insurer and the auditor, its hash posted on-chain by the operator (ML-DSA-87), one per referenced transaction. |
+| **TrustJournal** | Revocations, recalls and sealed-fix publications go through it: the EVM action **and** an entry on QoreChain's **Native lane** (CosmWasm, through the Cross-VM bridge 0x…0901) in the **same transaction**; if the Native write fails, the whole action reverts. |
 | **FixChannel** | After a recall, 2-of-3 roles **publish a sealed fix**: the hash of a QoreSeal ML-KEM-1024 envelope that only the listed active machines can open, pointing at an approved newer release. Each machine **acknowledges** the manifest it installed. `fixStats` gives recipients, acks, recall→publish time and median publish→install time. |
 | **PQAuth** (base) | key hash → deadline → single-use nonce → `pqcVerify` at `0x…0A01`. **Fail closed**: an empty, reverting or `false` precompile answer never authorises anything. |
 | ClassicalMachineWallet | **Deliberately weak control** (trusts `msg.sender` only), deployed so the dashboard can show a stolen classical key draining it while BRONT refuses the same key. |
@@ -122,7 +126,13 @@ v1/v2 (earlier contracts, still on-chain):
 - **6 contracts (v3) on Diana**: recall, trusted providers + escrow, sealed fix channel. Bront Devices role keys registered with ML-DSA-87 proof of possession and locked. fUSD moves for real. See [deployments/diana.json](deployments/diana.json) and [DEPLOYMENTS.md](DEPLOYMENTS.md).
 - **Machine-to-machine payments**: real SHA-256 compute jobs between two VPS machines, escrow, signed receipts, reclaim.
 - **Fleet recall and sealed fixes**: ML-KEM-1024 envelopes via **QoreSeal**, machine KEM keys in QoreChain's native KEM key registry (`MsgRegisterKEMKey`), automatic verified install and on-chain acknowledgements.
-- **Public proof** ([/proof](https://bront.38-49-209-149.sslip.io/proof)) and maker page ([/maker](https://bront.38-49-209-149.sslip.io/maker)) built from chain events.
+- **Public proof** ([/proof](https://bront.38-49-209-149.sslip.io/proof)) and maker page ([/maker](https://bront.38-49-209-149.sslip.io/maker)) built from chain events; a **machine passport** per machine (`/m/<id>`).
+- **Spending categories, per-payment maximum, approved providers, operator override**: an `OverPerTxMax` refusal and a single-use override, both on-chain.
+- **Hardware passkey on the phone** (WebAuthn P-256 + ML-DSA-87 dual signature, verified on-chain; 10 Foundry tests with real P-256 signatures). Live phone test: done by Maris on camera.
+- **Insurer feed**: sealed incident reports on-chain; opened in the browser with the insurer key; an outsider key gets `NOT_A_RECIPIENT`.
+- **Cross-VM trust journal**: journaled revocation (Native receipt written by the TrustJournal contract) and a forced Native failure that reverted the EVM revocation — both on-chain.
+- **Native spending rules as a second cap**: machine funding moves through an x/abstractaccount rule-bound key (fUSD only, ≤ 2 per execution, ≤ 10 per day, two allowed calls); the chain itself refused an over-limit and an off-list call.
+- **bront-1 machine payments rollup** ([ROLLUP.md](ROLLUP.md), [/rollup](https://bront.38-49-209-149.sslip.io/rollup)): created (10,000 QOR stake) and bonded; machines bind their own accounts and sign check-ins and payments; the gateway applies BRONT's trust rules (rejections with reason codes); batches anchored with ML-DSA-87; settlement receipt valid on all checks; a withdrawal paid after the challenge window; an independent watchtower re-executes every batch and signs verdicts; fraud proof on a wrong root decided as the chain does.
 - **Real ML-DSA-87** (FIPS 204; 2,592-byte keys, 4,627-byte signatures) verified on-chain by `pqcVerify` in every sensitive action, about 110k gas per verification inside a contract.
 - **Two VPS machine agents** running unattended under systemd: real software attestation of their own build, scheduled payments, local verification of their release approvals.
 - **A phone page** where any phone becomes a machine (in-browser ML-DSA-87).
@@ -133,23 +143,27 @@ v1/v2 (earlier contracts, still on-chain):
 
 ## Future integration (not built — labelled honestly)
 
-- **bront-1 machine payments rollup** (change order 11): moved to Future by decision. Spike R1 read the live RDK parameters: creating a rollup on Diana needs a 10,000 QOR stake plus a 1,000 QOR submitter bond, far above faucet funding ([OPEN_QUESTIONS.md Q10](OPEN_QUESTIONS.md)). The design (ML-DSA-87-signed PAY/CHECKIN inbox, trust rules from the v3 registries, watchtower) is in [IDEAS.md](IDEAS.md). Nothing about bront-1 is claimed.
-- **Hardware root of trust:** TPM or secure-element measured boot signing the manifest, instead of software self-hashing. See [LIMITS.md](LIMITS.md).
-- **Role keys held by three people / HSMs** instead of one person (today: one person holds all three Bront Devices key files).
+- **Rollup trust court** (change order 11.4): slashing a submitter for an included rule-breaking payment. Today the watchtower flags such a payment in its signed verdict; it does not slash.
+- **Hardware root of trust for the VPS machines** (TPM / secure element measured boot) instead of software self-hashing. See [LIMITS.md](LIMITS.md).
+- **Role keys held by three people / HSMs** instead of one person (today: Maris holds all three Bront Devices key files).
 - **QoreX signing EVM transactions directly**, removing the relayer.
-- Passkey (hardware-bound) second key on the phone, insurer feed, cross-VM journal (change order 10.3–10.5); maker key rotation; bug-bounty escrow.
-- **QoreScan** CBOM attached per release on-chain (today: one CBOM for the deployment, below); native x/abstractaccount spending rules under the contract caps.
+- **Machine names via the Handles kit**: spiked — `@qorechain/handles` 0.1.0 resolves handles but cannot register them for machines (OPEN_QUESTIONS); not built.
+- **The phone in the native KEM registry** (today it binds its KEM key on-chain only); maker key rotation; bug-bounty escrow; a per-release on-chain CBOM.
 - Mainnet once QoreChain activates the PQ precompiles there (testnet only today).
 
-## Addresses (Diana testnet, v3 — current)
+## Addresses (Diana testnet, v4 — current)
 
 | | Address |
 |---|---|
 | ReleaseRegistry | `0xF8b2555b1b60dDA376e8c48D09CbB7E57666bD04` |
 | FleetRegistry | `0x0Eb82A1B72961D9319B46611e36abE796Eeaf81a` |
 | Attestation | `0xb4eE37aD032E409813eE754C1d2434f4FcfD79A9` |
-| MachineWallet | `0x7dA336Fb5636D271c426246Ed12368eF35d6ed5D` |
+| MachineWallet (v4) | `0x147c2EDF6B05322fF3ae28945ebb27F21e1CbA00` (v3: `0x7dA336Fb…ed5D`, history) |
 | FixChannel (v3.1, after QCAI audit #1) | `0x53723a248c30deC69d53f996BD167bDA02D719F9` |
+| HardwareKeyRegistry (v4) | `0x88E13d444274273F89B8faA749CBc01b86f38658` |
+| IncidentFeed (v4) | `0xAc69B213e9E948509DDA70F71a9be7AAf09D2881` |
+| TrustJournal (v4, cross-VM) | `0x14BD04FE313a17a237d72b09FD808e26f9478d5D` → Native journal `qor1xjayq5ev55tkzpml9klxwyshr7gdrha0nurha9jhm0f0gdckksgs3gltw8` |
+| bront-1 rollup | rollup id `bront-1`, operator `qor10gtmklrulmm6l06gwt7fq4d4r0pve5a4a7ut0e`, watchtower `qor14wj2nevs466hck60uwwjs8agpkza5ryszw5qka` |
 | ClassicalMachineWallet (deliberately weak control) | `0x6eA20E44887EFeF263fC7806a1D422a44c00F368` |
 | fUSD (fest token) | `0x97143B771D34ddb9130b807b135Ae675A5a963CA` |
 | pqcVerify / pqcKeyStatus precompiles | `0x…0A01` / `0x…0A02` |
@@ -211,17 +225,26 @@ Only kits actually imported in this repo:
 | Kit | Used for | Where |
 |---|---|---|
 | **qorechain-pqc**: `@qorechain/pqc` 0.2.3 | ML-DSA-87 keygen, sign and verify: role keys, VPS agents, **in-browser phone keys**, local release verification, test vectors | `packages/pq` → agents, control, web |
-| **QoreChain SDK**: `@qorechain/sdk` 0.14.0 | Unified account; ML-DSA-87 key registration with proof of possession; hybrid-signed `MsgOpenEVMWindow` | `scripts/src/lib/chain.ts`, control |
+| **QoreChain SDK**: `@qorechain/sdk` 0.14.0 | Unified account; ML-DSA-87 key registration with proof of possession; hybrid-signed `MsgOpenEVMWindow`; **x/abstractaccount spending rules + `MsgExecuteEVM`** (rule-bound funding key) | `scripts/src/lib/chain.ts`, `scripts/src/spending-rules.ts`, control, agents |
+| **QoreSeal**: `@qorechain/qoreseal` 0.1.0 | ML-KEM-1024 envelopes: sealed fixes to machines, sealed incident reports to the insurer + auditor; `MsgRegisterKEMKey` | agents, `scripts/src/maker/publish-fix.ts`, control, web |
+| **Rollup Development Kit**: `@qorechain/rdk` 0.9.0 | bront-1: create, bond, deposit, post, plan + submit batches (ML-DSA-87 anchors), settlement receipts, withdrawals, fraud proofs, Cross-VM precompile status | `apps/rollup`, agents |
 | **QoreChain SDK (EVM)**: `@qorechain/evm` 0.14.0 | EVM window status, refusal classification, qor1↔0x | relayer, scripts |
 | **QoreScan**: `@qorechain/qorescan` 0.1.0 (CLI, run via npx) | CycloneDX CBOM of the deployment | [evidence/cbom.json](evidence/cbom.json) |
 
 QoreChain network features:
 - `pqcVerify` precompile (every signed action)
-- `pqcKeyStatus` precompile (Phase 0 probe)
+- `pqcKeyStatus` precompile (machine passports show each machine's native-account key status; Phase 0 probe)
+- the Cross-VM bridge precompile (0x…0901) into the governance-allowlisted Native journal
+- the native KEM key registry (`MsgRegisterKEMKey`)
+- the x/rdk rollup module (bront-1) and x/abstractaccount spending rules
 - EVM authorisation windows with `allowedTargets`
 - hybrid ML-DSA-87 native transactions
 - faucet and fUSD
 - the QCAI contract auditor
+
+Other code and patterns used (credited):
+- **OpenZeppelin Contracts 5.6.1** (MIT, audited): `WebAuthn` + `P256` for passkey verification, vendored in `contracts/lib/openzeppelin-contracts`.
+- **Official QoreChain workshops** ([qorechain/build-before-qday](https://github.com/qorechain/build-before-qday)): Workshop 3 Cross-VM (`qday-receipts`, the allowlisted Native contract our journal writes into) and Workshop 4 rollup (the bront-1 flow is adapted from it).
 
 ## Credits
 

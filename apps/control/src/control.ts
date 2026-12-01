@@ -21,7 +21,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
 import { existsSync, readFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { relayerAccount, sendNative, NET } from "@bront/scripts";
 import { keccak256, toBytes } from "viem";
-import { proofRows } from "./proof.js";
+import { proofRows, rollupRows } from "./proof.js";
 import { incidentList, incidentState, processIncidents } from "./incidents.js";
 import type { Hex } from "viem";
 import { DEVICE_CLASS } from "@bront/scripts";
@@ -302,7 +302,7 @@ createServer(async (req, res) => {
     if (req.method === "GET" && url === "/providers") return send(res, 200, await localProviders());
     if (req.method === "GET" && url.startsWith("/proof")) {
       const q = new URL(url, "http://x").searchParams;
-      let rows = await proofRows();
+      let rows = [...(await proofRows()), ...(await rollupRows())].sort((a, b) => b.at - a.at);
       const m = q.get("machine")?.toLowerCase(), f = q.get("feature"), r = q.get("result");
       if (m) rows = rows.filter((x) => x.machineId?.toLowerCase() === m);
       if (f) rows = rows.filter((x) => x.feature === f);

@@ -11,7 +11,7 @@ import { dep, fmtV } from "./chain.js";
 export interface ProofRow {
   block: number; at: number; logIndex: number;
   evmHash: Hex; cosmosHash?: string; explorerUrl?: string;
-  feature: "maker" | "release" | "recall" | "fleet" | "attestation" | "policy" | "payment" | "fix" | "refusal" | "insurer" | "hardware-key" | "cross-vm";
+  feature: "maker" | "release" | "recall" | "fleet" | "attestation" | "policy" | "payment" | "fix" | "refusal" | "insurer" | "hardware-key" | "cross-vm" | "rollup";
   kind: string; result: "success" | "reverted"; reason?: string;
   machineId?: string; detail: string;
 }
@@ -129,4 +129,20 @@ async function build(): Promise<ProofRow[]> {
   }
   save(c);
   return c.rows;
+}
+
+/** bront-1 lane for /proof: the gateway's records (QoreChain native txs: binds, check-ins, payments, anchors, withdrawals). */
+export async function rollupRows(): Promise<ProofRow[]> {
+  const g: any = await fetch("http://127.0.0.1:8820/state", { signal: AbortSignal.timeout(20_000) }).then((r) => r.json()).catch(() => null);
+  if (!g) return [];
+  const rows: ProofRow[] = [];
+  const add = (r: { cosmosHash: string; detail: string; at: string; machineId?: string }) =>
+    rows.push({ block: 0, at: Math.floor(Date.parse(r.at) / 1000), logIndex: 0, evmHash: "" as Hex, cosmosHash: r.cosmosHash, explorerUrl: `https://explore.qore.network/tx/${r.cosmosHash}`, feature: "rollup", kind: "bront-1", result: "success", machineId: r.machineId, detail: r.detail });
+  for (const b of g.batches ?? []) {
+    if (b.anchorTx) add({ cosmosHash: b.anchorTx, at: b.at || new Date(0).toISOString(), detail: `bront-1 batch ${b.index} anchored on QoreChain (ML-DSA-87), ${b.entries} inbox entries` });
+    for (const p of b.posts ?? []) add({ cosmosHash: p.cosmosHash, at: p.at, machineId: p.machineId, detail: `bront-1 ${p.kind}${p.amount ? ` ${Number(p.amount) / 1e6} QOR` : ""}${p.providerId ? " to a trusted provider" : ""}` });
+    for (const r of b.rejected ?? []) rows.push({ block: 0, at: Math.floor(Date.parse(r.at) / 1000), logIndex: 0, evmHash: "" as Hex, feature: "rollup", kind: "bront-1 rejected", result: "reverted", reason: r.reason, machineId: r.machineId, detail: `bront-1 gateway rejected a payment (reason ${r.code}: ${r.reason}) — never posted` });
+    for (const w of b.withdrawalTxs ?? []) add({ cosmosHash: w.cosmosHash, at: b.at || new Date(0).toISOString(), detail: `bront-1 withdrawal #${w.index} paid on QoreChain after the challenge window` });
+  }
+  return rows;
 }

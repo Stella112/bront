@@ -80,7 +80,7 @@ export default function Page() {
         <div>
           <h1 className={s.title}>BRONT — Machine Trust Network</h1>
           <p className={s.tag}>Trust is built into every machine · QoreChain Diana testnet (EVM chain id 9800)</p>
-          <p className={s.meta}><a href="/proof">proof (every claim, with tx)</a> · <a href="/maker">Bront Devices (demo maker)</a> · <a href="/insurer">insurer (demo)</a> · <a href="/machine">phone machine</a></p>
+          <p className={s.meta}><a href="/proof">proof (every claim, with tx)</a> · <a href="/maker">Bront Devices (demo maker)</a> · <a href="/insurer">insurer (demo)</a> · <a href="/rollup">bront-1 rollup</a> · <a href="/machine">phone machine</a></p>
         </div>
         <div className={s.meta}>
           {st?.relayer ? (

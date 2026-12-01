@@ -9,7 +9,7 @@ interface Row {
   block: number; at: number; evmHash: string; explorerUrl?: string; feature: string; kind: string;
   result: "success" | "reverted"; reason?: string; machineId?: string; detail: string;
 }
-const FEATURES = ["all", "maker", "release", "recall", "fleet", "attestation", "policy", "payment", "fix", "refusal"];
+const FEATURES = ["all", "maker", "release", "recall", "fleet", "attestation", "policy", "payment", "fix", "refusal", "hardware-key", "insurer", "cross-vm", "rollup"];
 
 export default function Proof() {
   const [data, setData] = useState<{ rows: Row[]; total: number; generatedAt: string; contracts: Record<string, string> } | null>(null);
@@ -70,13 +70,13 @@ export default function Proof() {
           <thead><tr><th>time (UTC)</th><th>feature</th><th>what it proves</th><th>result</th><th>machine</th><th>tx</th></tr></thead>
           <tbody>
             {rows.map((r) => (
-              <tr key={r.evmHash + r.kind + r.detail}>
+              <tr key={(r.evmHash || (r as any).cosmosHash || "") + r.kind + r.detail + r.at}>
                 <td className={s.small}>{r.at ? new Date(r.at * 1000).toISOString().replace("T", " ").slice(0, 19) : `block ${r.block}`}</td>
                 <td><span className={s.tag}>{r.feature}</span></td>
                 <td>{r.detail}</td>
                 <td>{r.result === "success" ? <span className={`${s.badge} ${s.ok}`}>success</span> : <span className={`${s.badge} ${s.bad}`}>reverted: {r.reason}</span>}</td>
                 <td className={s.hash}>{r.machineId ? short(r.machineId, 8) : "—"}</td>
-                <td className={s.hash}>{r.explorerUrl ? <a href={r.explorerUrl} target="_blank" rel="noreferrer">{short(r.evmHash, 8)}</a> : short(r.evmHash, 8)}</td>
+                <td className={s.hash}>{r.explorerUrl ? <a href={r.explorerUrl} target="_blank" rel="noreferrer">{short(r.evmHash || (r as any).cosmosHash, 8)}</a> : short(r.evmHash, 8) || "—"}</td>
               </tr>
             ))}
           </tbody>
