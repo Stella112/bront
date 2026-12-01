@@ -16,7 +16,7 @@ const DEMOS: { id: string; title: string; expected: string }[] = [
   { id: "attacker-push", title: "Attacker with only a classical key pushes a release", expected: "Reverts: NoQuorum · forged approval: InvalidPQSignature" },
   { id: "rollback", title: "Push an older version", expected: "Reverts: VersionRollback" },
   { id: "replay", title: "Replay a real agent attestation (copied from the chain)", expected: "Reverts: ChallengeUsed" },
-  { id: "agent-pay-now", title: "Healthy machine (agent-1) buys a service", expected: "Payment succeeds" },
+  { id: "agent-pay-now", title: "Healthy machine (agent-1) buys a compute job from agent-2", expected: "Escrowed, provider receipt releases it" },
   { id: "agent-overspend", title: "Machine (agent-1) exceeds its daily cap", expected: "Reverts: OverDailyCap" },
   { id: "classical", title: "Stolen classical key: weak wallet vs BRONT", expected: "Weak wallet drained · BRONT: InvalidPQSignature" },
 ];
@@ -70,6 +70,8 @@ export default function Page() {
   const busy = running !== null || !!st?.busy;
   const agents: any[] = st?.agents ?? [];
   const pending = (st?.machines ?? []).filter((m: any) => m.status === "pending");
+  const recalls = (st?.releases ?? []).filter((r: any) => r.recall?.done);
+  const stopped = (st?.machines ?? []).filter((m: any) => m.stoppedByRecall && !m.revoked);
 
   return (
     <main className={s.wrap}>
@@ -77,6 +79,7 @@ export default function Page() {
         <div>
           <h1 className={s.title}>BRONT — Machine Trust Network</h1>
           <p className={s.tag}>Trust is built into every machine · QoreChain Diana testnet (EVM chain id 9800)</p>
+          <p className={s.meta}><a href="/proof">proof (every claim, with tx)</a> · <a href="/maker">Bront Devices (demo maker)</a> · <a href="/machine">phone machine</a></p>
         </div>
         <div className={s.meta}>
           {st?.relayer ? (
@@ -97,6 +100,20 @@ export default function Page() {
 
       {err && <p className={s.err}>{err}</p>}
 
+      {recalls.length > 0 && (
+        <div className={s.banner} style={{ borderColor: "var(--bad)", background: "rgba(255,93,93,.08)" }}>
+          <b style={{ color: "var(--bad)" }}>Recall</b>{" "}
+          {recalls.slice(0, 3).map((r: any) => (
+            <span key={r.id}>
+              {r.deviceClass} {r.version} (release #{r.id}) recalled {r.recall.at ? new Date(r.recall.at * 1000).toISOString().replace("T", " ").slice(0, 16) + " UTC" : ""} by {r.recall.votes.join(" + ")}
+              {" "}· severity {r.recall.severity === 2 ? "2 (payments stop)" : "1 (advisory)"} ·{" "}
+            </span>
+          ))}
+          {stopped.length ? <>affected now: <b>{stopped.map((m: any) => m.label).join(", ")}</b> — stopped by recall until they attest a newer approved release.</> : <>no machine is running a recalled release any more.</>}
+          {" "}<a href="/maker">advisories + reasons →</a>
+        </div>
+      )}
+
       <section className={s.card}>
         <h2>Machines</h2>
         <table className={s.table}>
@@ -106,12 +123,12 @@ export default function Page() {
               const a = agents.find((x) => x.machineId?.toLowerCase() === m.machineId.toLowerCase());
               return (
                 <tr key={m.machineId}>
-                  <td>{m.label} <span className={s.chip}>{m.kind === "agent" ? "VPS edge node" : "phone"}</span><div className={`${s.hash} mono`}>{short(m.machineId)}</div></td>
+                  <td>{m.label} <span className={s.chip}>{m.kind === "agent" ? "VPS edge node" : "phone"}</span> <span className={`${s.chip} ${m.role === "provider" ? s.chipOn : ""}`}>{m.role === "provider" ? `${m.category ?? "COMPUTE"} provider` : "consumer"}</span>{m.kemKeyBound && <span className={s.chip} title="ML-KEM-1024 key bound (sealed fixes)">KEM</span>}<div className={`${s.hash} mono`}>{short(m.machineId)}</div></td>
                   <td>
                     {a ? <>v{a.running.version} <span className={`${s.badge} ${a.running.approvedOnChain ? s.ok : s.bad}`}>{a.running.approvedOnChain ? "approved build" : "UNAPPROVED build"}</span><div className={`${s.hash} mono`}>{short(a.running.manifestHash)}</div></> : m.attestedFirmware ?? "—"}
                   </td>
                   <td><span className={`${s.badge} ${m.attestationFresh ? s.ok : s.warn}`}>{m.attestationFresh ? "fresh" : "stale"}</span><div className={s.hash}>{age(m.lastAttestationAgeSec)}</div></td>
-                  <td>{m.revoked ? <span className={`${s.badge} ${s.bad}`}>revoked</span> : <span className={`${s.badge} ${s.ok}`}>active</span>}</td>
+                  <td>{m.revoked ? <span className={`${s.badge} ${s.bad}`}>revoked</span> : m.stoppedByRecall ? <span className={`${s.badge} ${s.bad}`}>stopped by recall</span> : <span className={`${s.badge} ${s.ok}`}>active</span>}</td>
                   <td>{m.spentToday} / {m.dailyCap} fUSD</td>
                   <td>{m.balance} fUSD</td>
                   <td>{!m.revoked && <button className={s.small} disabled={busy} onClick={() => act("revoke", "/machines/revoke", { machineId: m.machineId }, true)}>revoke</button>}</td>
@@ -148,7 +165,7 @@ export default function Page() {
                   <td className={s.hash}>{r.deviceClass}</td>
                   <td>{r.version}<div className={`${s.hash} mono`}>{short(r.manifestHash)}</div></td>
                   <td>{["maker", "auditor", "operator"].map((role) => <span key={role} className={`${s.chip} ${r.approvals.includes(role) ? s.chipOn : ""}`}>{role}</span>)}</td>
-                  <td><span className={`${s.badge} ${r.status === "approved" ? s.ok : r.status === "revoked" ? s.bad : s.dim}`}>{r.status}</span></td>
+                  <td><span className={`${s.badge} ${r.status === "approved" ? s.ok : r.status === "revoked" || r.status.startsWith("recalled") ? s.bad : s.dim}`}>{r.status}</span></td>
                 </tr>
               ))}
             </tbody>
@@ -160,7 +177,7 @@ export default function Page() {
           <table className={s.table}>
             <tbody>
               <tr><td><b>ClassicalMachineWallet</b><div className={s.hash}>DELIBERATELY WEAK control · trusts msg.sender</div></td><td>{st?.classicalWalletFusd ?? "…"} fUSD left</td></tr>
-              <tr><td><b>BRONT MachineWallet</b><div className={s.hash}>ML-DSA-87 + payee policy + 5 checks</div></td><td>{(st?.machines ?? []).reduce((a: number, m: any) => a + (m.balance ?? 0), 0).toFixed(2)} fUSD held for machines</td></tr>
+              <tr><td><b>BRONT MachineWallet</b><div className={s.hash}>ML-DSA-87 + category policy + 6 checks + trusted provider + escrow</div></td><td>{(st?.machines ?? []).reduce((a: number, m: any) => a + (m.balance ?? 0), 0).toFixed(2)} fUSD held for machines</td></tr>
             </tbody>
           </table>
           <p className={s.note}>The same classical key (the relayer&apos;s EVM key, imagine it stolen) owns the weak wallet. Press the button below: it drains the weak wallet, and is refused by BRONT.</p>
