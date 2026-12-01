@@ -1,0 +1,10 @@
+{
+  "description": "Second cap on the relayer account: x/abstractaccount SpendingRule bound to an ed25519 funding key (MsgExecuteEVM). fUSD only, <= 2 fUSD per execution, <= 10 fUSD per UTC day, only fUSD.approve + MachineWallet.deposit. Native (Cosmos) tx hashes; refusals are code-0 txs with the event abstractaccount_execution_failed.",
+  "claims": [
+    { "what": "relayer links the funding key with the spending rule (MsgUpdateSpendingRules + MsgRegisterAuthenticator, hybrid ML-DSA-87)", "cosmosHash": "9394C43503FDC1362616DBF514F07779C71D160305856AE5D39684E5D8EEE174", "expect": "success" },
+    { "what": "rule-bound key approves 1 fUSD for MachineWallet (MsgExecuteEVM)", "cosmosHash": "411F89A53910A29AA73AEF390417B34530395821CF64C56FAC953F984AB06E9B", "expect": "success" },
+    { "what": "rule-bound key deposits 1 fUSD for agent-1 (MsgExecuteEVM)", "cosmosHash": "9C494E05E97B240A798ED64CAC122EF3CCD81766D189B1ED8C8C7B771FEB06A9", "expect": "success" },
+    { "what": "rule-bound key tries a 3 fUSD approve: over the 2 fUSD per-execution limit", "cosmosHash": "2DB1DB78EC2D4AF3B7F8A1C9E2B89973B3F1DC7091809F841BDA7B471F3ADBEF", "expect": "refused", "reason": "spending limit exceeded" },
+    { "what": "rule-bound key tries to call the weak control wallet: not in allowed_evm_calls", "cosmosHash": "5EA8E6AECBD4DD976F812CB1F505B6734FBE62EDBA8C02F113D683BFF55996C8", "expect": "refused", "reason": "authenticator not permitted" }
+  ]
+}

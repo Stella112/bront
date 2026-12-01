@@ -84,8 +84,26 @@ export async function approveRegistration(machineId: string): Promise<MachineRec
   }
   if ((await read<bigint>("MachineWallet", "balanceOf", [rec.machineId])) === 0n) {
     const amount = FUNDING[rec.kind];
-    record(`approve exactly ${Number(amount) / 1e6} fUSD`, await intent("approve", [dep.contracts.MachineWallet, amount]));
-    record(`deposit ${Number(amount) / 1e6} fUSD`, await intent("deposit", [rec.machineId, amount]));
+    if (existsSync(new URL("../../../../keys/relayer-funding.ed25519", import.meta.url))) {
+      // second cap (description §6): fund through the relayer's RULE-BOUND authenticator key (x/abstractaccount
+      // SpendingRule: fUSD only, <= 2 fUSD per execution, <= 10 fUSD per day, only approve + deposit), MsgExecuteEVM
+      const { executeAsFundingKey } = await import("@bront/scripts/dist/spending-rules.js");
+      const { encodeFunctionData, erc20Abi, parseAbi } = await import("viem");
+      const chunk = 1_000_000n;
+      for (let left = amount; left > 0n; left -= chunk) {
+        const amt = left < chunk ? left : chunk;
+        const ap = await executeAsFundingKey(dep.contracts.fUSD as string, encodeFunctionData({ abi: erc20Abi, functionName: "approve", args: [dep.contracts.MachineWallet as Address, amt] }));
+        rec.txs.push({ step: `rule-bound funding key approves ${Number(amt) / 1e6} fUSD (MsgExecuteEVM under a native spending rule)`, explorerUrl: ap.explorerUrl, status: ap.success ? "success" : "refused", error: ap.success ? undefined : String(ap.reason) });
+        if (!ap.success) break;
+        const dp = await executeAsFundingKey(dep.contracts.MachineWallet as string, encodeFunctionData({ abi: parseAbi(["function deposit(bytes32,uint256)"]), functionName: "deposit", args: [rec.machineId, amt] }));
+        rec.txs.push({ step: `rule-bound funding key deposits ${Number(amt) / 1e6} fUSD`, explorerUrl: dp.explorerUrl, status: dp.success ? "success" : "refused", error: dp.success ? undefined : String(dp.reason) });
+        upsertMachine(rec);
+        if (!dp.success) break;
+      }
+    } else {
+      record(`approve exactly ${Number(amount) / 1e6} fUSD`, await intent("approve", [dep.contracts.MachineWallet, amount]));
+      record(`deposit ${Number(amount) / 1e6} fUSD`, await intent("deposit", [rec.machineId, amount]));
+    }
   }
   rec.status = "registered";
   upsertMachine(rec);

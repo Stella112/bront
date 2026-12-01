@@ -88,11 +88,26 @@ for (const n of [1, 2]) {
 // 6. every claimed transaction (evidence/claims.json = the generated table in EVIDENCE.md) against the live chain:
 //    mined, with the claimed outcome; for refusals the revert reason is re-derived by eth_call replay at the parent block
 const claimsFile = repoPath("evidence/claims.json");
-const claims: { era: string; feature: string; what: string; evmHash: Hex; expect: "success" | "reverted"; error?: string }[] =
+const claims: { era: string; feature: string; what: string; evmHash: Hex; expect: "success" | "reverted" | "refused"; error?: string }[] =
   existsSync(claimsFile) ? JSON.parse(readFileSync(claimsFile, "utf8")) : [];
 const summary: Record<string, { pass: number; fail: number }> = {};
 for (const c of claims) {
   let pass = false, detail = "";
+  if ((c as any).lane === "native") {
+    // native claim: the Cosmos tx exists with code 0; a refusal carries abstractaccount_execution_failed with the reason
+    try {
+      const r: any = await (await fetch(`${NET.rest}/cosmos/tx/v1beta1/txs/${(c as any).cosmosHash}`)).json();
+      const ev = (r.tx_response?.events ?? []).find((e: any) => e.type === "abstractaccount_execution_failed");
+      const reason = ev ? String(ev.attributes.find((a: any) => a.key === "reason")?.value ?? "") : "";
+      pass = r.tx_response?.code === 0 && (c.expect === "success" ? !ev : !!ev && (!c.error || reason.includes(c.error)));
+      detail = `${String((c as any).cosmosHash).slice(0, 14)}… code=${r.tx_response?.code}, height ${r.tx_response?.height}${ev ? `, refused natively: ${reason.slice(0, 90)}` : ""}`;
+    } catch (e) { detail = String((e as Error).message).split(String.fromCharCode(10))[0]; }
+    const k = `${c.era} ${c.feature}`;
+    summary[k] ??= { pass: 0, fail: 0 };
+    summary[k][pass ? "pass" : "fail"]++;
+    rec(`[${c.era}/${c.feature}] ${c.expect === "success" ? "native" : "refused natively"}: ${c.what}`, pass, detail);
+    continue;
+  }
   try {
     const rc = await publicClient.getTransactionReceipt({ hash: c.evmHash });
     if (c.expect === "success") {

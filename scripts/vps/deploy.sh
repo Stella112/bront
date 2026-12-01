@@ -37,6 +37,7 @@ for r in maker auditor operator; do
   [ -f "keys/maker/$r.seed" ] || continue
   ssh $SSHO "$HOST" "test -f $DEST/keys/maker/$r.seed" || { ssh $SSHO "$HOST" "mkdir -p $DEST/keys/maker && chmod 700 $DEST/keys/maker"; scp $SSHO -q "keys/maker/$r.seed" "$HOST:$DEST/keys/maker/$r.seed"; ssh $SSHO "$HOST" "chmod 600 $DEST/keys/maker/$r.seed"; echo "   Bront Devices $r key copied"; }
 done
+[ -f keys/relayer-funding.ed25519 ] && { ssh $SSHO "$HOST" "test -f $DEST/keys/relayer-funding.ed25519" || { scp $SSHO -q keys/relayer-funding.ed25519 "$HOST:$DEST/keys/relayer-funding.ed25519"; ssh $SSHO "$HOST" "chmod 600 $DEST/keys/relayer-funding.ed25519"; echo "   rule-bound funding key copied"; }; }
 ssh $SSHO "$HOST" "test -f $DEST/apps/control/control.env" || ssh $SSHO "$HOST" "umask 077; echo CONTROL_ADMIN_TOKEN=\$(openssl rand -hex 24) > $DEST/apps/control/control.env; echo '   control admin token generated (read it on the VPS: $DEST/apps/control/control.env)'"
 
 echo "==> install + build on the VPS"

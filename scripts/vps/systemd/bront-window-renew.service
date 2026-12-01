@@ -5,3 +5,5 @@ Description=BRONT: renew the relayer's scoped EVM window (hybrid ML-DSA-87 nativ
 Type=oneshot
 WorkingDirectory=/opt/bront
 ExecStart=/usr/bin/node scripts/dist/window.js renew 4000 120
+# re-link the rule-bound funding key (x/abstractaccount, max 1-day session) before it expires
+ExecStart=-/usr/bin/node scripts/dist/spending-rules.js renew

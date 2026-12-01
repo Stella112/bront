@@ -257,6 +257,89 @@
   },
   {
     "era": "v3",
+    "feature": "deploy",
+    "what": "deploy HardwareKeyRegistry (v4)",
+    "evmHash": "0xb76e531de32b2965e3388818703528c7abb6d60709f526f734c6585021c6d902",
+    "expect": "success",
+    "source": "deployments/diana.json"
+  },
+  {
+    "era": "v3",
+    "feature": "deploy",
+    "what": "deploy MachineWallet (v4)",
+    "evmHash": "0x93fe4ce148ca6ee5401aba636aa711040222724c4896fffd4c874378c7d9fd8a",
+    "expect": "success",
+    "source": "deployments/diana.json"
+  },
+  {
+    "era": "v3",
+    "feature": "deploy",
+    "what": "deploy IncidentFeed (v4)",
+    "evmHash": "0xd44636794edf569edb06edca50c9a29d99aaa6852facdc84578353b824e9f359",
+    "expect": "success",
+    "source": "deployments/diana.json"
+  },
+  {
+    "era": "v3",
+    "feature": "maker",
+    "what": "demo insurer ceremony: register insurer ML-DSA-87 key (proof of possession) + ML-KEM-1024 key hash on IncidentFeed",
+    "evmHash": "0xd1f0ba534a28ebe0c9b2a55650d1fc4deef016f91b561927ef9bb79d93d7323c",
+    "expect": "success",
+    "source": "deployments/diana.json"
+  },
+  {
+    "era": "v3",
+    "feature": "release",
+    "what": "Bront Devices: propose Bront Node 2.2.0",
+    "evmHash": "0xff95bc698517da524d652941dba6d62b929e8aac0f456300e144e6c24bd20571",
+    "expect": "success",
+    "source": "deployments/diana.json"
+  },
+  {
+    "era": "v3",
+    "feature": "release",
+    "what": "Bront Devices: maker approves Bront Node 2.2.0 (ML-DSA-87)",
+    "evmHash": "0xcc87be8168ec3b3ec8f5a747946ee36889f1727623d7395b0b968692d36d8ede",
+    "expect": "success",
+    "source": "deployments/diana.json"
+  },
+  {
+    "era": "v3",
+    "feature": "release",
+    "what": "Bront Devices: auditor approves Bront Node 2.2.0 (ML-DSA-87)",
+    "evmHash": "0x1347b8b47f846ba2df71b1bd8dc5536295bc5d808786375e6d28d44ee6c64414",
+    "expect": "success",
+    "source": "deployments/diana.json"
+  },
+  {
+    "era": "v3",
+    "feature": "release",
+    "what": "Bront Devices: activate Bront Node 2.2.0 (2-of-3)",
+    "evmHash": "0x8dac874aea1af06358f80ea7beef8737c4e0e6272e30146a9eed44ef443aa3e6",
+    "expect": "success",
+    "source": "deployments/diana.json"
+  },
+  {
+    "era": "v3",
+    "feature": "payment",
+    "what": "policy demo, step agent-overspend — agent tries to spend over its per-payment maximum",
+    "evmHash": "0xf73bddd0af9b21c858cc8b5514860c0320e840736c591a0dfb602457480fa636",
+    "expect": "reverted",
+    "error": "OverPerTxMax",
+    "source": "evidence/policy-demo.jsonl",
+    "explorerUrl": "https://explore.qore.network/tx/A4FF16CFEC98DB6A0CDA9AD10651160CA1DFB05520633141FD2ECFC04DC681EB"
+  },
+  {
+    "era": "v3",
+    "feature": "payment",
+    "what": "policy demo, step agent-override — agent pays ABOVE its per-payment maximum with a single-use operator override (ML-DSA-87)",
+    "evmHash": "0x0091cb038d8c9300425cbea3408121204585f47c0d50935efb7594a6498af5e3",
+    "expect": "success",
+    "source": "evidence/policy-demo.jsonl",
+    "explorerUrl": "https://explore.qore.network/tx/E7357B76021795695EB54A42D69751974643B9D54482A11CE75CC5E45D2DDA02"
+  },
+  {
+    "era": "v3",
     "feature": "payment",
     "what": "provider demo, step a-pay-job — payService",
     "evmHash": "0x2a46d3e5b22a2595a32fe216b0758ca33e6d4cd279d5c42e148d7e39cf6691b6",
@@ -854,6 +937,63 @@
     "expect": "success",
     "source": "evidence/sealed-fix-demo.jsonl",
     "explorerUrl": "https://explore.qore.network/tx/8BBECE0668161A196538E3422F91EDBFF1AAFDB12793C6FAD4088C3C54C60493"
+  },
+  {
+    "era": "v4",
+    "feature": "spending-rules",
+    "what": "relayer links the funding key with the spending rule (MsgUpdateSpendingRules + MsgRegisterAuthenticator, hybrid ML-DSA-87)",
+    "evmHash": "",
+    "cosmosHash": "9394C43503FDC1362616DBF514F07779C71D160305856AE5D39684E5D8EEE174",
+    "lane": "native",
+    "expect": "success",
+    "source": "evidence/spending-rules.json",
+    "explorerUrl": "https://explore.qore.network/tx/9394C43503FDC1362616DBF514F07779C71D160305856AE5D39684E5D8EEE174"
+  },
+  {
+    "era": "v4",
+    "feature": "spending-rules",
+    "what": "rule-bound key approves 1 fUSD for MachineWallet (MsgExecuteEVM)",
+    "evmHash": "",
+    "cosmosHash": "411F89A53910A29AA73AEF390417B34530395821CF64C56FAC953F984AB06E9B",
+    "lane": "native",
+    "expect": "success",
+    "source": "evidence/spending-rules.json",
+    "explorerUrl": "https://explore.qore.network/tx/411F89A53910A29AA73AEF390417B34530395821CF64C56FAC953F984AB06E9B"
+  },
+  {
+    "era": "v4",
+    "feature": "spending-rules",
+    "what": "rule-bound key deposits 1 fUSD for agent-1 (MsgExecuteEVM)",
+    "evmHash": "",
+    "cosmosHash": "9C494E05E97B240A798ED64CAC122EF3CCD81766D189B1ED8C8C7B771FEB06A9",
+    "lane": "native",
+    "expect": "success",
+    "source": "evidence/spending-rules.json",
+    "explorerUrl": "https://explore.qore.network/tx/9C494E05E97B240A798ED64CAC122EF3CCD81766D189B1ED8C8C7B771FEB06A9"
+  },
+  {
+    "era": "v4",
+    "feature": "spending-rules",
+    "what": "rule-bound key tries a 3 fUSD approve: over the 2 fUSD per-execution limit",
+    "evmHash": "",
+    "cosmosHash": "2DB1DB78EC2D4AF3B7F8A1C9E2B89973B3F1DC7091809F841BDA7B471F3ADBEF",
+    "lane": "native",
+    "expect": "refused",
+    "error": "spending limit exceeded",
+    "source": "evidence/spending-rules.json",
+    "explorerUrl": "https://explore.qore.network/tx/2DB1DB78EC2D4AF3B7F8A1C9E2B89973B3F1DC7091809F841BDA7B471F3ADBEF"
+  },
+  {
+    "era": "v4",
+    "feature": "spending-rules",
+    "what": "rule-bound key tries to call the weak control wallet: not in allowed_evm_calls",
+    "evmHash": "",
+    "cosmosHash": "5EA8E6AECBD4DD976F812CB1F505B6734FBE62EDBA8C02F113D683BFF55996C8",
+    "lane": "native",
+    "expect": "refused",
+    "error": "authenticator not permitted",
+    "source": "evidence/spending-rules.json",
+    "explorerUrl": "https://explore.qore.network/tx/5EA8E6AECBD4DD976F812CB1F505B6734FBE62EDBA8C02F113D683BFF55996C8"
   },
   {
     "era": "v2",

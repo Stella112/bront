@@ -9,7 +9,10 @@ import { readFileSync, writeFileSync, existsSync, readdirSync } from "node:fs";
 import { repoPath } from "./lib/chain.js";
 import { loadDeployment } from "./lib/deployments.js";
 
-export interface Claim { era: string; feature: string; what: string; evmHash: string; expect: "success" | "reverted"; error?: string; source: string; explorerUrl?: string }
+export interface Claim {
+  era: string; feature: string; what: string; evmHash: string; expect: "success" | "reverted" | "refused"; error?: string; source: string; explorerUrl?: string;
+  lane?: "evm" | "native"; cosmosHash?: string; // native claims: checked by Cosmos tx + abstractaccount_execution_failed event
+}
 const claims: Claim[] = [];
 const seen = new Set<string>();
 const add = (c: Claim) => {
@@ -59,6 +62,14 @@ for (const f of readdirSync(evDir).filter((f) => /^fix-.*\.json$/.test(f))) {
   for (const t of e.txs ?? []) add({ era: "v3", feature: "fix", what: `sealed fix ${e.recalled.version} -> ${e.fixed.version}: ${t.step}`, evmHash: t.hash, expect: "success", source: `evidence/${f}`, explorerUrl: t.explorer });
 }
 
+// 2b) native-lane claims (spending rules): Cosmos tx hashes, no EVM receipt
+const sr = repoPath("evidence/spending-rules.json");
+if (existsSync(sr)) for (const c of JSON.parse(readFileSync(sr, "utf8")).claims) {
+  if (seen.has(c.cosmosHash)) continue;
+  seen.add(c.cosmosHash);
+  claims.push({ era: "v4", feature: "spending-rules", what: c.what, evmHash: "", cosmosHash: c.cosmosHash, lane: "native", expect: c.expect, error: c.reason, source: "evidence/spending-rules.json", explorerUrl: `https://explore.qore.network/tx/${c.cosmosHash}` });
+}
+
 // 3) earlier refusals (v2 contracts)
 const ref = repoPath("evidence/refusals.json");
 if (existsSync(ref)) for (const r of JSON.parse(readFileSync(ref, "utf8"))) {
@@ -78,7 +89,11 @@ const table = [
   "",
   "| # | era | feature | what it proves | expected | EVM tx | source |",
   "|---|---|---|---|---|---|---|",
-  ...claims.map((c, i) => `| ${i + 1} | ${c.era} | ${c.feature} | ${c.what.replace(/\|/g, "/")} | ${c.expect === "success" ? "success" : `revert ${c.error ?? ""}`} | ${c.explorerUrl ? `[${c.evmHash.slice(0, 12)}…](${c.explorerUrl})` : `\`${c.evmHash.slice(0, 12)}…\``} | ${c.source} |`),
+  ...claims.map((c, i) => {
+    const h = c.lane === "native" ? c.cosmosHash! : c.evmHash;
+    const exp = c.expect === "success" ? "success" : c.expect === "refused" ? `native refusal: ${c.error ?? ""}` : `revert ${c.error ?? ""}`;
+    return `| ${i + 1} | ${c.era} | ${c.feature} | ${c.what.replace(/\|/g, "/")} | ${exp} | ${c.explorerUrl ? `[${h.slice(0, 12)}…](${c.explorerUrl})` : `\`${h.slice(0, 12)}…\``} | ${c.source} |`;
+  }),
   "",
   END,
 ].join("\n");
