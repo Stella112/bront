@@ -1,0 +1,22 @@
+{
+  "name": "@bront/rollup",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "description": "bront-1: BRONT machine payments rollup (qledger-v1, optimistic, based sequencing) — submitter, watchtower, spikes",
+  "type": "module",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "node --test dist/test/*.test.js"
+  },
+  "dependencies": {
+    "@bront/pq": "workspace:*",
+    "@bront/scripts": "workspace:*",
+    "@qorechain/rdk": "0.9.0",
+    "viem": "2.58.8"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.11",
+    "typescript": "7.0.2"
+  }
+}
