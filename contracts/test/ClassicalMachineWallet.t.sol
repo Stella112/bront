@@ -42,11 +42,13 @@ contract ClassicalVsBrontTest is BrontBase {
         bytes32[] memory c = new bytes32[](1);
         c[0] = keccak256("ANYTHING");
         uint256 d = _deadline();
-        bytes memory m = abi.encode(DOMAIN, block.chainid, address(wallet), T_SET_POLICY, R1, uint256(1e12), c, uint256(1), d);
-        bytes memory forged = _sig(attackerPk, m);
+        uint256[] memory big = new uint256[](1);
+        big[0] = 1e12;
+        bytes32[] memory none = new bytes32[](0);
+        bytes memory forged = _sig(attackerPk, _policyMsg(R1, c, big, big, none, 1, d));
         vm.prank(stolenKey);
         vm.expectRevert(PQAuth.InvalidPQSignature.selector);
-        wallet.setPolicy(R1, 1e12, c, operatorPk, 1, d, forged);
+        wallet.setPolicy(R1, c, big, big, none, operatorPk, 1, d, forged);
         // 2) try to pay an attacker-controlled "provider" that is not a registered, trusted provider
         vm.prank(stolenKey);
         vm.expectRevert(abi.encodeWithSelector(MachineWallet.ProviderNotTrusted.selector, uint8(1)));

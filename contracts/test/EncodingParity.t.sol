@@ -69,7 +69,10 @@ contract EncodingParityTest is BrontBase {
         {
             (string memory a, uint256 c, address v, bytes32 t) = _head(7, T_SET_POLICY);
             bytes32[] memory cats = vm.parseJsonBytes32Array(json, _p(7, "params.categories"));
-            _check(7, abi.encode(a, c, v, t, _b32(7, "machineId"), _u(7, "dailyCap"), cats, _u(7, "nonce"), _u(7, "deadline")));
+            uint256[] memory caps = vm.parseJsonUintArray(json, _p(7, "params.dailyCaps"));
+            uint256[] memory maxes = vm.parseJsonUintArray(json, _p(7, "params.perTxMax"));
+            bytes32[] memory prov = vm.parseJsonBytes32Array(json, _p(7, "params.providers"));
+            _check(7, abi.encode(a, c, v, t, _b32(7, "machineId"), cats, caps, maxes, prov, _u(7, "nonce"), _u(7, "deadline")));
         }
         {
             (string memory a, uint256 c, address v, bytes32 t) = _head(8, T_PAY_SERVICE);
@@ -111,6 +114,25 @@ contract EncodingParityTest is BrontBase {
             (string memory a, uint256 c, address v, bytes32 t) = _head(15, T_WITHDRAW);
             _check(15, abi.encode(a, c, v, t, _b32(15, "machineId"), vm.parseJsonAddress(json, _p(15, "params.to")),
                 _u(15, "amount"), _u(15, "nonce"), _u(15, "deadline")));
+        }
+        {
+            (string memory a, uint256 c, address v, bytes32 t) = _head(16, T_OVERRIDE);
+            // paymentHash = keccak256 of the PayService message (vector 8 has the same fields)
+            assertEq(_b32(16, "paymentHash"), keccak256(vm.parseJsonBytes(json, _p(8, "message"))), "override names the payment");
+            _check(16, abi.encode(a, c, v, t, _b32(16, "machineId"), _b32(16, "paymentHash"), _u(16, "expiresAt")));
+        }
+        {
+            (string memory a, uint256 c, address v, bytes32 t) = _head(17, T_BIND_HARDWARE_KEY);
+            _check(17, abi.encode(a, c, v, t, _b32(17, "machineId"), _b32(17, "qx"), _b32(17, "qy"), _u(17, "nonce"), _u(17, "deadline")));
+        }
+        {
+            (string memory a, uint256 c, address v, bytes32 t) = _head(18, T_REGISTER_INSURER);
+            _check(18, abi.encode(a, c, v, t, _b32(18, "insurerKeyHash"), _b32(18, "insurerKemKeyHash")));
+        }
+        {
+            (string memory a, uint256 c, address v, bytes32 t) = _head(19, T_POST_INCIDENT);
+            _check(19, abi.encode(a, c, v, t, _b32(19, "machineId"), uint8(_u(19, "kind")), _b32(19, "envelopeHash"),
+                _b32(19, "refTxHash"), vm.parseJsonString(json, _p(19, "params.uri")), _u(19, "nonce"), _u(19, "deadline")));
         }
     }
 

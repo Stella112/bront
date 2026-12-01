@@ -7,6 +7,8 @@ import {FleetRegistry} from "../../src/FleetRegistry.sol";
 import {Attestation} from "../../src/Attestation.sol";
 import {MachineWallet} from "../../src/MachineWallet.sol";
 import {FixChannel} from "../../src/FixChannel.sol";
+import {HardwareKeyRegistry} from "../../src/HardwareKeyRegistry.sol";
+import {IncidentFeed} from "../../src/IncidentFeed.sol";
 import {IERC20} from "../../src/interfaces/IERC20.sol";
 
 /// TEST MOCK of QoreChain's pqcVerify precompile (0x…0A01). NOT ML-DSA: a signature is "valid" iff it equals
@@ -79,8 +81,16 @@ abstract contract BrontBase is Test {
     bytes32 internal constant T_REVOKE_MACHINE = keccak256("RevokeMachine(bytes32 machineId,uint256 nonce,uint256 deadline)");
     bytes32 internal constant T_BIND_KEM_KEY = keccak256("BindKemKey(bytes32 machineId,bytes32 kemKeyHash,uint256 nonce,uint256 deadline)");
     bytes32 internal constant T_ATTEST = keccak256("Attest(bytes32 machineId,uint32 version,bytes32 manifestHash,bytes32 challenge)");
-    bytes32 internal constant T_SET_POLICY =
-        keccak256("SetPolicy(bytes32 machineId,uint256 dailyCap,bytes32[] categories,uint256 nonce,uint256 deadline)");
+    bytes32 internal constant T_SET_POLICY = keccak256(
+        "SetPolicy(bytes32 machineId,bytes32[] categories,uint256[] dailyCaps,uint256[] perTxMax,bytes32[] providers,uint256 nonce,uint256 deadline)"
+    );
+    bytes32 internal constant T_OVERRIDE = keccak256("Override(bytes32 machineId,bytes32 paymentHash,uint256 expiresAt)");
+    bytes32 internal constant T_BIND_HARDWARE_KEY =
+        keccak256("BindHardwareKey(bytes32 machineId,bytes32 qx,bytes32 qy,uint256 nonce,uint256 deadline)");
+    bytes32 internal constant T_REGISTER_INSURER = keccak256("RegisterInsurer(bytes32 insurerKeyHash,bytes32 insurerKemKeyHash)");
+    bytes32 internal constant T_POST_INCIDENT = keccak256(
+        "PostIncident(bytes32 machineId,uint8 kind,bytes32 envelopeHash,bytes32 refTxHash,string uri,uint256 nonce,uint256 deadline)"
+    );
     bytes32 internal constant T_PAY_SERVICE = keccak256(
         "PayService(bytes32 machineId,bytes32 providerId,bytes32 category,uint32 version,bytes32 manifestHash,uint256 amount,uint256 nonce,uint256 deadline)"
     );
@@ -111,6 +121,8 @@ abstract contract BrontBase is Test {
     Attestation internal attestation;
     MachineWallet internal wallet;
     FixChannel internal fixes;
+    HardwareKeyRegistry internal hwKeys;
+    IncidentFeed internal incidents;
     MockERC20 internal token;
 
     bytes internal makerPk = bytes("TEST maker ML-DSA public key");
@@ -133,8 +145,10 @@ abstract contract BrontBase is Test {
         fleet = new FleetRegistry(releases);
         attestation = new Attestation(releases, fleet, CHALLENGE_BLOCKS);
         token = new MockERC20();
-        wallet = new MachineWallet(IERC20(address(token)), releases, fleet, attestation, FRESHNESS, RECEIPT_WINDOW);
+        hwKeys = new HardwareKeyRegistry(fleet);
+        wallet = new MachineWallet(IERC20(address(token)), releases, fleet, attestation, hwKeys, FRESHNESS, RECEIPT_WINDOW);
         fixes = new FixChannel(releases, fleet);
+        incidents = new IncidentFeed(releases);
     }
 
     // ----- mock signing -----
@@ -270,11 +284,25 @@ abstract contract BrontBase is Test {
 
     // ----- wallet -----
 
+    /// every category gets the same daily cap and per-payment maximum = cap; any trusted provider
     function _setPolicy(bytes32 id, uint256 cap, bytes32[] memory categories) internal {
+        uint256[] memory caps = new uint256[](categories.length);
+        for (uint256 i = 0; i < categories.length; i++) caps[i] = cap;
+        _setPolicyFull(id, categories, caps, caps, new bytes32[](0));
+    }
+
+    function _policyMsg(bytes32 id, bytes32[] memory c, uint256[] memory caps, uint256[] memory maxes, bytes32[] memory prov, uint256 n, uint256 d)
+        internal
+        view
+        returns (bytes memory)
+    {
+        return abi.encode(DOMAIN, block.chainid, address(wallet), T_SET_POLICY, id, c, caps, maxes, prov, n, d);
+    }
+
+    function _setPolicyFull(bytes32 id, bytes32[] memory c, uint256[] memory caps, uint256[] memory maxes, bytes32[] memory prov) internal {
         uint256 n = _nonce();
         uint256 d = _deadline();
-        bytes memory m = abi.encode(DOMAIN, block.chainid, address(wallet), T_SET_POLICY, id, cap, categories, n, d);
-        wallet.setPolicy(id, cap, categories, operatorPk, n, d, _sig(operatorPk, m));
+        wallet.setPolicy(id, c, caps, maxes, prov, operatorPk, n, d, _sig(operatorPk, _policyMsg(id, c, caps, maxes, prov, n, d)));
     }
 
     function _fund(bytes32 id, uint256 amount) internal {
@@ -315,6 +343,14 @@ abstract contract BrontBase is Test {
             DOMAIN, block.chainid, address(wallet), T_PAY_SERVICE, id, providerId, category, version, manifest, amount, n, d
         );
         return wallet.payService(id, providerId, category, version, manifest, amount, n, d, mpk, _sig(mpk, m));
+    }
+
+    /// same bytes as MachineWallet.payServiceMessage, built locally (no external call before vm.expectRevert)
+    function _payMsgOf(MachineWallet.PayArgs memory a) internal view returns (bytes memory) {
+        return abi.encode(
+            DOMAIN, block.chainid, address(wallet), T_PAY_SERVICE,
+            a.machineId, a.providerId, a.category, a.version, a.manifestHash, a.amount, a.nonce, a.deadline
+        );
     }
 
     function _confirm(bytes32 paymentId, bytes32 providerId, bytes32 resultHash) internal {

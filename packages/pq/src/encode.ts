@@ -16,7 +16,13 @@ export const TYPES = {
   MachinePoP: "MachinePoP(bytes32 machineId,bytes32 machineKeyHash)",
   RevokeMachine: "RevokeMachine(bytes32 machineId,uint256 nonce,uint256 deadline)",
   Attest: "Attest(bytes32 machineId,uint32 version,bytes32 manifestHash,bytes32 challenge)",
-  SetPolicy: "SetPolicy(bytes32 machineId,uint256 dailyCap,bytes32[] categories,uint256 nonce,uint256 deadline)",
+  SetPolicy:
+    "SetPolicy(bytes32 machineId,bytes32[] categories,uint256[] dailyCaps,uint256[] perTxMax,bytes32[] providers,uint256 nonce,uint256 deadline)",
+  Override: "Override(bytes32 machineId,bytes32 paymentHash,uint256 expiresAt)",
+  BindHardwareKey: "BindHardwareKey(bytes32 machineId,bytes32 qx,bytes32 qy,uint256 nonce,uint256 deadline)",
+  RegisterInsurer: "RegisterInsurer(bytes32 insurerKeyHash,bytes32 insurerKemKeyHash)",
+  PostIncident:
+    "PostIncident(bytes32 machineId,uint8 kind,bytes32 envelopeHash,bytes32 refTxHash,string uri,uint256 nonce,uint256 deadline)",
   PayService:
     "PayService(bytes32 machineId,bytes32 providerId,bytes32 category,uint32 version,bytes32 manifestHash,uint256 amount,uint256 nonce,uint256 deadline)",
   RecallRelease:
@@ -102,14 +108,48 @@ export const encodeAttest = (d: Domain, p: { machineId: Hex; version: number; ma
     [...h(d, "Attest"), p.machineId, p.version, p.manifestHash, p.challenge],
   );
 
+/** v4 (change order 9.4): per category a daily cap and a per-payment maximum; optional approved providers (empty = any trusted). */
 export const encodeSetPolicy = (
   d: Domain,
-  p: { machineId: Hex; dailyCap: bigint; categories: Hex[]; nonce: bigint; deadline: bigint },
+  p: { machineId: Hex; categories: Hex[]; dailyCaps: bigint[]; perTxMax: bigint[]; providers: Hex[]; nonce: bigint; deadline: bigint },
 ): Hex =>
   encodeAbiParameters(
-    [...head, { type: "bytes32" }, { type: "uint256" }, { type: "bytes32[]" }, { type: "uint256" }, { type: "uint256" }],
-    [...h(d, "SetPolicy"), p.machineId, p.dailyCap, p.categories, p.nonce, p.deadline],
+    [
+      ...head, { type: "bytes32" }, { type: "bytes32[]" }, { type: "uint256[]" }, { type: "uint256[]" }, { type: "bytes32[]" },
+      { type: "uint256" }, { type: "uint256" },
+    ],
+    [...h(d, "SetPolicy"), p.machineId, p.categories, p.dailyCaps, p.perTxMax, p.providers, p.nonce, p.deadline],
   );
+
+/** The operator lets ONE payment exceed the caps: paymentHash = keccak256(encodePayService(...)). Single use, expiring. */
+export const encodeOverride = (d: Domain, p: { machineId: Hex; paymentHash: Hex; expiresAt: bigint }): Hex =>
+  encodeAbiParameters([...head, { type: "bytes32" }, { type: "bytes32" }, { type: "uint256" }], [...h(d, "Override"), p.machineId, p.paymentHash, p.expiresAt]);
+
+/** The machine binds its passkey (P-256 public key x, y) with its ML-DSA-87 key (HardwareKeyRegistry). */
+export const encodeBindHardwareKey = (d: Domain, p: { machineId: Hex; qx: Hex; qy: Hex; nonce: bigint; deadline: bigint }): Hex =>
+  encodeAbiParameters(
+    [...head, { type: "bytes32" }, { type: "bytes32" }, { type: "bytes32" }, { type: "uint256" }, { type: "uint256" }],
+    [...h(d, "BindHardwareKey"), p.machineId, p.qx, p.qy, p.nonce, p.deadline],
+  );
+
+/** Insurer proof of possession (IncidentFeed.registerInsurer). */
+export const encodeRegisterInsurer = (d: Domain, p: { insurerKeyHash: Hex; insurerKemKeyHash: Hex }): Hex =>
+  encodeAbiParameters([...head, { type: "bytes32" }, { type: "bytes32" }], [...h(d, "RegisterInsurer"), p.insurerKeyHash, p.insurerKemKeyHash]);
+
+export const INCIDENT_KIND = { RECALL: 1, REVOCATION: 2, REFUSED_PAYMENT: 3, FIX_PUBLISHED: 4, LATE_FIX_ACK: 5 } as const;
+
+/** Operator posts the hash of a sealed incident report (IncidentFeed.postIncident). */
+export const encodePostIncident = (
+  d: Domain,
+  p: { machineId: Hex; kind: number; envelopeHash: Hex; refTxHash: Hex; uri: string; nonce: bigint; deadline: bigint },
+): Hex =>
+  encodeAbiParameters(
+    [...head, { type: "bytes32" }, { type: "uint8" }, { type: "bytes32" }, { type: "bytes32" }, { type: "string" }, { type: "uint256" }, { type: "uint256" }],
+    [...h(d, "PostIncident"), p.machineId, p.kind, p.envelopeHash, p.refTxHash, p.uri, p.nonce, p.deadline],
+  );
+
+/** QoreSeal context for BRONT incident reports. */
+export const INCIDENT_SEAL = { chainId: "qorechain-diana", purpose: "bront-incident-v1" } as const;
 
 /** The machine signs the provider, category and the firmware it RUNS; MachineWallet checks it equals what it attested. */
 export const encodePayService = (

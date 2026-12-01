@@ -5,24 +5,34 @@ import {PQAuth} from "./PQAuth.sol";
 import {ReleaseRegistry} from "./ReleaseRegistry.sol";
 import {FleetRegistry} from "./FleetRegistry.sol";
 import {Attestation} from "./Attestation.sol";
+import {HardwareKeyRegistry} from "./HardwareKeyRegistry.sol";
 import {IERC20} from "./interfaces/IERC20.sol";
+// OpenZeppelin Contracts 5.6.1 (MIT, audited): WebAuthn assertion + P-256 verification. Diana has no RIP-7212
+// precompile (probed 1 Dec 2026: 0x…0100 has no code), so OZ P256 falls back to its Solidity implementation.
+import {WebAuthn} from "@openzeppelin/contracts/utils/cryptography/WebAuthn.sol";
 
-/// @title MachineWallet — the Trust Gate, two-sided (v3)
+/// @title MachineWallet — the Trust Gate, two-sided (v4)
 /// @notice A machine pays ANOTHER MACHINE (a provider) only if, right now:
 ///         the payer has (1) an active maker credential, (2) fresh attestation, (3) approved firmware it actually
-///         runs, (4) a policy allowing the category and (5) no revocation; (6) its release is not recalled; and the
-///         PROVIDER is itself a registered provider of that category, active, freshly attested on an approved,
-///         non-recalled release. The money goes into escrow and is released only by the provider's ML-DSA-87
-///         delivery receipt, or reclaimed by the payer after RECEIPT_WINDOW blocks. Daily cap counts escrow.
+///         runs, (4) a policy for that service category — within the category's daily cap and per-payment maximum,
+///         and, if the operator listed approved providers, to one of them — (5) no revocation; (6) its release is
+///         not recalled; and the PROVIDER is itself a registered provider of that category, active, freshly attested
+///         on an approved, non-recalled release. Money goes into escrow; the provider's ML-DSA-87 delivery receipt
+///         releases it, or the payer reclaims it after RECEIPT_WINDOW blocks.
+///         v4 (change orders 9.4 + 10.3): per-category caps, per-payment maximum, approved providers, a single-use
+///         expiring operator override for one payment above the caps, and machines with a bound hardware key
+///         (passkey) must also present a WebAuthn P-256 assertion over the same payment.
 ///         Token: fUSD on Diana (0x97143B771D34ddb9130b807b135Ae675A5a963CA, 6 decimals; DEPLOYMENTS.md).
 contract MachineWallet is PQAuth {
     bytes32 public constant SET_POLICY_TYPEHASH = keccak256(
-        "SetPolicy(bytes32 machineId,uint256 dailyCap,bytes32[] categories,uint256 nonce,uint256 deadline)"
+        "SetPolicy(bytes32 machineId,bytes32[] categories,uint256[] dailyCaps,uint256[] perTxMax,bytes32[] providers,uint256 nonce,uint256 deadline)"
     );
     /// The payer signs the firmware it is RUNNING (must equal what it attested), the provider and the category.
     bytes32 public constant PAY_SERVICE_TYPEHASH = keccak256(
         "PayService(bytes32 machineId,bytes32 providerId,bytes32 category,uint32 version,bytes32 manifestHash,uint256 amount,uint256 nonce,uint256 deadline)"
     );
+    /// The operator lets ONE payment (identified by the hash of the payer's signed PayService message) exceed caps.
+    bytes32 public constant OVERRIDE_TYPEHASH = keccak256("Override(bytes32 machineId,bytes32 paymentHash,uint256 expiresAt)");
     bytes32 public constant CONFIRM_DELIVERY_TYPEHASH = keccak256(
         "ConfirmDelivery(bytes32 paymentId,uint256 units,bytes32 resultHash,uint256 nonce,uint256 deadline)"
     );
@@ -42,10 +52,31 @@ contract MachineWallet is PQAuth {
     uint8 public constant RELEASED = 2;
     uint8 public constant RECLAIMED = 3;
 
+    uint8 internal constant MODE_PLAIN = 0;
+    uint8 internal constant MODE_OVERRIDE = 1;
+    uint8 internal constant MODE_PASSKEY = 2;
+
+    struct PayArgs {
+        bytes32 machineId;
+        bytes32 providerId;
+        bytes32 category;
+        uint32 version;
+        bytes32 manifestHash;
+        uint256 amount;
+        uint256 nonce;
+        uint256 deadline;
+    }
+
     struct Policy {
-        uint256 dailyCap;
-        uint64 epoch; // bumps on every setPolicy so old categories drop out
+        uint64 epoch; // bumps on every setPolicy so old categories and providers drop out
         bool set;
+        bool providersRestricted; // false: any trusted provider of an allowed category
+    }
+
+    struct CategoryPolicy {
+        uint256 dailyCap;
+        uint256 perTxMax;
+        uint64 epoch;
     }
 
     struct Payment {
@@ -63,13 +94,17 @@ contract MachineWallet is PQAuth {
     ReleaseRegistry public immutable releases;
     FleetRegistry public immutable fleet;
     Attestation public immutable attestation;
+    HardwareKeyRegistry public immutable hardwareKeys;
     uint256 public immutable freshness; // seconds an attestation stays fresh
     uint64 public immutable receiptWindow; // blocks a provider has to confirm delivery
 
     mapping(bytes32 => uint256) public balanceOf; // machineId => fUSD held for it (providers earn into it)
     mapping(bytes32 => Policy) public policies;
-    mapping(bytes32 => mapping(bytes32 => uint64)) internal _categoryEpoch; // machineId => category => epoch
-    mapping(bytes32 => mapping(uint256 => uint256)) public spentOnDay; // machineId => day => amount (incl. escrow)
+    mapping(bytes32 => mapping(bytes32 => CategoryPolicy)) public categoryPolicy; // machine => category => policy
+    mapping(bytes32 => mapping(bytes32 => uint64)) internal _providerEpoch; // machine => provider => epoch
+    mapping(bytes32 => mapping(uint256 => uint256)) public spentOnDay; // machine => day => all categories (incl. escrow)
+    mapping(bytes32 => mapping(bytes32 => mapping(uint256 => uint256))) public categorySpentOnDay; // machine => cat => day
+    mapping(bytes32 => bool) public overrideUsed; // paymentHash => used
     mapping(bytes32 => Payment) internal _payments;
 
     // the payer's checks, one error each
@@ -81,11 +116,21 @@ contract MachineWallet is PQAuth {
     error ReleaseRecalled();
     error NoPolicy();
     error CategoryNotAllowed(bytes32 category);
+    error ProviderNotApproved(bytes32 providerId);
     // the other side
     error ProviderNotTrusted(uint8 reason);
-    // money + escrow
+    // limits
     error OverDailyCap(uint256 spentToday, uint256 amount, uint256 dailyCap);
+    error OverPerTxMax(uint256 amount, uint256 perTxMax);
     error InsufficientBalance(uint256 balance, uint256 amount);
+    error PolicyLengthMismatch();
+    // override + hardware key
+    error OverrideExpired(uint256 expiresAt);
+    error OverrideAlreadyUsed();
+    error HardwareKeyRequired();
+    error NoHardwareKey();
+    error InvalidHardwareSignature();
+    // escrow + misc
     error UnknownMachine();
     error ZeroAmount();
     error TokenTransferFailed();
@@ -95,8 +140,10 @@ contract MachineWallet is PQAuth {
     error ReceiptWindowOpen(uint64 openUntilBlock);
 
     event Deposited(bytes32 indexed machineId, address indexed from, uint256 amount);
-    event PolicySet(bytes32 indexed machineId, uint256 dailyCap, bytes32[] categories);
+    event PolicySet(bytes32 indexed machineId, bytes32[] categories, uint256[] dailyCaps, uint256[] perTxMax, bytes32[] providers);
     event PaymentEscrowed(bytes32 indexed paymentId, bytes32 indexed payer, bytes32 indexed provider, bytes32 category, uint256 amount, uint256 spentToday);
+    event OverrideUsed(bytes32 indexed paymentId, bytes32 indexed machineId, bytes32 paymentHash);
+    event PasskeyVerified(bytes32 indexed paymentId, bytes32 indexed machineId);
     event DeliveryConfirmed(bytes32 indexed paymentId, bytes32 indexed provider, uint256 units, bytes32 resultHash);
     event PaymentReclaimed(bytes32 indexed paymentId, bytes32 indexed payer, uint256 amount);
     event Withdrawn(bytes32 indexed machineId, address indexed to, uint256 amount);
@@ -106,6 +153,7 @@ contract MachineWallet is PQAuth {
         ReleaseRegistry releases_,
         FleetRegistry fleet_,
         Attestation attestation_,
+        HardwareKeyRegistry hardwareKeys_,
         uint256 freshness_,
         uint64 receiptWindow_
     ) {
@@ -113,6 +161,7 @@ contract MachineWallet is PQAuth {
         releases = releases_;
         fleet = fleet_;
         attestation = attestation_;
+        hardwareKeys = hardwareKeys_;
         freshness = freshness_;
         receiptWindow = receiptWindow_;
     }
@@ -126,33 +175,44 @@ contract MachineWallet is PQAuth {
         emit Deposited(machineId, msg.sender, amount);
     }
 
+    /// @notice Operator (ML-DSA-87) sets the machine's spending policy: per category a daily cap and a per-payment
+    ///         maximum; optionally a list of approved providers (empty = any trusted provider of those categories).
     function setPolicy(
         bytes32 machineId,
-        uint256 dailyCap,
         bytes32[] calldata categories,
+        uint256[] calldata dailyCaps,
+        uint256[] calldata perTxMax,
+        bytes32[] calldata providers,
         bytes calldata operatorPubkey,
         uint256 nonce,
         uint256 deadline,
         bytes calldata sig
     ) external {
         if (!fleet.getMachine(machineId).registered) revert UnknownMachine();
+        if (categories.length != dailyCaps.length || categories.length != perTxMax.length) revert PolicyLengthMismatch();
         _checkDeadline(deadline);
         bytes32 opHash = releases.roleKeyHash(releases.OPERATOR());
         _useNonce(opHash, nonce);
         _verifyPQ(
             operatorPubkey,
             opHash,
-            abi.encode(DOMAIN, block.chainid, address(this), SET_POLICY_TYPEHASH, machineId, dailyCap, categories, nonce, deadline),
+            abi.encode(
+                DOMAIN, block.chainid, address(this), SET_POLICY_TYPEHASH,
+                machineId, categories, dailyCaps, perTxMax, providers, nonce, deadline
+            ),
             sig
         );
         Policy storage p = policies[machineId];
-        p.dailyCap = dailyCap;
         p.epoch += 1;
         p.set = true;
+        p.providersRestricted = providers.length > 0;
         for (uint256 i = 0; i < categories.length; i++) {
-            _categoryEpoch[machineId][categories[i]] = p.epoch;
+            categoryPolicy[machineId][categories[i]] = CategoryPolicy(dailyCaps[i], perTxMax[i], p.epoch);
         }
-        emit PolicySet(machineId, dailyCap, categories);
+        for (uint256 i = 0; i < providers.length; i++) {
+            _providerEpoch[machineId][providers[i]] = p.epoch;
+        }
+        emit PolicySet(machineId, categories, dailyCaps, perTxMax, providers);
     }
 
     /// @notice 0 when `providerId` is a trusted provider of `category` right now, else a ProviderNotTrusted reason.
@@ -168,6 +228,72 @@ contract MachineWallet is PQAuth {
         if (releases.isBlockedByRecall(attestation.lastReleaseId(providerId))) return PROVIDER_FIRMWARE;
         if (pm.serviceCategory != category) return PROVIDER_WRONG_CATEGORY;
         return 0;
+    }
+
+    /// @notice The bytes the payer signs with ML-DSA-87; their keccak256 is the `paymentHash` an override names and
+    ///         the WebAuthn challenge a passkey signs.
+    function payServiceMessage(PayArgs memory a) public view returns (bytes memory) {
+        return abi.encode(
+            DOMAIN, block.chainid, address(this), PAY_SERVICE_TYPEHASH,
+            a.machineId, a.providerId, a.category, a.version, a.manifestHash, a.amount, a.nonce, a.deadline
+        );
+    }
+
+    function payService(
+        bytes32 machineId,
+        bytes32 providerId,
+        bytes32 category,
+        uint32 version,
+        bytes32 manifestHash,
+        uint256 amount,
+        uint256 nonce,
+        uint256 deadline,
+        bytes calldata machinePubkey,
+        bytes calldata sig
+    ) external returns (bytes32) {
+        return _pay(PayArgs(machineId, providerId, category, version, manifestHash, amount, nonce, deadline), machinePubkey, sig, MODE_PLAIN);
+    }
+
+    /// @notice One payment above the category caps, allowed by a single-use, expiring operator ML-DSA-87 signature.
+    function payServiceWithOverride(
+        PayArgs calldata a,
+        bytes calldata machinePubkey,
+        bytes calldata sig,
+        uint256 expiresAt,
+        bytes calldata operatorPubkey,
+        bytes calldata operatorSig
+    ) external returns (bytes32) {
+        if (block.timestamp > expiresAt) revert OverrideExpired(expiresAt);
+        bytes32 paymentHash = keccak256(payServiceMessage(a));
+        if (overrideUsed[paymentHash]) revert OverrideAlreadyUsed();
+        _verifyPQ(
+            operatorPubkey,
+            releases.roleKeyHash(releases.OPERATOR()),
+            abi.encode(DOMAIN, block.chainid, address(this), OVERRIDE_TYPEHASH, a.machineId, paymentHash, expiresAt),
+            operatorSig
+        );
+        overrideUsed[paymentHash] = true;
+        bytes32 paymentId = _pay(a, machinePubkey, sig, MODE_OVERRIDE);
+        emit OverrideUsed(paymentId, a.machineId, paymentHash);
+        return paymentId;
+    }
+
+    /// @notice Payment by a machine with a bound hardware key: the ML-DSA-87 signature AND a WebAuthn (passkey,
+    ///         P-256) assertion whose challenge is keccak256 of the same signed PayService message.
+    function payServiceWithPasskey(
+        PayArgs calldata a,
+        bytes calldata machinePubkey,
+        bytes calldata sig,
+        WebAuthn.WebAuthnAuth calldata auth
+    ) external returns (bytes32) {
+        (bool bound, bytes32 qx, bytes32 qy) = hardwareKeys.hardwareKey(a.machineId);
+        if (!bound) revert NoHardwareKey();
+        bytes memory challenge = abi.encodePacked(keccak256(payServiceMessage(a)));
+        // requireUV = false: user PRESENCE is required (UP flag), biometric verification is optional
+        if (!WebAuthn.verify(challenge, auth, qx, qy, false)) revert InvalidHardwareSignature();
+        bytes32 paymentId = _pay(a, machinePubkey, sig, MODE_PASSKEY);
+        emit PasskeyVerified(paymentId, a.machineId);
+        return paymentId;
     }
 
     function _checkPayer(bytes32 machineId, uint32 version, bytes32 manifestHash) internal view returns (FleetRegistry.Machine memory m) {
@@ -188,49 +314,41 @@ contract MachineWallet is PQAuth {
         if (releases.isBlockedByRecall(attestation.lastReleaseId(machineId))) revert ReleaseRecalled();
     }
 
-    function payService(
-        bytes32 machineId,
-        bytes32 providerId,
-        bytes32 category,
-        uint32 version,
-        bytes32 manifestHash,
-        uint256 amount,
-        uint256 nonce,
-        uint256 deadline,
-        bytes calldata machinePubkey,
-        bytes calldata sig
-    ) external returns (bytes32 paymentId) {
-        FleetRegistry.Machine memory m = _checkPayer(machineId, version, manifestHash);
-        // (4) valid spending policy for this category
-        Policy storage p = policies[machineId];
+    function _pay(PayArgs memory a, bytes calldata machinePubkey, bytes calldata sig, uint8 mode) internal returns (bytes32 paymentId) {
+        FleetRegistry.Machine memory m = _checkPayer(a.machineId, a.version, a.manifestHash);
+        // a machine with a hardware key pays only with both signatures
+        if (mode != MODE_PASSKEY) {
+            (bool bound,,) = hardwareKeys.hardwareKey(a.machineId);
+            if (bound) revert HardwareKeyRequired();
+        }
+        // (4) valid spending policy for this category (+ approved provider when the operator listed some)
+        Policy storage p = policies[a.machineId];
         if (!p.set) revert NoPolicy();
-        if (_categoryEpoch[machineId][category] != p.epoch) revert CategoryNotAllowed(category);
+        CategoryPolicy memory cp = categoryPolicy[a.machineId][a.category];
+        if (cp.epoch != p.epoch) revert CategoryNotAllowed(a.category);
+        if (p.providersRestricted && _providerEpoch[a.machineId][a.providerId] != p.epoch) revert ProviderNotApproved(a.providerId);
         // the other side must be trusted too
-        uint8 why = providerTrust(providerId, category);
+        uint8 why = providerTrust(a.providerId, a.category);
         if (why != 0) revert ProviderNotTrusted(why);
-        if (amount == 0) revert ZeroAmount();
+        if (a.amount == 0) revert ZeroAmount();
         uint256 day = block.timestamp / 1 days;
-        uint256 spent = spentOnDay[machineId][day];
-        if (spent + amount > p.dailyCap) revert OverDailyCap(spent, amount, p.dailyCap);
-        if (balanceOf[machineId] < amount) revert InsufficientBalance(balanceOf[machineId], amount);
+        uint256 spent = categorySpentOnDay[a.machineId][a.category][day];
+        if (mode != MODE_OVERRIDE) {
+            if (a.amount > cp.perTxMax) revert OverPerTxMax(a.amount, cp.perTxMax);
+            if (spent + a.amount > cp.dailyCap) revert OverDailyCap(spent, a.amount, cp.dailyCap);
+        }
+        if (balanceOf[a.machineId] < a.amount) revert InsufficientBalance(balanceOf[a.machineId], a.amount);
         // the payer's own ML-DSA-87 signature over this exact payment
-        _checkDeadline(deadline);
-        _useNonce(m.machineKeyHash, nonce);
-        _verifyPQ(
-            machinePubkey,
-            m.machineKeyHash,
-            abi.encode(
-                DOMAIN, block.chainid, address(this), PAY_SERVICE_TYPEHASH,
-                machineId, providerId, category, version, manifestHash, amount, nonce, deadline
-            ),
-            sig
-        );
-        paymentId = keccak256(abi.encode(machineId, providerId, nonce));
+        _checkDeadline(a.deadline);
+        _useNonce(m.machineKeyHash, a.nonce);
+        _verifyPQ(machinePubkey, m.machineKeyHash, payServiceMessage(a), sig);
+        paymentId = keccak256(abi.encode(a.machineId, a.providerId, a.nonce));
         if (_payments[paymentId].status != 0) revert PaymentExists();
-        _payments[paymentId] = Payment(machineId, providerId, category, amount, uint64(block.number), ESCROWED, 0, bytes32(0));
-        spentOnDay[machineId][day] = spent + amount;
-        balanceOf[machineId] -= amount;
-        emit PaymentEscrowed(paymentId, machineId, providerId, category, amount, spent + amount);
+        _payments[paymentId] = Payment(a.machineId, a.providerId, a.category, a.amount, uint64(block.number), ESCROWED, 0, bytes32(0));
+        categorySpentOnDay[a.machineId][a.category][day] = spent + a.amount;
+        spentOnDay[a.machineId][day] += a.amount;
+        balanceOf[a.machineId] -= a.amount;
+        emit PaymentEscrowed(paymentId, a.machineId, a.providerId, a.category, a.amount, spent + a.amount);
     }
 
     /// @notice The provider's ML-DSA-87 delivery receipt releases the escrow into the provider's balance.
@@ -324,7 +442,12 @@ contract MachineWallet is PQAuth {
 
     function isCategoryAllowed(bytes32 machineId, bytes32 category) external view returns (bool) {
         Policy storage p = policies[machineId];
-        return p.set && _categoryEpoch[machineId][category] == p.epoch;
+        return p.set && categoryPolicy[machineId][category].epoch == p.epoch;
+    }
+
+    function isProviderApproved(bytes32 machineId, bytes32 providerId) external view returns (bool) {
+        Policy storage p = policies[machineId];
+        return p.set && (!p.providersRestricted || _providerEpoch[machineId][providerId] == p.epoch);
     }
 
     /// @dev ERC-20 call that accepts tokens returning nothing or true.

@@ -174,9 +174,11 @@ contract MachineWalletTest is BrontBase {
     function test_policyNeedsOperator() public {
         uint256 d = _deadline();
         bytes32[] memory c = _categories();
-        bytes memory m =
-            abi.encode(DOMAIN, block.chainid, address(wallet), T_SET_POLICY, R1, uint256(1e12), c, uint256(1), d);
+        uint256[] memory big = new uint256[](1);
+        big[0] = 1e12;
+        bytes32[] memory none = new bytes32[](0);
+        bytes memory m = _policyMsg(R1, c, big, big, none, 1, d);
         vm.expectRevert(PQAuth.WrongKeyHash.selector);
-        wallet.setPolicy(R1, 1e12, c, makerPk, 1, d, _sig(makerPk, m));
+        wallet.setPolicy(R1, c, big, big, none, makerPk, 1, d, _sig(makerPk, m));
     }
 }

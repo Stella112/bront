@@ -20,6 +20,10 @@ contract TypehashTest is BrontBase {
         assertEq(wallet.CONFIRM_DELIVERY_TYPEHASH(), T_CONFIRM_DELIVERY);
         assertEq(wallet.RECLAIM_TYPEHASH(), T_RECLAIM);
         assertEq(wallet.WITHDRAW_TYPEHASH(), T_WITHDRAW);
+        assertEq(wallet.OVERRIDE_TYPEHASH(), T_OVERRIDE);
+        assertEq(hwKeys.BIND_HARDWARE_KEY_TYPEHASH(), T_BIND_HARDWARE_KEY);
+        assertEq(incidents.REGISTER_INSURER_TYPEHASH(), T_REGISTER_INSURER);
+        assertEq(incidents.POST_INCIDENT_TYPEHASH(), T_POST_INCIDENT);
         assertEq(fixes.PUBLISH_FIX_TYPEHASH(), T_PUBLISH_FIX);
         assertEq(fixes.ACK_FIX_TYPEHASH(), T_ACK_FIX);
     }

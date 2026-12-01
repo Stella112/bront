@@ -2,10 +2,13 @@
 src = "src"
 out = "out"
 libs = ["lib"]
+# OpenZeppelin Contracts 5.6.1 (MIT, audited), vendored from the npm package: P256 + WebAuthn verifiers for passkeys (Diana has no RIP-7212 precompile)
+remappings = ["@openzeppelin/contracts/=lib/openzeppelin-contracts/", "forge-std/=lib/forge-std/src/"]
 solc_version = "0.8.24"
-# evm_version: QoreChain docs (developer-guide/evm-development) do not state the supported fork.
-# Using "paris" (no PUSH0) as the conservative choice until spike S2 confirms more.
-evm_version = "paris"
+# evm_version: QoreChain docs do not state the fork. v1-v3 were compiled for "paris". Probed 1 Dec 2026 with
+# read-only eth_call init code on Diana: MCOPY, PUSH0 and TLOAD execute (Cancun), which OpenZeppelin 5.6 needs.
+# Contracts deployed from v4 on are compiled for "cancun"; already-deployed contracts are unchanged.
+evm_version = "cancun"
 optimizer = true
 optimizer_runs = 200
 # via_ir: needed for the many calldata params (stack too deep otherwise)

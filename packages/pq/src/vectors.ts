@@ -31,7 +31,7 @@ add("MachinePoP", d(2), { machineId, machineKeyHash: keyHash(machine) }, E.encod
 add("RevokeMachine", d(2), { machineId, nonce: 8n, deadline }, E.encodeRevokeMachine);
 const manifestHash = keccak256(toBytes("dist bundle of bront-agent v1.3.0"));
 add("Attest", d(3), { machineId, version: E.versionToUint(1, 3), manifestHash, challenge: keccak256(toBytes("challenge-1")) }, E.encodeAttest);
-add("SetPolicy", d(4), { machineId, dailyCap: 50_000_000n, categories: [E.category("COMPUTE"), E.category("CHARGING")], nonce: 9n, deadline }, E.encodeSetPolicy);
+add("SetPolicy", d(4), { machineId, categories: [E.category("COMPUTE"), E.category("CHARGING")], dailyCaps: [30_000_000n, 20_000_000n], perTxMax: [10_000_000n, 20_000_000n], providers: [keccak256(toBytes("provider-1"))], nonce: 9n, deadline }, E.encodeSetPolicy);
 add("PayService", d(4), { machineId, providerId, category: E.category("COMPUTE"), version: E.versionToUint(1, 3), manifestHash, amount: 30_000_000n, nonce: 10n, deadline }, E.encodePayService);
 
 const paymentId = E.paymentIdOf(machineId, providerId, 10n);
@@ -43,8 +43,12 @@ add("Reclaim", d(4), { paymentId, nonce: 14n, deadline }, E.encodeReclaim);
 add("PublishFix", d(5), { recalledReleaseId: 3n, fixedReleaseId: 4n, envelopeHash, recipientsHash: keccak256(toBytes("recipients")), recipientCount: 3, vaultUri: "https://bront.example/vault/fix-1", role: 1, nonce: 15n, deadline }, E.encodePublishFix);
 add("AckFix", d(5), { machineId, fixId: E.fixIdOf(3n, 4n, envelopeHash), installedManifestHash: keccak256(toBytes("dist bundle of bront-agent v1.4.0")), nonce: 16n, deadline }, E.encodeAckFix);
 add("Withdraw", d(4), { machineId: providerId, to: "0x000000000000000000000000000000000000c4a6" as Address, amount: 30_000_000n, nonce: 17n, deadline }, E.encodeWithdraw);
+add("Override", d(4), { machineId, paymentHash: keccak256(E.encodePayService(d(4), { machineId, providerId, category: E.category("COMPUTE"), version: E.versionToUint(1, 3), manifestHash, amount: 30_000_000n, nonce: 10n, deadline })), expiresAt: 1_800_000_600n }, E.encodeOverride);
+add("BindHardwareKey", d(6), { machineId, qx: keccak256(toBytes("p256 x")), qy: keccak256(toBytes("p256 y")), nonce: 18n, deadline }, E.encodeBindHardwareKey);
+add("RegisterInsurer", d(7), { insurerKeyHash: keyHash(maker), insurerKemKeyHash: keccak256(toBytes("insurer kem key")) }, E.encodeRegisterInsurer);
+add("PostIncident", d(7), { machineId, kind: E.INCIDENT_KIND.REFUSED_PAYMENT, envelopeHash: keccak256(toBytes("sealed report")), refTxHash: keccak256(toBytes("refused tx")), uri: "https://bront.example/vault/incident-1.qseal", nonce: 19n, deadline }, E.encodePostIncident);
 
-const MACHINE_SIGNED: string[] = ["PayService", "Attest", "MachinePoP", "BindKemKey", "ConfirmDelivery", "Reclaim", "AckFix", "Withdraw"];
+const MACHINE_SIGNED: string[] = ["PayService", "Attest", "MachinePoP", "BindKemKey", "ConfirmDelivery", "Reclaim", "AckFix", "Withdraw", "BindHardwareKey"];
 const signer = (name: E.ActionName) => (MACHINE_SIGNED.includes(name) ? machine : maker);
 const out = {
   description: "BRONT action encoding vectors. PUBLIC TEST SEEDS (0x11.., 0x22..) — never use these keys for anything real.",
