@@ -9,10 +9,10 @@
 | Cover image 16:9 ≥ 1200×675 ≤ 5 MB | ✅ ready | [docs/cover.png](cover.png) — **Maris uploads** |
 | Demo video ≤ 3 min | ⏳ | Script: [VIDEO_SCRIPT.md](VIDEO_SCRIPT.md) — **Maris records** |
 | Testnet address (qor1…) + EVM contract addresses | ✅ | README "Addresses" — **update the project page to the v3 addresses** |
-| Two QCAI audit reports linked | ⏳ | Audit file (v3): [audits/flat/BRONT-all.flat.sol](../audits/flat/BRONT-all.flat.sol) — **Maris runs** audit #1, I fix findings, Maris runs audit #2 (phone; PC login is blocked by 403) |
+| Two QCAI audit reports linked | ✅ | [audits/README.md](../audits/README.md): audit #1 (72/100, HIGH) → 1 real finding fixed + FixChannel v3.1 → audit #2 (72/100, MEDIUM) |
 | AI_USAGE.md | ✅ | [AI_USAGE.md](../AI_USAGE.md) |
 | "Built and live on testnet" vs "Future integration" | ✅ | README |
-| Category: scoped window · pqcVerify · 2-stage audit · Foundry tests | ✅ ✅ ⏳ ✅ | [EVIDENCE.md](../EVIDENCE.md) |
+| Category: scoped window · pqcVerify · 2-stage audit · Foundry tests | ✅ ✅ ✅ ✅ | [EVIDENCE.md](../EVIDENCE.md) |
 | Change order: real VPS machines (2h+ unattended) | ✅ | v3 agents running since the 2.1.2 self-install, 1 Dec ~12:56 UTC; judge checks freshness |
 | Change order: phone page, revoke → on-chain refusal | ✅ | screenshot docs/screenshots/phone-revoked-payment-refused.jpg; redo live on Maris's phone for the video |
 | Change order: killer demo (unapproved update) | ✅ | v1.1.0 refused (FirmwareNotApproved + FirmwareMismatch), approved 2-of-3, agents resumed by themselves; v1.2.0 approved before deploy (EVIDENCE.md) |

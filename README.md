@@ -200,7 +200,7 @@ To run your own deployment, use a **new demo mnemonic, never a personal wallet**
 | Stage | Report |
 |---|---|
 | 1 — before fixes (1 Dec 2026, score 72/100, 5 findings: 1 fixed, 4 false positive / intentional, triage in [audits/README.md](audits/README.md)) | [audits/QCAI-audit-1-2026-12-01.pdf](audits/QCAI-audit-1-2026-12-01.pdf) |
-| 2 — after fixes | _link to be added_ |
+| 2 — after fixes (1 Dec 2026, score 72/100, risk HIGH → MEDIUM; remaining findings re-checked: false positives / already fixed, see [audits/README.md](audits/README.md)) | [audits/QCAI-audit-2-2026-12-01.pdf](audits/QCAI-audit-2-2026-12-01.pdf) |
 
 Audited source: [`audits/flat/BRONT-all.flat.sol`](audits/flat/BRONT-all.flat.sol).
 

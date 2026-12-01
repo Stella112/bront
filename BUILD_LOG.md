@@ -220,3 +220,7 @@ Helpers: spikes/chain.mjs (EthNativeSigner + cosmjs StargateClient 0.39.0 as bro
 - On-chain: FixChannel v3.1 deployed 0x53723a248c30deC69d53f996BD167bDA02D719F9 (tx 0x0cf3780f…), scoped window reopened with it, VPS redeployed; agents rebuilt to the identical approved 2.1.2 manifest 0xcf0838fb… and resumed (attest ok, KEM bound, job receipt ok). v3.0 kept as history in /proof.
 - Proof: `node scripts/dist/judge.js` → 128/128 PASS (113 claims).
 - Next: Maris runs QCAI audit #2 on the regenerated audits/flat/BRONT-all.flat.sol.
+
+## 2026-12-01 — P6 audit #2 (QCAI) — P6 done
+- Report: audits/QCAI-audit-2-2026-12-01.pdf (72/100, risk HIGH → MEDIUM). All 5 findings re-checked against the source (audits/README.md): cited lines are an event declaration (HIGH), a uint32 comparison (MEDIUM), an atomic single-tx approval (MEDIUM), the already-bounded fixStats (LOW, cited line does not exist), and the intentional minimal IERC20 (INFO). No code changes.
+- Both reports committed and linked from README "Security audits"; fixes referenced in commit 094568d.

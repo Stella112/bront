@@ -16,4 +16,14 @@ Score 72/100, risk HIGH, 5 findings. Each one was checked against the code:
 
 ## Audit #2 — after fixes
 
-_To be run by Maris on the updated flat file; the report will be committed here and linked from the README._
+1 Dec 2026 14:36 — [QCAI-audit-2-2026-12-01.pdf](QCAI-audit-2-2026-12-01.pdf). Run on the regenerated flat file (with the FixChannel fix). Score 72/100, **risk level down from HIGH to MEDIUM**, 5 findings, all re-checked against the source:
+
+| # | Finding (severity, cited location) | Verdict | Evidence |
+|---|---|---|---|
+| 1 | Missing access control (HIGH, `ReleaseRegistry.sol:77`) | **False positive (repeat of #1.1)** | Line 77 of `contracts/src/ReleaseRegistry.sol` is the `ReleaseProposed` event declaration. The privileged functions (`registerRoleKey`, `lockRoles`) check `msg.sender == admin`, require ML-DSA-87 proof of possession and are permanently closed by `lockRoles` (done on Diana). `proposeRelease` is open by design: only 2-of-3 ML-DSA-87 approvals make a release installable (README, LIMITS.md). |
+| 2 | Potential overflow in version comparison (MEDIUM, `:120`) | **False positive** | Line 120 is `if (version <= last) revert VersionRollback(last, version);` — a comparison of two `uint32` values, no arithmetic. |
+| 3 | Race condition in release approval (MEDIUM, `:142`) | **Not applicable** | Each approval is one atomic EVM transaction. The only external call is a static call to the `pqcVerify` precompile; the nonce, role bit and event are written in the same transaction, and a second approval by the same role reverts `RoleAlreadySigned`. There is no reentrancy path and no state shared across transactions that a mutex would protect. |
+| 4 | Unbounded loop in fixStats (LOW, `FixChannel.sol:230`) | **Fixed after audit #1** | The cited line does not exist (the file has 198 lines). Recipients and acks are bounded to 256; ack delays are pushed in block-time order, so the array is already sorted and the insertion sort is linear. Measured: 256 acks → ≈ 300k gas (`test_fixStatsWorstCaseGas`). |
+| 5 | Missing ERC-20 interface implementation (INFO) | **Intentional** | BRONT consumes fUSD; it does not implement a token. The minimal `IERC20` lists only the functions it calls. |
+
+No code changes after audit #2.
