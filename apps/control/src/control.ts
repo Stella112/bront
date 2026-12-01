@@ -29,7 +29,7 @@ import { relayerHealth } from "./relayer-client.js";
 import { appendRun, findMachine, loadMachines, recentRuns, upsertMachine } from "./store.js";
 import {
   AGENT_PORTS, agentStatus, approveRegistration, approveRelease, checkRequest, demoAgent, demoAttackerPush,
-  demoClassical, demoReplay, demoRollback, phoneFirmware, recallRelease, revokeMachine, type Step,
+  demoClassical, demoReplay, demoRollback, operatorOverride, phoneFirmware, recallRelease, revokeMachine, type Step,
 } from "./actions.js";
 
 void DEVICE_CLASS;
@@ -255,6 +255,24 @@ createServer(async (req, res) => {
     }
     if (req.method !== "POST") return send(res, 404, { error: "not found" });
 
+    if (url === "/reprovision") {
+      // after a MachineWallet redeploy: policy + funding for every registered, unrevoked machine (idempotent)
+      if (pub) return send(res, 403, { error: "local only" });
+      const done: unknown[] = [];
+      for (const m of loadMachines().filter((x) => x.status === "registered")) {
+        const mc = await read<any>("FleetRegistry", "getMachine", [m.machineId]);
+        if (!mc.registered || mc.revoked) continue;
+        const r = await exclusive("reprovision", () => approveRegistration(m.machineId));
+        done.push({ machineId: m.machineId, label: m.label, txs: r.txs.slice(-3) });
+      }
+      cache = undefined;
+      return send(res, 200, done);
+    }
+    if (url === "/override") {
+      if (pub) return send(res, 403, { error: "local only" });
+      const b = await body(req);
+      return send(res, 200, await operatorOverride(b.machineId as Hex, b.paymentHash as Hex));
+    }
     if (url === "/fund-native") {
       if (pub) return send(res, 403, { error: "local only" });
       const b = await body(req);
@@ -351,6 +369,7 @@ createServer(async (req, res) => {
         classical: demoClassical,
         "agent-overspend": () => demoAgent(AGENT_PORTS[0], "overspend"),
         "agent-pay-now": () => demoAgent(AGENT_PORTS[0], "pay-now"),
+        "agent-override": () => demoAgent(AGENT_PORTS[0], "override"),
       };
       if (!fns[demo]) return send(res, 404, { error: "unknown demo" });
       return send(res, 200, await runDemo(demo, fns[demo]));

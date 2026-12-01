@@ -9,8 +9,11 @@ import {MachineWallet} from "../src/MachineWallet.sol";
 import {IERC20} from "../src/interfaces/IERC20.sol";
 import {ClassicalMachineWallet} from "../src/ClassicalMachineWallet.sol";
 import {FixChannel} from "../src/FixChannel.sol";
+import {HardwareKeyRegistry} from "../src/HardwareKeyRegistry.sol";
+import {IncidentFeed} from "../src/IncidentFeed.sol";
 
-/// Deploys BRONT to QoreChain Diana (EVM chain id 9800).
+/// Deploys the full BRONT set (v4) to QoreChain Diana (EVM chain id 9800). The live deployment was built up in
+/// steps (v3 Deploy, then DeployFixChannel, then DeployV4) — see DEPLOYMENTS.md; this script is for a fresh chain.
 /// Prerequisite: the deployer has a registered ML-DSA-87 key and an UNSCOPED EVM window
 /// (contract creation is refused by a window with allowed targets) — see scripts/src/window.ts.
 /// Key: derived from RELAYER_MNEMONIC (.env) at m/44'/60'/0'/0/0, the same path as
@@ -35,7 +38,9 @@ contract Deploy is Script {
         ReleaseRegistry releases = new ReleaseRegistry();
         FleetRegistry fleet = new FleetRegistry(releases);
         Attestation attestation = new Attestation(releases, fleet, CHALLENGE_BLOCKS);
-        MachineWallet wallet = new MachineWallet(IERC20(FUSD), releases, fleet, attestation, FRESHNESS, RECEIPT_WINDOW);
+        HardwareKeyRegistry hw = new HardwareKeyRegistry(fleet);
+        MachineWallet wallet = new MachineWallet(IERC20(FUSD), releases, fleet, attestation, hw, FRESHNESS, RECEIPT_WINDOW);
+        IncidentFeed feed = new IncidentFeed(releases);
         FixChannel fixes = new FixChannel(releases, fleet);
         // DELIBERATELY WEAK CONTROL for the side-by-side demo: owner = this (classical) deployer key.
         ClassicalMachineWallet weak = new ClassicalMachineWallet(IERC20(FUSD), deployer);
@@ -46,6 +51,8 @@ contract Deploy is Script {
         console2.log("Attestation    ", address(attestation));
         console2.log("MachineWallet  ", address(wallet));
         console2.log("FixChannel     ", address(fixes));
+        console2.log("HardwareKeyRegistry", address(hw));
+        console2.log("IncidentFeed   ", address(feed));
         console2.log("ClassicalMachineWallet (weak control)", address(weak));
     }
 }

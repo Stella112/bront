@@ -39,6 +39,11 @@ export const ACTIONS = {
   machineWithdraw: "MachineWallet",
   publishFix: "FixChannel",
   ackFix: "FixChannel",
+  // v4
+  payServiceWithPasskey: "MachineWallet",
+  payServiceWithOverride: "MachineWallet",
+  bindHardwareKey: "HardwareKeyRegistry",
+  postIncident: "IncidentFeed",
   /** Funding a machine (local callers only): approve the EXACT amount, then deposit. */
   approve: "fUSD",
   deposit: "MachineWallet",
@@ -53,6 +58,7 @@ export const fnName = (a: Action): string => FN[a] ?? a;
 /** What a PUBLIC caller (internet, via Caddy) may submit: a machine's own signed actions only. */
 export const PUBLIC_ACTIONS = new Set<Action>([
   "requestChallenge", "submitAttestation", "payService", "confirmDelivery", "reclaim", "bindKemKey", "ackFix",
+  "payServiceWithPasskey", "bindHardwareKey",
 ]);
 
 /** Global budget for public forced (on-chain refusal) submissions. */
@@ -100,10 +106,17 @@ export function coerceArgs(action: Action, raw: unknown): unknown[] {
   if (!Array.isArray(raw) || raw.length !== f.inputs.length) {
     throw new IntentError(400, { error: `args must be an array of ${f.inputs.length}`, inputs: f.inputs.map((i) => `${i.type} ${i.name}`) });
   }
-  const conv = (type: string, v: unknown): unknown => {
+  // ABI-driven: tuples (structs, e.g. PayArgs / WebAuthnAuth) accept an object keyed by component name or an array
+  const conv = (type: string, v: unknown, components?: readonly any[]): unknown => {
     if (type.endsWith("[]")) {
       if (!Array.isArray(v)) throw new IntentError(400, { error: `${type} must be an array` });
-      return v.map((x) => conv(type.slice(0, -2), x));
+      return v.map((x) => conv(type.slice(0, -2), x, components));
+    }
+    if (type === "tuple") {
+      if (!v || typeof v !== "object") throw new IntentError(400, { error: "tuple must be an object or array" });
+      const comps = components ?? [];
+      const get = (c: any, i: number) => (Array.isArray(v) ? v[i] : (v as Record<string, unknown>)[c.name]);
+      return Object.fromEntries(comps.map((c: any, i: number) => [c.name, conv(c.type, get(c, i), c.components)]));
     }
     const m = type.match(/^u?int(\d*)$/);
     if (m) {
@@ -111,10 +124,11 @@ export function coerceArgs(action: Action, raw: unknown): unknown[] {
       const b = BigInt(v as string | number);
       return bits <= 48 ? Number(b) : b;
     }
-    if (typeof v !== "string") throw new IntentError(400, { error: `${type} must be a 0x string` });
+    if (type === "bool") return v === true || v === "true";
+    if (typeof v !== "string") throw new IntentError(400, { error: `${type} must be a string` });
     return v;
   };
-  const out = f.inputs.map((inp, i) => conv(inp.type, raw[i]));
+  const out = f.inputs.map((inp, i) => conv(inp.type, raw[i], (inp as any).components));
   // full ABI validation (types, sizes) — throws on any mismatch
   try {
     encodeFunctionData({ abi: [f], functionName: fnName(action), args: out } as any);
@@ -219,6 +233,8 @@ export async function submitIntent(
       const fixVote = logs.find((l) => l.eventName === "FixVote");
       const fixPublished = logs.find((l) => l.eventName === "FixPublished");
       const recalled = logs.find((l) => l.eventName === "ReleaseRecalled");
+      const incident = logs.find((l) => l.eventName === "IncidentPosted");
+      if (incident) result.returnValue = { refTxHash: incident.args.refTxHash };
       if (proposed) result.returnValue = { releaseId: proposed.args.releaseId.toString() };
       if (challenge) result.returnValue = { challenge: challenge.args.challenge, expiresAtBlock: challenge.args.expiresAtBlock.toString() };
       if (escrowed) result.returnValue = { paymentId: escrowed.args.paymentId, amount: escrowed.args.amount.toString() };

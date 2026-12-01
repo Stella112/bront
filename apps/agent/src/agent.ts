@@ -425,10 +425,31 @@ createServer(async (req, res) => {
     if (req.method === "POST" && url === "/demo/check-fixes") { await checkFixes(fixCtx()); return send(200, { fixes: fixState, kem: kemState }); }
     if (req.method === "POST" && url === "/demo/attest-now") return send(200, { ok: await attest(), lastAttestation: state.lastAttestation });
     if (req.method === "POST" && url === "/demo/overspend") {
+      // v4 policy: per category a daily cap and a per-payment maximum. Go just over whichever binds first.
       const day = (await publicClient.getBlock()).timestamp / 86400n;
-      const spent = await read<bigint>("MachineWallet", "spentOnDay", [MACHINE_ID, day]);
-      const amount = BigInt(dep.params.dailyCap) - spent + 10_000n; // just over today's cap
-      return send(200, await pay(amount, true));
+      const [cap, perTx] = await read<[bigint, bigint, bigint]>("MachineWallet", "categoryPolicy", [MACHINE_ID, CATEGORY]);
+      const spent = await read<bigint>("MachineWallet", "categorySpentOnDay", [MACHINE_ID, CATEGORY, day]);
+      const remaining = cap > spent ? cap - spent : 0n;
+      const amount = remaining + 10_000n <= perTx ? remaining + 10_000n : perTx + 10_000n;
+      return send(200, { ...(await pay(amount, true)), limit: remaining + 10_000n <= perTx ? "daily cap" : "per-payment maximum" });
+    }
+    if (req.method === "POST" && url === "/demo/override") {
+      // one payment ABOVE the per-payment maximum, allowed by a single-use, expiring operator override (ML-DSA-87)
+      const [, perTx] = await read<[bigint, bigint, bigint]>("MachineWallet", "categoryPolicy", [MACHINE_ID, CATEGORY]);
+      const amount = perTx + 10_000n;
+      const prov = (await resolveProvider()) ?? (("0x" + "0".repeat(64)) as Hex);
+      const nonce = await freshNonce("MachineWallet", keyHash(KEY));
+      const dl = await deadline();
+      const a = { machineId: MACHINE_ID, providerId: prov, category: CATEGORY, version: VERSION, manifestHash: MANIFEST, amount, nonce, deadline: dl };
+      const msg = encodePayService(dom("MachineWallet"), a);
+      const o = await fetch(`${CONTROL}/override`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ machineId: MACHINE_ID, paymentHash: keccak256(msg) }) }).then((r) => r.json()) as any;
+      if (!o.operatorSig) return send(502, { error: "operator override refused", detail: o });
+      const r = await intent("payServiceWithOverride", [a, pubHex(KEY), sign(KEY, msg), o.expiresAt, o.operatorPubkey, o.operatorSig], true);
+      if (r.status === "success" && r.returnValue?.paymentId) {
+        escrows.unshift({ paymentId: r.returnValue.paymentId, amount: amount.toString(), at: new Date().toISOString(), block: String(r.blockNumber), state: "escrowed", evmHash: r.evmHash });
+        saveEscrows();
+      }
+      return send(200, { ...r, amount: amount.toString(), perTxMax: perTx.toString(), override: { expiresAt: o.expiresAt } });
     }
     send(404, { error: "not found" });
   } catch (e) {

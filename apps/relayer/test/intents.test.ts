@@ -11,6 +11,8 @@ test("allowlist covers exactly the BRONT actions plus the weak-control withdraw"
     "requestChallenge", "revokeMachine", "revokeRelease", "setPolicy", "submitAttestation", "withdraw",
     // v3
     "recallRelease", "bindKemKey", "confirmDelivery", "reclaim", "machineWithdraw", "publishFix", "ackFix",
+    // v4
+    "payServiceWithPasskey", "payServiceWithOverride", "bindHardwareKey", "postIncident",
   ].concat(["approve", "deposit"]).sort());
 });
 
@@ -22,6 +24,8 @@ test("public callers may only submit a machine's own actions", async () => {
   await assert.rejects(submitIntent({ action: "recallRelease", args: [] }, pub), (e: unknown) => e instanceof IntentError && e.status === 403);
   await assert.rejects(submitIntent({ action: "publishFix", args: [] }, pub), (e: unknown) => e instanceof IntentError && e.status === 403);
   await assert.rejects(submitIntent({ action: "machineWithdraw", args: [] }, pub), (e: unknown) => e instanceof IntentError && e.status === 403);
+  await assert.rejects(submitIntent({ action: "payServiceWithOverride", args: [] }, pub), (e: unknown) => e instanceof IntentError && e.status === 403);
+  await assert.rejects(submitIntent({ action: "postIncident", args: [] }, pub), (e: unknown) => e instanceof IntentError && e.status === 403);
 });
 
 test("public forced submissions share a capped hourly budget", () => {
@@ -46,6 +50,14 @@ test("args are coerced from JSON by ABI type", () => {
   // aliased action: machineWithdraw -> MachineWallet.withdraw(bytes32,address,uint256,uint256,uint256,bytes,bytes)
   const w = coerceArgs("machineWithdraw", ["0x" + "11".repeat(32), "0x" + "33".repeat(20), "10", "1", "2", "0xaa", "0xbb"]);
   assert.equal(w[2], 10n);
+  // struct arguments (PayArgs + WebAuthnAuth) from an object keyed by component name
+  const args = { machineId: "0x" + "11".repeat(32), providerId: "0x" + "22".repeat(32), category: "0x" + "33".repeat(32), version: "1003000",
+    manifestHash: "0x" + "44".repeat(32), amount: "5", nonce: "7", deadline: "1800000000" };
+  const auth = { r: "0x" + "55".repeat(32), s: "0x" + "66".repeat(32), challengeIndex: "23", typeIndex: "1", authenticatorData: "0x" + "77".repeat(37), clientDataJSON: "{}" };
+  const pk = coerceArgs("payServiceWithPasskey", [args, "0xaa", "0xbb", auth]) as any[];
+  assert.equal(pk[0].version, 1003000);
+  assert.equal(pk[0].amount, 5n);
+  assert.equal(pk[3].typeIndex, 1n);
 });
 
 test("wrong arg count or shape is a 400", () => {

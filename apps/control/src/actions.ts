@@ -4,12 +4,12 @@ import { readFileSync, existsSync } from "node:fs";
 import { decodeFunctionData, keccak256, toBytes, type Address, type Hex } from "viem";
 import { deriveUnifiedAccount } from "@qorechain/sdk";
 import {
-  encodeApproveRelease, encodeMachinePoP, encodeRecallRelease, encodeRegisterMachine, encodeRevokeMachine, encodeSetPolicy,
+  encodeApproveRelease, encodeMachinePoP, encodeOverride, encodeRecallRelease, encodeRegisterMachine, encodeRevokeMachine, encodeSetPolicy,
   category, keyHash, pubHex, sign, verify, KIND, type PQKey,
 } from "@bront/pq";
 import { ABI, loadDemoKeys, loadEnv, publicClient } from "@bront/scripts";
 import { intent, type RelayerResult } from "./relayer-client.js";
-import { dep, domain, classHash, freshNonce, deadline, read, fmtV, parseV } from "./chain.js";
+import { dep, domain, classHash, freshNonce, deadline, read, fmtV, parseV, blockTime } from "./chain.js";
 import { findMachine, upsertMachine, type MachineRecord } from "./store.js";
 
 const keys = loadDemoKeys();
@@ -77,8 +77,10 @@ export async function approveRegistration(machineId: string): Promise<MachineRec
     const nonce = await freshNonce("MachineWallet", keyHash(keys.operator));
     const dl = await deadline();
     const cap = BigInt(dep.params.dailyCap);
-    const msg = encodeSetPolicy(domain("MachineWallet"), { machineId: rec.machineId, dailyCap: cap, categories: CONSUMER_POLICY, nonce, deadline: dl });
-    record("operator sets spending policy: COMPUTE, daily cap (ML-DSA-87)", await intent("setPolicy", [rec.machineId, cap, CONSUMER_POLICY, pubHex(keys.operator), nonce, dl, sign(keys.operator, msg)]));
+    const perTx = cap / 4n; // one payment may use at most a quarter of the day's budget
+    const caps = [cap], maxes = [perTx], providers: Hex[] = []; // any trusted COMPUTE provider
+    const msg = encodeSetPolicy(domain("MachineWallet"), { machineId: rec.machineId, categories: CONSUMER_POLICY, dailyCaps: caps, perTxMax: maxes, providers, nonce, deadline: dl });
+    record("operator sets spending policy: COMPUTE, daily cap + per-payment max (ML-DSA-87)", await intent("setPolicy", [rec.machineId, CONSUMER_POLICY, caps, maxes, providers, pubHex(keys.operator), nonce, dl, sign(keys.operator, msg)]));
   }
   if ((await read<bigint>("MachineWallet", "balanceOf", [rec.machineId])) === 0n) {
     const amount = FUNDING[rec.kind];
@@ -203,9 +205,10 @@ export async function demoClassical(): Promise<Step[]> {
   const nonce = await freshNonce("MachineWallet", keyHash(keys.attacker));
   const dl = await deadline();
   const all = CATEGORIES.map((c) => category(c));
-  const msg = encodeSetPolicy(domain("MachineWallet"), { machineId: agent.machineId, dailyCap: 10n ** 12n, categories: all, nonce, deadline: dl });
+  const huge = all.map(() => 10n ** 12n);
+  const msg = encodeSetPolicy(domain("MachineWallet"), { machineId: agent.machineId, categories: all, dailyCaps: huge, perTxMax: huge, providers: [], nonce, deadline: dl });
   steps.push(step("same stolen key tries to rewrite the machine's spending policy on BRONT (forged operator signature)",
-    await intent("setPolicy", [agent.machineId, 10n ** 12n, all, pubHex(keys.operator), nonce, dl, sign(keys.attacker, msg)], true), { status: "reverted", error: "InvalidPQSignature" }));
+    await intent("setPolicy", [agent.machineId, all, huge, huge, [], pubHex(keys.operator), nonce, dl, sign(keys.attacker, msg)], true), { status: "reverted", error: "InvalidPQSignature" }));
   return steps;
 }
 
@@ -220,11 +223,25 @@ export async function agentStatus(port: number) {
   }
 }
 
-export async function demoAgent(port: number, what: "overspend" | "pay-now"): Promise<Step[]> {
+export async function demoAgent(port: number, what: "overspend" | "pay-now" | "override"): Promise<Step[]> {
   const r = await fetch(`http://127.0.0.1:${port}/demo/${what}`, { method: "POST" });
   const b = await r.json();
-  const expected = what === "overspend" ? { status: "reverted", error: "OverDailyCap" } : { status: "success" };
-  return [step(what === "overspend" ? "agent tries to spend over its daily cap" : "agent pays the service provider now", b, expected)];
+  if (what === "overspend") {
+    const err = b.limit === "daily cap" ? "OverDailyCap" : "OverPerTxMax";
+    return [step(`agent tries to spend over its ${b.limit ?? "limit"}`, b, { status: "reverted", error: err })];
+  }
+  if (what === "override") return [step("agent pays ABOVE its per-payment maximum with a single-use operator override (ML-DSA-87)", b, { status: "success" })];
+  return [step("agent pays the service provider now", b, { status: "success" })];
+}
+
+/** Operator (ML-DSA-87) allows ONE payment above the caps: signs Override(machineId, paymentHash, expiresAt). */
+export async function operatorOverride(machineId: Hex, paymentHash: Hex) {
+  const rec = findMachine(machineId);
+  if (!rec || rec.status !== "registered" || rec.role === "provider") throw Object.assign(new Error("unknown consumer machine"), { status: 404 });
+  if (!/^0x[0-9a-fA-F]{64}$/.test(paymentHash)) throw Object.assign(new Error("paymentHash must be bytes32"), { status: 400 });
+  const expiresAt = (await blockTime()) + 600n;
+  const msg = encodeOverride(domain("MachineWallet"), { machineId, paymentHash, expiresAt });
+  return { expiresAt: expiresAt.toString(), operatorPubkey: pubHex(keys.operator), operatorSig: sign(keys.operator, msg) };
 }
 
 // ------------------------------------------------------------------ phone firmware (= deployed web build)

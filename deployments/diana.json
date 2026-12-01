@@ -1,7 +1,7 @@
 {
   "network": "qorechain-diana",
   "evmChainId": 9800,
-  "version": "v3",
+  "version": "v4",
   "relayer": {
     "qor1": "qor17pyy5awzzkdvdyug83kj3pnva2wdtmzs75m0pv",
     "evm": "0xF0484a75c2159AC693883C6d28866CEA9CD5EC50"
@@ -10,10 +10,12 @@
     "ReleaseRegistry": "0xf8b2555b1b60dda376e8c48d09cbb7e57666bd04",
     "FleetRegistry": "0x0eb82a1b72961d9319b46611e36abe796eeaf81a",
     "Attestation": "0xb4ee37ad032e409813ee754c1d2434f4fcfd79a9",
-    "MachineWallet": "0x7da336fb5636d271c426246ed12368ef35d6ed5d",
+    "MachineWallet": "0x147c2edf6b05322ff3ae28945ebb27f21e1cba00",
     "fUSD": "0x97143B771D34ddb9130b807b135Ae675A5a963CA",
     "ClassicalMachineWallet": "0x6ea20e44887efef263fc7806a1d422a44c00f368",
-    "FixChannel": "0x53723a248c30dec69d53f996bd167bda02d719f9"
+    "FixChannel": "0x53723a248c30dec69d53f996bd167bda02d719f9",
+    "HardwareKeyRegistry": "0x88e13d444274273f89b8faa749cbc01b86f38658",
+    "IncidentFeed": "0xac69b213e9e948509dda70f71a9be7aaf09d2881"
   },
   "deviceClasses": {
     "bront-edge-node": "0xdaa9d789aa3933dea2f8980b64e88c16ca66824a1c643b5724edaf7a8056476d",
@@ -35,7 +37,9 @@
     "maker": "0x6cdc2078e797beef32401dc73b8c6e86f5a2ebf1d0ad1752525404a977b9ac58",
     "auditor": "0x76fb87594a60b4b03fb0b2a718038fd60e890a917891970192dce12021927816",
     "operator": "0x332d0deaa36113891edd6a74a6eb32a07f9ef63bea2f9f42d7e4c78410cd8043",
-    "attacker": "0xc827969cc9b47859f13c634c79c5fa20171c279c11e331bedb8989481a7754d4"
+    "attacker": "0xc827969cc9b47859f13c634c79c5fa20171c279c11e331bedb8989481a7754d4",
+    "insurer": "0x8aa844be0e7496a9f6625349c0fe43e5927cc40eb9634abd792bd858ff030454",
+    "insurerKem": "0x90106340c2c462d7991715ad307359c827f8bc171c84012974fa84764e6fcb0f"
   },
   "machines": {},
   "txs": [
@@ -166,11 +170,43 @@
     {
       "step": "deploy FixChannel v3.1 (QCAI audit #1 fix: bounded recipients/acks)",
       "hash": "0x0cf3780f98a2128aa3a72f98c295f92f3cd18cc5e986285aae698fea17077057"
+    },
+    {
+      "step": "deploy HardwareKeyRegistry (v4)",
+      "hash": "0xb76e531de32b2965e3388818703528c7abb6d60709f526f734c6585021c6d902"
+    },
+    {
+      "step": "deploy MachineWallet (v4)",
+      "hash": "0x93fe4ce148ca6ee5401aba636aa711040222724c4896fffd4c874378c7d9fd8a"
+    },
+    {
+      "step": "deploy IncidentFeed (v4)",
+      "hash": "0xd44636794edf569edb06edca50c9a29d99aaa6852facdc84578353b824e9f359"
+    },
+    {
+      "step": "demo insurer ceremony: register insurer ML-DSA-87 key (proof of possession) + ML-KEM-1024 key hash on IncidentFeed",
+      "hash": "0xd1f0ba534a28ebe0c9b2a55650d1fc4deef016f91b561927ef9bb79d93d7323c"
+    },
+    {
+      "step": "Bront Devices: propose Bront Node 2.2.0",
+      "hash": "0xff95bc698517da524d652941dba6d62b929e8aac0f456300e144e6c24bd20571"
+    },
+    {
+      "step": "Bront Devices: maker approves Bront Node 2.2.0 (ML-DSA-87)",
+      "hash": "0xcc87be8168ec3b3ec8f5a747946ee36889f1727623d7395b0b968692d36d8ede"
+    },
+    {
+      "step": "Bront Devices: auditor approves Bront Node 2.2.0 (ML-DSA-87)",
+      "hash": "0x1347b8b47f846ba2df71b1bd8dc5536295bc5d808786375e6d28d44ee6c64414"
+    },
+    {
+      "step": "Bront Devices: activate Bront Node 2.2.0 (2-of-3)",
+      "hash": "0x8dac874aea1af06358f80ea7beef8737c4e0e6272e30146a9eed44ef443aa3e6"
     }
   ],
   "maker": {
     "name": "Bront Devices",
-    "label": "Bront Devices \u2014 a demo manufacturer run by the BRONT team, not a third-party company",
+    "label": "Bront Devices — a demo manufacturer run by the BRONT team, not a third-party company",
     "custody": "Demo custody: one person (Maris) holds all three role key files (maker, auditor, operator). A real maker would split them across people and an offline machine.",
     "roles": {
       "maker": {
@@ -189,6 +225,7 @@
   },
   "deployBlock": 11077874,
   "previous": {
-    "FixChannel_v3_0": "0x979954a1329a53c95923a72389a10c366ecb35f5"
+    "FixChannel_v3_0": "0x979954a1329a53c95923a72389a10c366ecb35f5",
+    "MachineWallet_v3": "0x7da336fb5636d271c426246ed12368ef35d6ed5d"
   }
 }

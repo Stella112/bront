@@ -7,7 +7,7 @@ import { openWindow, windowStatus, json } from "./lib/chain.js";
 import { loadDeployment, type Deployment } from "./lib/deployments.js";
 
 const scopedTargets = (c: Deployment["contracts"]) =>
-  [c.ReleaseRegistry, c.FleetRegistry, c.Attestation, c.MachineWallet, c.fUSD, c.ClassicalMachineWallet, c.FixChannel].filter(Boolean) as string[];
+  [c.ReleaseRegistry, c.FleetRegistry, c.Attestation, c.MachineWallet, c.fUSD, c.ClassicalMachineWallet, c.FixChannel, c.HardwareKeyRegistry, c.IncidentFeed].filter(Boolean) as string[];
 
 const [cmd, ...a] = process.argv.slice(2);
 if (cmd === "open") {

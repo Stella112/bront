@@ -1,6 +1,6 @@
 {
   "name": "@bront/agent",
-  "version": "2.1.2",
+  "version": "2.2.0",
   "private": true,
   "license": "MIT",
   "description": "BRONT machine agent: an edge compute node that attests to the exact build it runs and pays for a service",
