@@ -213,3 +213,10 @@ Helpers: spikes/chain.mjs (EthNativeSigner + cosmjs StargateClient 0.39.0 as bro
 ## 2026-12-01 — Decision: bront-1 rollup moved to Future (Maris)
 - Spike R1 showed Diana requires a 10,000 QOR rollup stake + 1,000 QOR submitter bond; the relayer holds ~79 QOR. Maris chose to move the rollup to Future rather than request a grant. README "Future integration", IDEAS.md and OPEN_QUESTIONS Q10 updated. No rollup code, nothing claimed.
 
+
+## 2026-12-01 — P6 audit #1 (QCAI) triaged and fixed
+- Report: audits/QCAI-audit-1-2026-12-01.pdf (score 72/100, 5 findings). Triage in audits/README.md: HIGH registerRoleKey access control = false positive (admin-only + PoP + one-time + lockRoles, tested); MEDIUM _popcount overflow = false positive (uint8 mask, ≤ 8); MEDIUM approveRelease front-running = not exploitable (signature binds every field + single-use nonce); INFO IERC20 = intentional minimal interface; LOW fixStats unbounded loop = REAL.
+- Fix: FixChannel bounds recipientCount (1..256, InvalidRecipientCount) and acks (AllRecipientsAcked). 3 new tests; worst case 256 acks → fixStats ≈ 300k gas. `forge test`: 118 passed, 0 failed.
+- On-chain: FixChannel v3.1 deployed 0x53723a248c30deC69d53f996BD167bDA02D719F9 (tx 0x0cf3780f…), scoped window reopened with it, VPS redeployed; agents rebuilt to the identical approved 2.1.2 manifest 0xcf0838fb… and resumed (attest ok, KEM bound, job receipt ok). v3.0 kept as history in /proof.
+- Proof: `node scripts/dist/judge.js` → 128/128 PASS (113 claims).
+- Next: Maris runs QCAI audit #2 on the regenerated audits/flat/BRONT-all.flat.sol.

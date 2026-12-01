@@ -249,6 +249,14 @@
   },
   {
     "era": "v3",
+    "feature": "deploy",
+    "what": "deploy FixChannel v3.1 (QCAI audit #1 fix: bounded recipients/acks)",
+    "evmHash": "0x0cf3780f98a2128aa3a72f98c295f92f3cd18cc5e986285aae698fea17077057",
+    "expect": "success",
+    "source": "deployments/diana.json"
+  },
+  {
+    "era": "v3",
     "feature": "payment",
     "what": "provider demo, step a-pay-job — payService",
     "evmHash": "0x2a46d3e5b22a2595a32fe216b0758ca33e6d4cd279d5c42e148d7e39cf6691b6",
