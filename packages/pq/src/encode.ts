@@ -12,13 +12,22 @@ export const TYPES = {
     "ApproveRelease(uint256 releaseId,bytes32 deviceClass,uint32 version,bytes32 manifestHash,uint8 role,uint256 nonce,uint256 deadline)",
   RevokeRelease: "RevokeRelease(uint256 releaseId,uint8 role,uint256 nonce,uint256 deadline)",
   RegisterMachine:
-    "RegisterMachine(bytes32 machineId,bytes32 deviceClass,bytes32 machineKeyHash,uint256 nonce,uint256 deadline)",
+    "RegisterMachine(bytes32 machineId,bytes32 deviceClass,bytes32 machineKeyHash,uint8 kind,bytes32 serviceCategory,uint256 nonce,uint256 deadline)",
   MachinePoP: "MachinePoP(bytes32 machineId,bytes32 machineKeyHash)",
   RevokeMachine: "RevokeMachine(bytes32 machineId,uint256 nonce,uint256 deadline)",
   Attest: "Attest(bytes32 machineId,uint32 version,bytes32 manifestHash,bytes32 challenge)",
-  SetPolicy: "SetPolicy(bytes32 machineId,uint256 dailyCap,address[] payees,uint256 nonce,uint256 deadline)",
+  SetPolicy: "SetPolicy(bytes32 machineId,uint256 dailyCap,bytes32[] categories,uint256 nonce,uint256 deadline)",
   PayService:
-    "PayService(bytes32 machineId,uint32 version,bytes32 manifestHash,address payee,uint256 amount,uint256 nonce,uint256 deadline)",
+    "PayService(bytes32 machineId,bytes32 providerId,bytes32 category,uint32 version,bytes32 manifestHash,uint256 amount,uint256 nonce,uint256 deadline)",
+  RecallRelease:
+    "RecallRelease(uint256 releaseId,bytes32 reasonHash,uint8 severity,uint8 role,uint256 nonce,uint256 deadline)",
+  BindKemKey: "BindKemKey(bytes32 machineId,bytes32 kemKeyHash,uint256 nonce,uint256 deadline)",
+  ConfirmDelivery: "ConfirmDelivery(bytes32 paymentId,uint256 units,bytes32 resultHash,uint256 nonce,uint256 deadline)",
+  Reclaim: "Reclaim(bytes32 paymentId,uint256 nonce,uint256 deadline)",
+  Withdraw: "Withdraw(bytes32 machineId,address to,uint256 amount,uint256 nonce,uint256 deadline)",
+  PublishFix:
+    "PublishFix(uint256 recalledReleaseId,uint256 fixedReleaseId,bytes32 envelopeHash,bytes32 recipientsHash,uint32 recipientCount,string vaultUri,uint8 role,uint256 nonce,uint256 deadline)",
+  AckFix: "AckFix(bytes32 machineId,bytes32 fixId,bytes32 installedManifestHash,uint256 nonce,uint256 deadline)",
 } as const;
 
 export type ActionName = keyof typeof TYPES;
@@ -33,6 +42,18 @@ const head = [{ type: "string" }, { type: "uint256" }, { type: "address" }, { ty
 const h = (d: Domain, name: ActionName) => [DOMAIN, d.chainId, d.verifyingContract, typehash(name)] as const;
 
 export const ROLE = { MAKER: 0, AUDITOR: 1, OPERATOR: 2 } as const;
+export const KIND = { CONSUMER: 0, PROVIDER: 1 } as const;
+export const SEVERITY = { ADVISORY: 1, STOP_PAYMENTS: 2 } as const;
+/** service categories are keccak256 of the upper-case name, e.g. keccak256("COMPUTE") */
+export const category = (name: string): Hex => keccak256(toBytes(name));
+/** escrow id, same as MachineWallet: keccak256(abi.encode(machineId, providerId, nonce)) */
+export const paymentIdOf = (machineId: Hex, providerId: Hex, nonce: bigint): Hex =>
+  keccak256(encodeAbiParameters([{ type: "bytes32" }, { type: "bytes32" }, { type: "uint256" }], [machineId, providerId, nonce]));
+/** same as FixChannel.fixIdOf */
+export const fixIdOf = (recalledReleaseId: bigint, fixedReleaseId: bigint, envelopeHash: Hex): Hex =>
+  keccak256(
+    encodeAbiParameters([{ type: "uint256" }, { type: "uint256" }, { type: "bytes32" }], [recalledReleaseId, fixedReleaseId, envelopeHash]),
+  );
 
 /** major.minor.patch -> uint32 (major*1e6 + minor*1e3 + patch), same as the contracts' convention. */
 export const versionToUint = (major: number, minor: number, patch = 0): number => major * 1_000_000 + minor * 1_000 + patch;
@@ -57,11 +78,11 @@ export const encodeRevokeRelease = (d: Domain, p: { releaseId: bigint; role: num
 
 export const encodeRegisterMachine = (
   d: Domain,
-  p: { machineId: Hex; deviceClass: Hex; machineKeyHash: Hex; nonce: bigint; deadline: bigint },
+  p: { machineId: Hex; deviceClass: Hex; machineKeyHash: Hex; kind: number; serviceCategory: Hex; nonce: bigint; deadline: bigint },
 ): Hex =>
   encodeAbiParameters(
-    [...head, { type: "bytes32" }, { type: "bytes32" }, { type: "bytes32" }, { type: "uint256" }, { type: "uint256" }],
-    [...h(d, "RegisterMachine"), p.machineId, p.deviceClass, p.machineKeyHash, p.nonce, p.deadline],
+    [...head, { type: "bytes32" }, { type: "bytes32" }, { type: "bytes32" }, { type: "uint8" }, { type: "bytes32" }, { type: "uint256" }, { type: "uint256" }],
+    [...h(d, "RegisterMachine"), p.machineId, p.deviceClass, p.machineKeyHash, p.kind, p.serviceCategory, p.nonce, p.deadline],
   );
 
 export const encodeMachinePoP = (d: Domain, p: { machineId: Hex; machineKeyHash: Hex }): Hex =>
@@ -81,19 +102,95 @@ export const encodeAttest = (d: Domain, p: { machineId: Hex; version: number; ma
 
 export const encodeSetPolicy = (
   d: Domain,
-  p: { machineId: Hex; dailyCap: bigint; payees: Address[]; nonce: bigint; deadline: bigint },
+  p: { machineId: Hex; dailyCap: bigint; categories: Hex[]; nonce: bigint; deadline: bigint },
 ): Hex =>
   encodeAbiParameters(
-    [...head, { type: "bytes32" }, { type: "uint256" }, { type: "address[]" }, { type: "uint256" }, { type: "uint256" }],
-    [...h(d, "SetPolicy"), p.machineId, p.dailyCap, p.payees, p.nonce, p.deadline],
+    [...head, { type: "bytes32" }, { type: "uint256" }, { type: "bytes32[]" }, { type: "uint256" }, { type: "uint256" }],
+    [...h(d, "SetPolicy"), p.machineId, p.dailyCap, p.categories, p.nonce, p.deadline],
   );
 
-/** The machine signs the firmware it RUNS (version + manifest hash); MachineWallet checks it equals what it attested. */
+/** The machine signs the provider, category and the firmware it RUNS; MachineWallet checks it equals what it attested. */
 export const encodePayService = (
   d: Domain,
-  p: { machineId: Hex; version: number; manifestHash: Hex; payee: Address; amount: bigint; nonce: bigint; deadline: bigint },
+  p: { machineId: Hex; providerId: Hex; category: Hex; version: number; manifestHash: Hex; amount: bigint; nonce: bigint; deadline: bigint },
 ): Hex =>
   encodeAbiParameters(
-    [...head, { type: "bytes32" }, { type: "uint32" }, { type: "bytes32" }, { type: "address" }, { type: "uint256" }, { type: "uint256" }, { type: "uint256" }],
-    [...h(d, "PayService"), p.machineId, p.version, p.manifestHash, p.payee, p.amount, p.nonce, p.deadline],
+    [
+      ...head,
+      { type: "bytes32" }, { type: "bytes32" }, { type: "bytes32" }, { type: "uint32" }, { type: "bytes32" },
+      { type: "uint256" }, { type: "uint256" }, { type: "uint256" },
+    ],
+    [...h(d, "PayService"), p.machineId, p.providerId, p.category, p.version, p.manifestHash, p.amount, p.nonce, p.deadline],
+  );
+
+export const encodeRecallRelease = (
+  d: Domain,
+  p: { releaseId: bigint; reasonHash: Hex; severity: number; role: number; nonce: bigint; deadline: bigint },
+): Hex =>
+  encodeAbiParameters(
+    [...head, { type: "uint256" }, { type: "bytes32" }, { type: "uint8" }, { type: "uint8" }, { type: "uint256" }, { type: "uint256" }],
+    [...h(d, "RecallRelease"), p.releaseId, p.reasonHash, p.severity, p.role, p.nonce, p.deadline],
+  );
+
+export const encodeBindKemKey = (d: Domain, p: { machineId: Hex; kemKeyHash: Hex; nonce: bigint; deadline: bigint }): Hex =>
+  encodeAbiParameters(
+    [...head, { type: "bytes32" }, { type: "bytes32" }, { type: "uint256" }, { type: "uint256" }],
+    [...h(d, "BindKemKey"), p.machineId, p.kemKeyHash, p.nonce, p.deadline],
+  );
+
+export const encodeConfirmDelivery = (
+  d: Domain,
+  p: { paymentId: Hex; units: bigint; resultHash: Hex; nonce: bigint; deadline: bigint },
+): Hex =>
+  encodeAbiParameters(
+    [...head, { type: "bytes32" }, { type: "uint256" }, { type: "bytes32" }, { type: "uint256" }, { type: "uint256" }],
+    [...h(d, "ConfirmDelivery"), p.paymentId, p.units, p.resultHash, p.nonce, p.deadline],
+  );
+
+export const encodeReclaim = (d: Domain, p: { paymentId: Hex; nonce: bigint; deadline: bigint }): Hex =>
+  encodeAbiParameters(
+    [...head, { type: "bytes32" }, { type: "uint256" }, { type: "uint256" }],
+    [...h(d, "Reclaim"), p.paymentId, p.nonce, p.deadline],
+  );
+
+export const encodePublishFix = (
+  d: Domain,
+  p: {
+    recalledReleaseId: bigint;
+    fixedReleaseId: bigint;
+    envelopeHash: Hex;
+    recipientsHash: Hex;
+    recipientCount: number;
+    vaultUri: string;
+    role: number;
+    nonce: bigint;
+    deadline: bigint;
+  },
+): Hex =>
+  encodeAbiParameters(
+    [
+      ...head,
+      { type: "uint256" }, { type: "uint256" }, { type: "bytes32" }, { type: "bytes32" }, { type: "uint32" },
+      { type: "string" }, { type: "uint8" }, { type: "uint256" }, { type: "uint256" },
+    ],
+    [
+      ...h(d, "PublishFix"),
+      p.recalledReleaseId, p.fixedReleaseId, p.envelopeHash, p.recipientsHash, p.recipientCount, p.vaultUri, p.role, p.nonce, p.deadline,
+    ],
+  );
+
+export const encodeAckFix = (
+  d: Domain,
+  p: { machineId: Hex; fixId: Hex; installedManifestHash: Hex; nonce: bigint; deadline: bigint },
+): Hex =>
+  encodeAbiParameters(
+    [...head, { type: "bytes32" }, { type: "bytes32" }, { type: "bytes32" }, { type: "uint256" }, { type: "uint256" }],
+    [...h(d, "AckFix"), p.machineId, p.fixId, p.installedManifestHash, p.nonce, p.deadline],
+  );
+
+/** A machine (e.g. a provider cashing out) moves its MachineWallet balance to an address. */
+export const encodeWithdraw = (d: Domain, p: { machineId: Hex; to: Address; amount: bigint; nonce: bigint; deadline: bigint }): Hex =>
+  encodeAbiParameters(
+    [...head, { type: "bytes32" }, { type: "address" }, { type: "uint256" }, { type: "uint256" }, { type: "uint256" }],
+    [...h(d, "Withdraw"), p.machineId, p.to, p.amount, p.nonce, p.deadline],
   );

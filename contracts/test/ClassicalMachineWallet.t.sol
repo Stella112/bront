@@ -8,9 +8,10 @@ import {MachineWallet} from "../src/MachineWallet.sol";
 import {PQAuth} from "../src/PQAuth.sol";
 
 /// Side by side: a stolen classical key drains the DELIBERATELY WEAK control wallet, while the same key
-/// cannot move funds out of BRONT's MachineWallet (no ML-DSA-87 signature, payee not approved).
+/// cannot move funds out of BRONT's MachineWallet (no ML-DSA-87 signature, no trusted provider).
 contract ClassicalVsBrontTest is BrontBase {
     bytes32 constant R1 = keccak256("robot-1");
+    bytes32 constant ATTACKER_ID = keccak256("attacker-machine");
     address stolenKey = makeAddr("classical-key-owner"); // e.g. the relayer's EVM key, now in attacker hands
     address attacker = makeAddr("attacker-wallet");
     ClassicalMachineWallet weak;
@@ -18,6 +19,7 @@ contract ClassicalVsBrontTest is BrontBase {
     function setUp() public override {
         super.setUp();
         _approvedRelease(V1_3);
+        _healthyProvider();
         _healthyMachine(R1); // 200 fUSD in BRONT for R1
         weak = new ClassicalMachineWallet(IERC20(address(token)), stolenKey);
         token.mint(address(weak), 200e6);
@@ -36,19 +38,30 @@ contract ClassicalVsBrontTest is BrontBase {
     }
 
     function test_sameStolenKeyCannotDrainBront() public {
-        // 1) try to add the attacker as payee with a forged operator signature
-        address[] memory p = new address[](1);
-        p[0] = attacker;
+        // 1) try to widen the policy with a forged operator signature
+        bytes32[] memory c = new bytes32[](1);
+        c[0] = keccak256("ANYTHING");
         uint256 d = _deadline();
-        bytes memory m = abi.encode(DOMAIN, block.chainid, address(wallet), T_SET_POLICY, R1, uint256(1e12), p, uint256(1), d);
+        bytes memory m = abi.encode(DOMAIN, block.chainid, address(wallet), T_SET_POLICY, R1, uint256(1e12), c, uint256(1), d);
         bytes memory forged = _sig(attackerPk, m);
         vm.prank(stolenKey);
         vm.expectRevert(PQAuth.InvalidPQSignature.selector);
-        wallet.setPolicy(R1, 1e12, p, operatorPk, 1, d, forged);
-        // 2) try to pay the attacker directly
+        wallet.setPolicy(R1, 1e12, c, operatorPk, 1, d, forged);
+        // 2) try to pay an attacker-controlled "provider" that is not a registered, trusted provider
         vm.prank(stolenKey);
-        vm.expectRevert(abi.encodeWithSelector(MachineWallet.PayeeNotApproved.selector, attacker));
-        _pay(R1, attacker, 200e6);
+        vm.expectRevert(abi.encodeWithSelector(MachineWallet.ProviderNotTrusted.selector, uint8(1)));
+        _payTo(R1, ATTACKER_ID, COMPUTE, 50e6);
+        // 3) try to pay the real provider with a signature from a key that is not the machine's
+        uint256 n = _nonce();
+        bytes32 man = _manifest(V1_3);
+        bytes memory pm = abi.encode(
+            DOMAIN, block.chainid, address(wallet), T_PAY_SERVICE, R1, PROVIDER, COMPUTE, V1_3, man, uint256(50e6), n, d
+        );
+        bytes memory mpk = _machinePk(R1);
+        bytes memory bad = _sig(attackerPk, pm);
+        vm.prank(stolenKey);
+        vm.expectRevert(PQAuth.InvalidPQSignature.selector);
+        wallet.payService(R1, PROVIDER, COMPUTE, V1_3, man, 50e6, n, d, mpk, bad);
         assertEq(token.balanceOf(attacker), 0, "BRONT funds untouched");
         assertEq(wallet.balanceOf(R1), 200e6);
     }

@@ -170,3 +170,11 @@ Helpers: spikes/chain.mjs (EthNativeSigner + cosmjs StargateClient 0.39.0 as bro
 - deploy.sh / demo script: SSH connect timeout + 4 attempts per connection.
 - evidence/refusals.json +4 (FirmwareNotApproved ×2, FirmwareMismatch ×2). `pnpm judge` → **25/25 PASS** (FirmwareMismatch re-derived by replay).
 - Agents restarted 22:21 UTC on v1.2.0; the 2 h unattended window now ends ≈ 00:21 UTC.
+
+## 2026-12-01 — Step A: contracts v3 (change orders 9.1 recall, 9.2 providers + escrow, 9.3 fix channel)
+- Did: ReleaseRegistry.recallRelease (2-of-3, reason/severity must match, severity 2 raises a per-class recall floor, RecalledForever); FleetRegistry kinds (Consumer/Provider + service category inside the maker credential) and bindKemKey (ML-KEM-1024 key, 1568 B, bound by the machine's ML-DSA signature); Attestation stores lastReleaseId and refuses recalled releases / versions at or below the floor; MachineWallet v3: payService(machineId, providerId, category, …) with a 6th check (recall) and two-sided provider trust (reason codes 1-6), escrow + confirmDelivery receipt + reclaim after RECEIPT_WINDOW blocks, category policies, cap counts escrow, machine-signed withdraw for provider earnings; new FixChannel (publishFix 2-of-3, ackFix, fixStats).
+- packages/pq: encoders for RegisterMachine v3, SetPolicy(categories), PayService v3, RecallRelease, BindKemKey, ConfirmDelivery, Reclaim, Withdraw, PublishFix, AckFix; paymentIdOf, fixIdOf; 16 vectors with real ML-DSA-87 signatures.
+- Files: contracts/src/{ReleaseRegistry,FleetRegistry,Attestation,MachineWallet,FixChannel}.sol, contracts/script/Deploy.s.sol, contracts/test/* (new Recall, Escrow, FixChannel suites), packages/pq/src/{encode,vectors}.ts, test-vectors/actions.json, contracts/gas-report.txt.
+- Commands: `forge test` → 15 suites, 115 passed, 0 failed, 3 skipped (live). `BRONT_LIVE=1 forge test --match-path test/live/LivePrecompile.t.sol` → PASS (real 0x0A01 verifies the regenerated v3 PayService vector).
+- Real vs simulated: unit tests use the mock pqcVerify (labelled); the live test uses the real precompile. Nothing deployed yet (Step B).
+- Not done: apps (agent, control, relayer, web, scripts) still speak the v2 ABI and will not type-check until Step B ports them.

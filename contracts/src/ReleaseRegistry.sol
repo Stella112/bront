@@ -7,6 +7,9 @@ import {PQAuth} from "./PQAuth.sol";
 /// @notice A release (device class, version, manifest hash) is approved only after two DISTINCT roles
 ///         (maker, auditor, operator) sign it with ML-DSA-87. Versions per device class only go up.
 ///         A revocation also needs 2-of-3; once revoked, a release is never approved again.
+///         v3 (change order 9.1): a RECALL also needs 2-of-3 (same reason + severity). Severity 2 stops payments
+///         for every machine on that release and raises the class's recall floor: machines recover only by
+///         attesting a strictly newer approved release. A recalled release can never be approved again.
 contract ReleaseRegistry is PQAuth {
     uint8 public constant MAKER = 0;
     uint8 public constant AUDITOR = 1;
@@ -18,6 +21,11 @@ contract ReleaseRegistry is PQAuth {
     );
     bytes32 public constant REVOKE_RELEASE_TYPEHASH =
         keccak256("RevokeRelease(uint256 releaseId,uint8 role,uint256 nonce,uint256 deadline)");
+    bytes32 public constant RECALL_RELEASE_TYPEHASH = keccak256(
+        "RecallRelease(uint256 releaseId,bytes32 reasonHash,uint8 severity,uint8 role,uint256 nonce,uint256 deadline)"
+    );
+    uint8 public constant SEVERITY_ADVISORY = 1;
+    uint8 public constant SEVERITY_STOP_PAYMENTS = 2;
 
     struct Release {
         bytes32 deviceClass;
@@ -27,6 +35,11 @@ contract ReleaseRegistry is PQAuth {
         uint8 revokeMask; // bit i = role i signed the revocation
         bool approved;
         bool revoked;
+        uint8 recallMask; // bit i = role i signed the recall
+        bool recalled;
+        uint8 recallSeverity;
+        bytes32 recallReason;
+        uint64 recalledAt;
     }
 
     address public immutable admin;
@@ -38,6 +51,8 @@ contract ReleaseRegistry is PQAuth {
     mapping(bytes32 => uint32) public lastApprovedVersion;
     /// deviceClass => version => releaseId + 1 (0 = none approved)
     mapping(bytes32 => mapping(uint32 => uint256)) internal _approvedId;
+    /// deviceClass => highest version recalled with severity 2 (attestations must be strictly above it)
+    mapping(bytes32 => uint32) public recallFloor;
 
     error NotAdmin();
     error RolesLocked();
@@ -52,6 +67,10 @@ contract ReleaseRegistry is PQAuth {
     error ReleaseIsRevoked();
     error AlreadyApproved();
     error NoQuorum(uint8 approvals);
+    error RecalledForever();
+    error RecallMismatch();
+    error InvalidSeverity();
+    error NotApproved();
 
     event RoleKeyRegistered(uint8 indexed role, bytes32 keyHash);
     event RolesLockedEvent();
@@ -60,6 +79,8 @@ contract ReleaseRegistry is PQAuth {
     event ReleaseApproved(uint256 indexed releaseId, bytes32 indexed deviceClass, uint32 version);
     event ReleaseRevocationAdded(uint256 indexed releaseId, uint8 indexed role);
     event ReleaseRevoked(uint256 indexed releaseId);
+    event ReleaseRecallVote(uint256 indexed releaseId, uint8 indexed role, bytes32 reasonHash, uint8 severity);
+    event ReleaseRecalled(uint256 indexed releaseId, bytes32 reasonHash, uint8 severity);
 
     constructor() {
         admin = msg.sender;
@@ -98,7 +119,7 @@ contract ReleaseRegistry is PQAuth {
         uint32 last = lastApprovedVersion[deviceClass];
         if (version <= last) revert VersionRollback(last, version);
         releaseId = releaseCount++;
-        _releases[releaseId] = Release(deviceClass, version, manifestHash, 0, 0, false, false);
+        _releases[releaseId] = Release(deviceClass, version, manifestHash, 0, 0, false, false, 0, false, 0, bytes32(0), 0);
         emit ReleaseProposed(releaseId, deviceClass, version, manifestHash);
     }
 
@@ -115,6 +136,7 @@ contract ReleaseRegistry is PQAuth {
         if (role > OPERATOR) revert InvalidRole();
         Release storage r = _releases[releaseId];
         if (r.revoked) revert ReleaseIsRevoked();
+        if (r.recalled) revert RecalledForever();
         uint8 bit = uint8(1 << role);
         if (r.approvalMask & bit != 0) revert RoleAlreadySigned(role);
         _checkDeadline(deadline);
@@ -138,6 +160,7 @@ contract ReleaseRegistry is PQAuth {
         if (releaseId >= releaseCount) revert UnknownRelease();
         Release storage r = _releases[releaseId];
         if (r.revoked) revert ReleaseIsRevoked();
+        if (r.recalled) revert RecalledForever();
         if (r.approved) revert AlreadyApproved();
         uint8 n = _popcount(r.approvalMask);
         if (n < 2) revert NoQuorum(n);
@@ -179,6 +202,66 @@ contract ReleaseRegistry is PQAuth {
             r.revoked = true;
             emit ReleaseRevoked(releaseId);
         }
+    }
+
+    // ----- recall (change order 9.1) -----
+
+    /// @notice Recall an APPROVED release. Needs 2 distinct roles signing the SAME reason and severity.
+    ///         Severity 2 (stop payments) blocks every machine on this release at pay time and raises the
+    ///         class's recall floor. A recalled release can never be approved again.
+    function recallRelease(
+        uint256 releaseId,
+        bytes32 reasonHash,
+        uint8 severity,
+        uint8 role,
+        bytes calldata pubkey,
+        uint256 nonce,
+        uint256 deadline,
+        bytes calldata sig
+    ) external {
+        if (!rolesLocked) revert RolesNotLocked();
+        if (releaseId >= releaseCount) revert UnknownRelease();
+        if (role > OPERATOR) revert InvalidRole();
+        if (severity != SEVERITY_ADVISORY && severity != SEVERITY_STOP_PAYMENTS) revert InvalidSeverity();
+        Release storage r = _releases[releaseId];
+        if (!r.approved) revert NotApproved();
+        if (r.recalled) revert RecalledForever();
+        uint8 bit = uint8(1 << role);
+        if (r.recallMask & bit != 0) revert RoleAlreadySigned(role);
+        if (r.recallMask != 0 && (r.recallReason != reasonHash || r.recallSeverity != severity)) revert RecallMismatch();
+        _checkDeadline(deadline);
+        bytes32 keyHash = roleKeyHash[role];
+        _useNonce(keyHash, nonce);
+        _verifyPQ(
+            pubkey,
+            keyHash,
+            abi.encode(DOMAIN, block.chainid, address(this), RECALL_RELEASE_TYPEHASH, releaseId, reasonHash, severity, role, nonce, deadline),
+            sig
+        );
+        r.recallMask |= bit;
+        r.recallReason = reasonHash;
+        r.recallSeverity = severity;
+        emit ReleaseRecallVote(releaseId, role, reasonHash, severity);
+        if (_popcount(r.recallMask) >= 2) {
+            r.recalled = true;
+            r.recalledAt = uint64(block.timestamp);
+            if (severity == SEVERITY_STOP_PAYMENTS && r.version > recallFloor[r.deviceClass]) recallFloor[r.deviceClass] = r.version;
+            emit ReleaseRecalled(releaseId, reasonHash, severity);
+        }
+    }
+
+    /// @notice releaseId of the approved release (deviceClass, version), if any.
+    function approvedReleaseId(bytes32 deviceClass, uint32 version) external view returns (bool found, uint256 releaseId) {
+        uint256 idPlus1 = _approvedId[deviceClass][version];
+        if (idPlus1 == 0) return (false, 0);
+        return (true, idPlus1 - 1);
+    }
+
+    /// @notice true when the release is recalled with severity 2 (stop payments).
+    function isBlockedByRecall(uint256 releaseId) public view returns (bool) {
+        if (releaseId >= releaseCount) return false;
+        Release storage r = _releases[releaseId];
+        return r.recalled && r.recallSeverity == SEVERITY_STOP_PAYMENTS;
     }
 
     // ----- views -----

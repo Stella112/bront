@@ -30,9 +30,10 @@ contract EndToEndTest is BrontBase {
         _attest(R1, V1_3);
         _attest(R2, V1_3);
         _attest(R3, V1_3);
+        _healthyProvider(); // a charging/compute provider machine on v1.3
         for (uint256 i = 0; i < 3; i++) {
             bytes32 r = [R1, R2, R3][i];
-            _setPolicy(r, DAILY_CAP, _payees());
+            _setPolicy(r, DAILY_CAP, _categories());
             _fund(r, 100e6);
         }
 
@@ -63,15 +64,16 @@ contract EndToEndTest is BrontBase {
         // 5. revoked robot requests charging -> reverts: revoked
         _revokeMachine(R3);
         vm.expectRevert(MachineWallet.MachineRevoked.selector);
-        _pay(R3, charger, 5e6);
+        _pay(R3, 5e6);
 
-        // 6. healthy robot buys charging -> payment succeeds
-        _pay(R1, charger, 30e6);
-        assertEq(token.balanceOf(charger), 30e6);
+        // 6. healthy robot buys a service -> payment escrowed, provider's receipt releases it
+        bytes32 pid = _pay(R1, 30e6);
+        _confirm(pid, PROVIDER, keccak256("delivered"));
+        assertEq(wallet.balanceOf(PROVIDER), 30e6);
 
         // 7. robot exceeds its daily cap -> reverts: over cap
         vm.expectRevert(abi.encodeWithSelector(MachineWallet.OverDailyCap.selector, 30e6, 25e6, DAILY_CAP));
-        _pay(R1, charger, 25e6);
-        assertEq(token.balanceOf(charger), 30e6);
+        _pay(R1, 25e6);
+        assertEq(wallet.balanceOf(PROVIDER), 30e6);
     }
 }

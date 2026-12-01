@@ -10,6 +10,8 @@ import {FleetRegistry} from "./FleetRegistry.sol";
 ///         answers with an ML-DSA-87 signature over the challenge, the version it runs and the MANIFEST HASH of
 ///         the software it actually runs (the VPS agents hash their own built artifact at start-up). Both must
 ///         match an approved, non-revoked release of the machine's device class.
+///         v3 (9.1): attesting a release recalled with severity 2, or any version at or below the class's recall
+///         floor, reverts ReleaseRecalled — machines recover only with a strictly newer approved release.
 contract Attestation is PQAuth {
     bytes32 public constant ATTEST_TYPEHASH =
         keccak256("Attest(bytes32 machineId,uint32 version,bytes32 manifestHash,bytes32 challenge)");
@@ -29,6 +31,7 @@ contract Attestation is PQAuth {
     mapping(bytes32 => uint64) public lastFreshAt; // machineId => block.timestamp of last good attestation
     mapping(bytes32 => uint32) public firmwareVersion; // machineId => attested version
     mapping(bytes32 => bytes32) public firmwareManifest; // machineId => attested manifest hash
+    mapping(bytes32 => uint256) public lastReleaseId; // machineId => releaseId it last attested
 
     error UnknownMachine();
     error MachineRevoked();
@@ -36,6 +39,7 @@ contract Attestation is PQAuth {
     error ChallengeUsed();
     error ChallengeExpired(uint64 expiresAtBlock);
     error FirmwareNotApproved(uint32 version);
+    error ReleaseRecalled();
 
     event ChallengeIssued(bytes32 indexed machineId, bytes32 challenge, uint64 expiresAtBlock);
     event Attested(bytes32 indexed machineId, uint32 version, bytes32 manifestHash, bytes32 challenge);
@@ -73,6 +77,8 @@ contract Attestation is PQAuth {
         if (block.number > c.expiresAtBlock) revert ChallengeExpired(c.expiresAtBlock);
         bytes32 approved = releases.approvedManifest(m.deviceClass, version);
         if (approved == bytes32(0) || approved != manifestHash) revert FirmwareNotApproved(version);
+        (, uint256 releaseId) = releases.approvedReleaseId(m.deviceClass, version);
+        if (releases.isBlockedByRecall(releaseId) || version <= releases.recallFloor(m.deviceClass)) revert ReleaseRecalled();
         _verifyPQ(
             machinePubkey,
             m.machineKeyHash,
@@ -83,6 +89,7 @@ contract Attestation is PQAuth {
         lastFreshAt[machineId] = uint64(block.timestamp);
         firmwareVersion[machineId] = version;
         firmwareManifest[machineId] = manifestHash;
+        lastReleaseId[machineId] = releaseId;
         emit Attested(machineId, version, manifestHash, challenge);
     }
 }

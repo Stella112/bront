@@ -14,7 +14,7 @@ contract EncodingParityTest is BrontBase {
         json = vm.readFile("../test-vectors/actions.json");
     }
 
-    function _p(uint256 i, string memory key) internal view returns (string memory) {
+    function _p(uint256 i, string memory key) internal pure returns (string memory) {
         return string.concat(".actions[", vm.toString(i), "].", key);
     }
 
@@ -52,7 +52,7 @@ contract EncodingParityTest is BrontBase {
         {
             (string memory a, uint256 c, address v, bytes32 t) = _head(3, T_REGISTER_MACHINE);
             _check(3, abi.encode(a, c, v, t, _b32(3, "machineId"), _b32(3, "deviceClass"), _b32(3, "machineKeyHash"),
-                _u(3, "nonce"), _u(3, "deadline")));
+                uint8(_u(3, "kind")), _b32(3, "serviceCategory"), _u(3, "nonce"), _u(3, "deadline")));
         }
         {
             (string memory a, uint256 c, address v, bytes32 t) = _head(4, T_MACHINE_POP);
@@ -68,13 +68,49 @@ contract EncodingParityTest is BrontBase {
         }
         {
             (string memory a, uint256 c, address v, bytes32 t) = _head(7, T_SET_POLICY);
-            address[] memory payees = vm.parseJsonAddressArray(json, _p(7, "params.payees"));
-            _check(7, abi.encode(a, c, v, t, _b32(7, "machineId"), _u(7, "dailyCap"), payees, _u(7, "nonce"), _u(7, "deadline")));
+            bytes32[] memory cats = vm.parseJsonBytes32Array(json, _p(7, "params.categories"));
+            _check(7, abi.encode(a, c, v, t, _b32(7, "machineId"), _u(7, "dailyCap"), cats, _u(7, "nonce"), _u(7, "deadline")));
         }
         {
             (string memory a, uint256 c, address v, bytes32 t) = _head(8, T_PAY_SERVICE);
-            _check(8, abi.encode(a, c, v, t, _b32(8, "machineId"), uint32(_u(8, "version")), _b32(8, "manifestHash"),
-                vm.parseJsonAddress(json, _p(8, "params.payee")), _u(8, "amount"), _u(8, "nonce"), _u(8, "deadline")));
+            _check(8, abi.encode(a, c, v, t, _b32(8, "machineId"), _b32(8, "providerId"), _b32(8, "category"),
+                uint32(_u(8, "version")), _b32(8, "manifestHash"), _u(8, "amount"), _u(8, "nonce"), _u(8, "deadline")));
+        }
+        {
+            (string memory a, uint256 c, address v, bytes32 t) = _head(9, T_RECALL_RELEASE);
+            _check(9, abi.encode(a, c, v, t, _u(9, "releaseId"), _b32(9, "reasonHash"), uint8(_u(9, "severity")),
+                uint8(_u(9, "role")), _u(9, "nonce"), _u(9, "deadline")));
+        }
+        {
+            (string memory a, uint256 c, address v, bytes32 t) = _head(10, T_BIND_KEM_KEY);
+            _check(10, abi.encode(a, c, v, t, _b32(10, "machineId"), _b32(10, "kemKeyHash"), _u(10, "nonce"), _u(10, "deadline")));
+        }
+        {
+            (string memory a, uint256 c, address v, bytes32 t) = _head(11, T_CONFIRM_DELIVERY);
+            bytes32 pid = keccak256(abi.encode(_b32(8, "machineId"), _b32(8, "providerId"), _u(8, "nonce")));
+            assertEq(_b32(11, "paymentId"), pid, "paymentId derivation");
+            _check(11, abi.encode(a, c, v, t, pid, _u(11, "units"), _b32(11, "resultHash"), _u(11, "nonce"), _u(11, "deadline")));
+        }
+        {
+            (string memory a, uint256 c, address v, bytes32 t) = _head(12, T_RECLAIM);
+            _check(12, abi.encode(a, c, v, t, _b32(12, "paymentId"), _u(12, "nonce"), _u(12, "deadline")));
+        }
+        {
+            (string memory a, uint256 c, address v, bytes32 t) = _head(13, T_PUBLISH_FIX);
+            _check(13, abi.encode(a, c, v, t, _u(13, "recalledReleaseId"), _u(13, "fixedReleaseId"), _b32(13, "envelopeHash"),
+                _b32(13, "recipientsHash"), uint32(_u(13, "recipientCount")),
+                vm.parseJsonString(json, _p(13, "params.vaultUri")), uint8(_u(13, "role")), _u(13, "nonce"), _u(13, "deadline")));
+        }
+        {
+            (string memory a, uint256 c, address v, bytes32 t) = _head(14, T_ACK_FIX);
+            bytes32 fid = keccak256(abi.encode(_u(13, "recalledReleaseId"), _u(13, "fixedReleaseId"), _b32(13, "envelopeHash")));
+            assertEq(_b32(14, "fixId"), fid, "fixId derivation");
+            _check(14, abi.encode(a, c, v, t, _b32(14, "machineId"), fid, _b32(14, "installedManifestHash"), _u(14, "nonce"), _u(14, "deadline")));
+        }
+        {
+            (string memory a, uint256 c, address v, bytes32 t) = _head(15, T_WITHDRAW);
+            _check(15, abi.encode(a, c, v, t, _b32(15, "machineId"), vm.parseJsonAddress(json, _p(15, "params.to")),
+                _u(15, "amount"), _u(15, "nonce"), _u(15, "deadline")));
         }
     }
 
