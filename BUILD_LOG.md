@@ -178,3 +178,26 @@ Helpers: spikes/chain.mjs (EthNativeSigner + cosmjs StargateClient 0.39.0 as bro
 - Commands: `forge test` → 15 suites, 115 passed, 0 failed, 3 skipped (live). `BRONT_LIVE=1 forge test --match-path test/live/LivePrecompile.t.sol` → PASS (real 0x0A01 verifies the regenerated v3 PayService vector).
 - Real vs simulated: unit tests use the mock pqcVerify (labelled); the live test uses the real precompile. Nothing deployed yet (Step B).
 - Not done: apps (agent, control, relayer, web, scripts) still speak the v2 ABI and will not type-check until Step B ports them.
+
+## 2026-12-01 — Step B: v3 on Diana, Bront Devices (10.2)
+- Did: deployed v3 (ReleaseRegistry 0xF8b2…bD04, FleetRegistry 0x0Eb8…f81a, Attestation 0xb4eE…79A9, MachineWallet 0x7dA3…ed5D, FixChannel 0x9799…35F5, weak control 0x6eA2…F368). Bront Devices key ceremony (scripts/maker/ceremony.ts): three separate ML-DSA-87 role key files (keys/maker/*.seed, git-ignored), each registered with proof of possession, roles locked. Release pipeline (scripts/maker/release.ts): build → manifest hash → tarball → propose → maker+auditor approve → activate → docs/releases/<v>.md. Bront Node 2.0.0 approved before deploy. Relayer, control, agent, phone page ported to v3 (consumer/provider kinds, escrow, categories).
+- Proof: DEPLOYMENTS.md "v3 contracts" section (all tx hashes); agents started 2.0.0 with the approved manifest 0xef48…cb3d.
+- Honest: one person (Maris) holds all three Bront Devices role keys in this demo; the README says so.
+
+## 2026-12-01 — Step C: 9.2 machine-to-machine on the VPS
+- Did: agent-1 = consumer, agent-2 = COMPUTE provider. Consumer pays into escrow, POSTs a payload, provider computes SHA-256 and signs confirmDelivery(resultHash); consumer checks the hash and the on-chain receipt; reclaim after the receipt window. Phone can buy the same job (control /job forwards to the local provider).
+- Proof (scripts/demo/provider.sh, evidence/provider-demo.jsonl): (a) escrow + receipt 0xc544a4bd…; (c) provider killed, reclaim Cosmos 5BBDA67B…; (b) operator revoked agent-2 (173FBDA2…), next payment reverted ProviderNotTrusted(3) (0x5d41bf04…). An organic refusal also happened at start-up: agent-1 paid before agent-2 had attested → ProviderNotTrusted.
+- agent-2 re-provisioned with a new key (0x480b94…) since revocation is permanent.
+
+## 2026-12-01 — Step D: 9.1 recall (merged with 8.4)
+- Proof (scripts/demo/recall.sh, evidence/recall-demo.jsonl): maker+auditor recalled 2.0.0 (severity 2); agent-1's payment with a FRESH attestation reverted ReleaseRecalled (0x22a311fd…); agent-2's attestation of 2.0.0 reverted ReleaseRecalled (0xf76a3d42…); 2.1.0 approved 2-of-3 before deploy; both agents re-attested and resumed paying with no manual step (job receiptOk=true).
+
+## 2026-12-01 — Step E (part 1): 9.3 sealed fix channel
+- Spike S9 (spikes/s9-qoreseal.mjs): PASS. @qorechain/qoreseal 0.1.0 seals to raw ML-KEM-1024 keys (mode "mlkem"); recipients open, outsider gets NOT_A_RECIPIENT, tampering gets DECRYPTION_FAILED. A machine account (demo HD index 9) funded 1 QOR (FAF665C3…), registered its ML-DSA key (classical bootstrap, 3A3BCF52…) and an ML-KEM-1024 key with MsgRegisterKEMKey (hybrid, 550369D4…, 268,160 gas); fetchKemKey reads it back identical.
+- Did: agent 2.1.0 derives its KEM key + its own native account from AGENT_MNEMONIC (generated on the VPS), asks the operator for 1 test QOR once, registers PQC + KEM keys, bindKemKey on FleetRegistry; fix watcher verifies envelope hash (on-chain), maker ML-DSA-87 signature, opens with its KEM key, checks the bundle manifest against the approved release BEFORE install, switches apps/agent/dist symlink, restarts, re-attests, ackFix. scripts/maker/publish-fix.ts seals the approved tarball to on-chain recipients + auditor and publishes 2-of-3. TS tests (apps/agent/test/fix.test.ts) 5/5: non-recipient cannot open, tampered envelope refused, non-maker signature refused, manifest mismatch refused before install.
+- Proof so far: agent-2 KEM bootstrap on-chain (fund E054EB20…, PQC D7251D5E…, MsgRegisterKEMKey A2C62993…, bindKemKey 0x69625e8c…).
+- Bug found + fixed: agent-1's funding failed with "account sequence mismatch" — the relayer's single account signs EVM txs (relayer) and native sends (control) concurrently. Control now retries on a sequence mismatch.
+
+## 2026-12-01 — Step F: 10.1 proof page, /maker, judge over every claim
+- Did: control builds /proof from v3 chain events (chunked, incremental, cached block times + Cosmos hashes) plus the relayer's on-chain refusals; /maker shows Bront Devices keys, products, releases, recalls, sealed fixes and advisories (recall reason text published by the maker). scripts/evidence.ts generates evidence/claims.json and the EVIDENCE.md claims table; pnpm judge re-checks every claim (receipt + revert reason by eth_call replay).
+- Proof: `node scripts/dist/judge.js` → 66/67 PASS; all 52 claims pass (v3 deploy 6/6, maker 4/4, release 9/9, payment 6/6, fleet 2/2, recall 8/8, attestation 2/2, classical control 1/1, v2 refusals 14/14). The one FAIL: agent-1's KEM key not bound yet (retry on its next cycle).
