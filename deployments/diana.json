@@ -304,6 +304,22 @@
     {
       "step": "trust court: the bad payment's proof moved to a different (real) batch -> reverts InvalidProof",
       "hash": "0xc56dcd8b393fffa5923967224d0fd3f590858cd983c3bc7563161db3368b030a"
+    },
+    {
+      "step": "Bront Devices: propose Bront Node 2.5.0",
+      "hash": "0x67166baee3f294818226099546a0e87c1a04c19e7c0deec50e2d22c943e89875"
+    },
+    {
+      "step": "Bront Devices: maker approves Bront Node 2.5.0 (ML-DSA-87)",
+      "hash": "0x446517a42889aaeb1b3fae7ec898471c7a4d866b22f5133a43f4c54d0928cfd9"
+    },
+    {
+      "step": "Bront Devices: auditor approves Bront Node 2.5.0 (ML-DSA-87)",
+      "hash": "0x231cbd2ad2a8008c923092b3dd709b52711ec01749c54c6e867f1d272ed7c651"
+    },
+    {
+      "step": "Bront Devices: activate Bront Node 2.5.0 (2-of-3)",
+      "hash": "0xc0a43f3c5b3f6b698f2faf3a3bf376e0f1a725ba1730f282039bb68fe867e6bd"
     }
   ],
   "maker": {

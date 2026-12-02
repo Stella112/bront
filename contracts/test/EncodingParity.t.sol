@@ -134,6 +134,23 @@ contract EncodingParityTest is BrontBase {
             _check(19, abi.encode(a, c, v, t, _b32(19, "machineId"), uint8(_u(19, "kind")), _b32(19, "envelopeHash"),
                 _b32(19, "refTxHash"), vm.parseJsonString(json, _p(19, "params.uri")), _u(19, "nonce"), _u(19, "deadline")));
         }
+        // v5
+        {
+            (string memory a, uint256 c, address v, bytes32 t) = _head(20, keccak256("Dispute(bytes32 paymentId,bytes32 reasonHash,uint256 nonce,uint256 deadline)"));
+            _check(20, abi.encode(a, c, v, t, _b32(20, "paymentId"), _b32(20, "reasonHash"), _u(20, "nonce"), _u(20, "deadline")));
+        }
+        {
+            (string memory a, uint256 c, address v, bytes32 t) = _head(21, keccak256("ResolveDispute(bytes32 paymentId,bool payProvider,uint256 nonce,uint256 deadline)"));
+            _check(21, abi.encode(a, c, v, t, _b32(21, "paymentId"), vm.parseJsonBool(json, _p(21, "params.payProvider")), _u(21, "nonce"), _u(21, "deadline")));
+        }
+        {
+            (string memory a, uint256 c, address v, bytes32 t) = _head(22, keccak256("SetVelocity(bytes32 machineId,uint32 maxPaymentsPerHour,uint256 nonce,uint256 deadline)"));
+            _check(22, abi.encode(a, c, v, t, _b32(22, "machineId"), uint32(_u(22, "maxPaymentsPerHour")), _u(22, "nonce"), _u(22, "deadline")));
+        }
+        {
+            (string memory a, uint256 c, address v, bytes32 t) = _head(23, keccak256("Unfreeze(bytes32 machineId,uint256 nonce,uint256 deadline)"));
+            _check(23, abi.encode(a, c, v, t, _b32(23, "machineId"), _u(23, "nonce"), _u(23, "deadline")));
+        }
     }
 
     /// keyHash in the vector is keccak256 of the real 2592-byte ML-DSA-87 public key

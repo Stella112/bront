@@ -26,5 +26,10 @@ contract TypehashTest is BrontBase {
         assertEq(incidents.POST_INCIDENT_TYPEHASH(), T_POST_INCIDENT);
         assertEq(fixes.PUBLISH_FIX_TYPEHASH(), T_PUBLISH_FIX);
         assertEq(fixes.ACK_FIX_TYPEHASH(), T_ACK_FIX);
+        // v5
+        assertEq(wallet.DISPUTE_TYPEHASH(), keccak256("Dispute(bytes32 paymentId,bytes32 reasonHash,uint256 nonce,uint256 deadline)"));
+        assertEq(wallet.RESOLVE_DISPUTE_TYPEHASH(), keccak256("ResolveDispute(bytes32 paymentId,bool payProvider,uint256 nonce,uint256 deadline)"));
+        assertEq(wallet.SET_VELOCITY_TYPEHASH(), keccak256("SetVelocity(bytes32 machineId,uint32 maxPaymentsPerHour,uint256 nonce,uint256 deadline)"));
+        assertEq(wallet.UNFREEZE_TYPEHASH(), keccak256("Unfreeze(bytes32 machineId,uint256 nonce,uint256 deadline)"));
     }
 }

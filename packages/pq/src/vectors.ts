@@ -47,8 +47,13 @@ add("Override", d(4), { machineId, paymentHash: keccak256(E.encodePayService(d(4
 add("BindHardwareKey", d(6), { machineId, qx: keccak256(toBytes("p256 x")), qy: keccak256(toBytes("p256 y")), nonce: 18n, deadline }, E.encodeBindHardwareKey);
 add("RegisterInsurer", d(7), { insurerKeyHash: keyHash(maker), insurerKemKeyHash: keccak256(toBytes("insurer kem key")) }, E.encodeRegisterInsurer);
 add("PostIncident", d(7), { machineId, kind: E.INCIDENT_KIND.REFUSED_PAYMENT, envelopeHash: keccak256(toBytes("sealed report")), refTxHash: keccak256(toBytes("refused tx")), uri: "https://bront.example/vault/incident-1.qseal", nonce: 19n, deadline }, E.encodePostIncident);
+// v5 (indexes 20-23)
+add("Dispute", d(4), { paymentId, reasonHash: keccak256(toBytes("expected sha256")), nonce: 20n, deadline }, E.encodeDispute);
+add("ResolveDispute", d(4), { paymentId, payProvider: false, nonce: 21n, deadline }, E.encodeResolveDispute);
+add("SetVelocity", d(4), { machineId, maxPaymentsPerHour: 6, nonce: 22n, deadline }, E.encodeSetVelocity);
+add("Unfreeze", d(4), { machineId, nonce: 23n, deadline }, E.encodeUnfreeze);
 
-const MACHINE_SIGNED: string[] = ["PayService", "Attest", "MachinePoP", "BindKemKey", "ConfirmDelivery", "Reclaim", "AckFix", "Withdraw", "BindHardwareKey"];
+const MACHINE_SIGNED: string[] = ["PayService", "Attest", "MachinePoP", "BindKemKey", "ConfirmDelivery", "Reclaim", "AckFix", "Withdraw", "BindHardwareKey", "Dispute"];
 const signer = (name: E.ActionName) => (MACHINE_SIGNED.includes(name) ? machine : maker);
 const out = {
   description: "BRONT action encoding vectors. PUBLIC TEST SEEDS (0x11.., 0x22..) — never use these keys for anything real.",

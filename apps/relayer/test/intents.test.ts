@@ -14,6 +14,8 @@ test("allowlist covers exactly the BRONT actions plus the weak-control withdraw"
     // v4
     "payServiceWithPasskey", "payServiceWithOverride", "bindHardwareKey", "postIncident",
     "journalRevokeMachine", "journalRecallRelease", "journalPublishFix", "journalRevokeThenFail",
+    // v5
+    "dispute", "finalize", "resolveDispute", "setVelocity", "unfreeze",
   ].concat(["approve", "deposit"]).sort());
 });
 
@@ -27,6 +29,9 @@ test("public callers may only submit a machine's own actions", async () => {
   await assert.rejects(submitIntent({ action: "machineWithdraw", args: [] }, pub), (e: unknown) => e instanceof IntentError && e.status === 403);
   await assert.rejects(submitIntent({ action: "payServiceWithOverride", args: [] }, pub), (e: unknown) => e instanceof IntentError && e.status === 403);
   await assert.rejects(submitIntent({ action: "postIncident", args: [] }, pub), (e: unknown) => e instanceof IntentError && e.status === 403);
+  await assert.rejects(submitIntent({ action: "resolveDispute", args: [] }, pub), (e: unknown) => e instanceof IntentError && e.status === 403);
+  await assert.rejects(submitIntent({ action: "setVelocity", args: [] }, pub), (e: unknown) => e instanceof IntentError && e.status === 403);
+  await assert.rejects(submitIntent({ action: "unfreeze", args: [] }, pub), (e: unknown) => e instanceof IntentError && e.status === 403);
 });
 
 test("public forced submissions share a capped hourly budget", () => {

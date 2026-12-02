@@ -71,7 +71,7 @@ function describe(name: string, a: any): Pick<ProofRow, "feature" | "detail" | "
 const FEATURE_OF_ACTION: Record<string, ProofRow["feature"]> = {
   proposeRelease: "release", approveRelease: "release", activateRelease: "release", revokeRelease: "release", recallRelease: "recall",
   registerMachine: "fleet", revokeMachine: "fleet", bindKemKey: "fleet", requestChallenge: "attestation", submitAttestation: "attestation",
-  setPolicy: "policy", payService: "payment", confirmDelivery: "payment", reclaim: "payment", machineWithdraw: "payment",
+  dispute: "payment", finalize: "payment", resolveDispute: "payment", setVelocity: "policy", unfreeze: "policy", setPolicy: "policy", payService: "payment", confirmDelivery: "payment", reclaim: "payment", machineWithdraw: "payment",
   publishFix: "fix", ackFix: "fix", withdraw: "refusal",
   journalRevokeMachine: "cross-vm", journalRecallRelease: "cross-vm", journalPublishFix: "cross-vm", journalRevokeThenFail: "cross-vm",
   payServiceWithPasskey: "hardware-key", payServiceWithOverride: "policy", bindHardwareKey: "hardware-key", postIncident: "insurer",

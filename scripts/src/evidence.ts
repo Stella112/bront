@@ -21,7 +21,7 @@ const add = (c: Claim) => {
   claims.push(c);
 };
 const ACTION_FEATURE: Record<string, string> = {
-  payService: "payment", confirmDelivery: "payment", reclaim: "payment", machineWithdraw: "payment", deposit: "payment",
+  dispute: "payment", finalize: "payment", resolveDispute: "payment", setVelocity: "policy", unfreeze: "policy", payService: "payment", confirmDelivery: "payment", reclaim: "payment", machineWithdraw: "payment", deposit: "payment",
   submitAttestation: "attestation", requestChallenge: "attestation", recallRelease: "recall", revokeMachine: "fleet",
   registerMachine: "fleet", bindKemKey: "fleet", publishFix: "fix", ackFix: "fix", proposeRelease: "release",
   approveRelease: "release", activateRelease: "release", setPolicy: "policy", withdraw: "classical-control",

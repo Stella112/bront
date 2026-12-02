@@ -30,7 +30,7 @@ import { relayerHealth } from "./relayer-client.js";
 import { appendRun, findMachine, loadMachines, recentRuns, upsertMachine } from "./store.js";
 import {
   AGENT_PORTS, agentStatus, approveRegistration, approveRelease, checkRequest, demoAgent, demoAttackerPush,
-  demoClassical, demoReplay, demoRollback, operatorOverride, phoneFirmware, recallRelease, revokeMachine, type Step,
+  demoClassical, demoReplay, demoRollback, operatorOverride, phoneFirmware, recallRelease, resolveDispute, revokeMachine, setVelocity, unfreeze, type Step,
 } from "./actions.js";
 
 void DEVICE_CLASS;
@@ -424,6 +424,22 @@ createServer(async (req, res) => {
       const done = await exclusive("approve registration", () => approveRegistration(String(b.machineId)));
       cache = undefined;
       return send(res, 200, done);
+    }
+    // v5: disputes + velocity freeze (operator-signed; admin token)
+    if (url === "/dispute/resolve") {
+      needAdmin();
+      const b = await body(req);
+      return send(res, 200, await runDemo("operator resolves dispute", () => resolveDispute(b.paymentId as Hex, b.payProvider === true)));
+    }
+    if (url === "/velocity") {
+      needAdmin();
+      const b = await body(req);
+      return send(res, 200, await runDemo("operator sets velocity limit", () => setVelocity(b.machineId as Hex, Number(b.max ?? 0))));
+    }
+    if (url === "/unfreeze") {
+      needAdmin();
+      const b = await body(req);
+      return send(res, 200, await runDemo("operator unfreezes machine", () => unfreeze(b.machineId as Hex)));
     }
     if (url === "/machines/revoke") {
       needAdmin();

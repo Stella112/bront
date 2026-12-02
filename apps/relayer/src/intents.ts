@@ -44,6 +44,12 @@ export const ACTIONS = {
   payServiceWithOverride: "MachineWallet",
   bindHardwareKey: "HardwareKeyRegistry",
   postIncident: "IncidentFeed",
+  // v5: dispute window + velocity freeze
+  dispute: "MachineWallet",
+  finalize: "MachineWallet",
+  resolveDispute: "MachineWallet",
+  setVelocity: "MachineWallet",
+  unfreeze: "MachineWallet",
   // 10.5: the same role-signed actions, forwarded through TrustJournal (EVM action + Native journal entry, atomic)
   journalRevokeMachine: "TrustJournal",
   journalRecallRelease: "TrustJournal",
@@ -70,6 +76,8 @@ export const fnName = (a: Action): string => FN[a] ?? a;
 export const PUBLIC_ACTIONS = new Set<Action>([
   "requestChallenge", "submitAttestation", "payService", "confirmDelivery", "reclaim", "bindKemKey", "ackFix",
   "payServiceWithPasskey", "bindHardwareKey",
+  // v5: the payer's own signed dispute; finalize needs no signature (fixed by the receipt + the window)
+  "dispute", "finalize",
 ]);
 
 /** Global budget for public forced (on-chain refusal) submissions. */
@@ -177,7 +185,7 @@ function logIntent(entry: Record<string, unknown>) {
 
 export async function submitIntent(
   body: { action?: string; args?: unknown; submitIfReverts?: boolean },
-  opts: { public?: boolean } = {},
+  opts: { public?: boolean; wallet?: Awaited<ReturnType<typeof walletClient>> } = {},
 ): Promise<IntentResult> {
   const action = body.action as Action;
   if (!action || !(action in ACTIONS)) throw new IntentError(400, { error: "unknown action", allowed: Object.keys(ACTIONS) });
@@ -197,7 +205,8 @@ export async function submitIntent(
   const functionName = fnName(action);
 
   return enqueue(async () => {
-    const wallet = await walletClient();
+    // opts.wallet: relay-self — anyone's own EVM account submits the same ML-DSA-signed intent (no BRONT relayer)
+    const wallet = opts.wallet ?? (await walletClient());
     // 1) simulate
     let simError: { name: string; args: unknown[] } | undefined;
     try {
@@ -212,9 +221,9 @@ export async function submitIntent(
         throw new IntentError(422, { refused: "simulation", action, error: simError, hint: "set submitIfReverts:true to get a real on-chain revert" });
       }
     }
-    // 2) window guard (never opened automatically)
-    const w = await windowStatus();
-    if (!w.live || w.remainingTxs < 3n) {
+    // 2) window guard for the BRONT relayer (never opened automatically); a self-relayer's own account is left to the chain
+    const w = opts.wallet ? undefined : await windowStatus();
+    if (w && (!w.live || w.remainingTxs < 3n)) {
       throw new IntentError(503, { window: "exhausted-or-closed", remainingTxs: w.remainingTxs.toString(), remainingBlocks: w.remainingBlocks.toString(), fix: "node scripts/dist/window.js renew" });
     }
     // 3) send
@@ -245,12 +254,15 @@ export async function submitIntent(
       const fixPublished = logs.find((l) => l.eventName === "FixPublished");
       const recalled = logs.find((l) => l.eventName === "ReleaseRecalled");
       const incident = logs.find((l) => l.eventName === "IncidentPosted");
+      const frozenEv = logs.find((l) => l.eventName === "MachineFrozenByVelocity");
       if (incident) result.returnValue = { refTxHash: incident.args.refTxHash };
       if (proposed) result.returnValue = { releaseId: proposed.args.releaseId.toString() };
       if (challenge) result.returnValue = { challenge: challenge.args.challenge, expiresAtBlock: challenge.args.expiresAtBlock.toString() };
       if (escrowed) result.returnValue = { paymentId: escrowed.args.paymentId, amount: escrowed.args.amount.toString() };
       if (fixVote) result.returnValue = { fixId: fixVote.args.fixId, published: !!fixPublished };
       if (recalled) result.returnValue = { recalled: true, releaseId: recalled.args.releaseId.toString() };
+      // v5: over the velocity limit the tx succeeds but NO payment is made; the machine is frozen
+      if (frozenEv) result.returnValue = { frozen: true, paymentsThisHour: frozenEv.args.paymentsThisHour.toString(), limit: Number(frozenEv.args.limit) };
     }
     result.cosmosHash = await cosmosHashOf(hash);
     if (result.cosmosHash) result.explorerUrl = explorerTx(result.cosmosHash);

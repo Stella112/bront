@@ -23,7 +23,7 @@ import { join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { concat, keccak256, toBytes, toHex, type Address, type Hex } from "viem";
 import {
-  category, encodeAttest, encodeConfirmDelivery, encodeMachinePoP, encodePayService, encodeReclaim, keyFromSeed, keyHash, pubHex, sign,
+  category, encodeAttest, encodeConfirmDelivery, encodeDispute, encodeMachinePoP, encodePayService, encodeReclaim, keyFromSeed, keyHash, pubHex, sign,
   versionToUint, type PQKey,
 } from "@bront/pq";
 import { ABI, loadDeployment, publicClient } from "@bront/scripts";
@@ -245,7 +245,10 @@ async function resolveProvider(): Promise<Hex | null> {
   return providerId;
 }
 
-interface Escrow { paymentId: Hex; amount: string; at: string; block: string; state: "escrowed" | "released" | "reclaimed"; result?: string; evmHash?: string }
+// v5 statuses: 1 escrowed, 2 released, 3 reclaimed, 4 confirmed (receipt held for the dispute window), 5 disputed, 6 refunded
+type EscrowState = "escrowed" | "released" | "reclaimed" | "confirmed" | "disputed" | "refunded";
+const STATE_OF: Record<number, EscrowState> = { 1: "escrowed", 2: "released", 3: "reclaimed", 4: "confirmed", 5: "disputed", 6: "refunded" };
+interface Escrow { paymentId: Hex; amount: string; at: string; block: string; state: EscrowState; result?: string; evmHash?: string; dispute?: { status: string; evmHash?: string; explorerUrl?: string; error?: unknown } }
 const ESCROW_FILE = join(LOG_DIR, `${NAME}.escrows.json`);
 const escrows: Escrow[] = existsSync(ESCROW_FILE) ? JSON.parse(readFileSync(ESCROW_FILE, "utf8")) : [];
 const saveEscrows = () => writeFileSync(ESCROW_FILE, JSON.stringify(escrows.slice(0, 200), null, 2));
@@ -258,7 +261,10 @@ async function pay(amount: bigint, force = FORCE) {
     machineId: MACHINE_ID, providerId: prov, category: CATEGORY, version: VERSION, manifestHash: MANIFEST, amount, nonce, deadline: dl,
   });
   const r = await intent("payService", [MACHINE_ID, prov, CATEGORY, VERSION, MANIFEST, amount, nonce, dl, pubHex(KEY), sign(KEY, msg)], force);
-  state.lastPayment = { at: new Date().toISOString(), ok: r.status === "success", error: r.error?.name ?? r.error, evmHash: r.evmHash, amount: amount.toString() };
+  // v5: over the velocity limit the tx succeeds but no payment is made and the machine is frozen
+  const frozenNow = r.status === "success" && !!r.returnValue?.frozen;
+  state.lastPayment = { at: new Date().toISOString(), ok: r.status === "success" && !frozenNow, error: frozenNow ? "MachineFrozenByVelocity" : (r.error?.name ?? r.error), evmHash: r.evmHash, amount: amount.toString() };
+  if (frozenNow) log({ action: "frozen", note: "velocity limit: payment not made, machine frozen until the operator unfreezes it", evmHash: r.evmHash, ...r.returnValue });
   if (r.status === "success" && r.returnValue?.paymentId) {
     escrows.unshift({ paymentId: r.returnValue.paymentId, amount: amount.toString(), at: new Date().toISOString(), block: String(r.blockNumber), state: "escrowed", evmHash: r.evmHash });
     saveEscrows();
@@ -282,10 +288,20 @@ async function buyJob(amount: bigint) {
     const b = (await r.json()) as any;
     const onChain = await read<any>("MachineWallet", "getPayment", [paymentId]);
     const resultOk = String(b.result ?? "").toLowerCase() === expected.toLowerCase();
-    const receiptOk = Number(onChain.status) === 2 && String(onChain.resultHash).toLowerCase() === expected.toLowerCase();
+    const st = Number(onChain.status);
+    const receiptSigned = st === 2 || st === 4; // v5: 4 = receipt held for the dispute window
+    const receiptOk = receiptSigned && String(onChain.resultHash).toLowerCase() === expected.toLowerCase();
     Object.assign(job, { http: r.status, result: b.result, resultOk, receiptOk, receiptTx: b.receipt?.evmHash, receiptExplorer: b.receipt?.explorerUrl });
     const e = escrows.find((x) => x.paymentId === paymentId);
-    if (e && receiptOk) { e.state = "released"; e.result = expected; saveEscrows(); }
+    if (e && receiptOk) { e.state = STATE_OF[st]; e.result = expected; saveEscrows(); }
+    // v5: the provider signed a receipt whose result is NOT what we computed -> dispute it ourselves (ML-DSA-87)
+    if (e && st === 4 && !receiptOk) {
+      const d = await disputePayment(paymentId, expected);
+      if (d.status === "success") e.state = "disputed";
+      e.dispute = d;
+      saveEscrows();
+      Object.assign(job, { disputed: d });
+    }
   } catch (err) {
     Object.assign(job, { error: "provider unreachable: " + String((err as Error).message).split("\n")[0], note: "escrow stays locked; reclaimed after the receipt window" });
   }
@@ -294,16 +310,25 @@ async function buyJob(amount: bigint) {
   return { ...p, job };
 }
 
+/** v5: dispute a receipt inside the dispute window; reasonHash = the SHA-256 result we computed ourselves. */
+async function disputePayment(paymentId: Hex, expected: Hex) {
+  const nonce = await freshNonce("MachineWallet", keyHash(KEY));
+  const dl = await deadline();
+  const msg = encodeDispute(dom("MachineWallet"), { paymentId, reasonHash: expected, nonce, deadline: dl });
+  const r = await intent("dispute", [paymentId, expected, nonce, dl, pubHex(KEY), sign(KEY, msg)], true);
+  log({ action: "dispute", paymentId, status: r.status, evmHash: r.evmHash, error: r.error?.name ?? r.error });
+  return { status: r.status, evmHash: r.evmHash, explorerUrl: r.explorerUrl, error: r.error?.name ?? r.error };
+}
+
 /** Reclaim every escrow whose receipt window has passed without a receipt (signed by this machine). */
 async function reclaimDue() {
   const head = await publicClient.getBlockNumber();
   const window = BigInt(dep.params.receiptWindowBlocks ?? 150);
   const out: unknown[] = [];
-  for (const e of escrows.filter((x) => x.state === "escrowed")) {
+  for (const e of escrows.filter((x) => x.state === "escrowed" || x.state === "confirmed" || x.state === "disputed")) {
     const onChain = await read<any>("MachineWallet", "getPayment", [e.paymentId]);
     const st = Number(onChain.status);
-    if (st === 2) { e.state = "released"; continue; }
-    if (st === 3) { e.state = "reclaimed"; continue; }
+    if (st !== 1) { e.state = STATE_OF[st] ?? e.state; continue; }
     if (head <= BigInt(onChain.createdBlock) + window) continue;
     const nonce = await freshNonce("MachineWallet", keyHash(KEY));
     const dl = await deadline();
@@ -317,7 +342,9 @@ async function reclaimDue() {
 }
 
 // ------------------------------------------------------------------ provider: serve a job for an escrowed payment
-const served: { at: string; paymentId: Hex; resultHash: Hex; status: string; evmHash?: string; explorerUrl?: string }[] = [];
+const served: { at: string; paymentId: Hex; resultHash: Hex; status: string; evmHash?: string; explorerUrl?: string; faulty?: boolean; finalized?: { status: string; evmHash?: string; explorerUrl?: string } }[] = [];
+/** v5 DEMO ONLY: the next job is answered with a deliberately WRONG result and receipt (labelled), so the payer disputes. */
+let faultyNext = false;
 const inFlight = new Set<string>();
 async function serveJob(paymentId: string, payload: string): Promise<{ http: number; body: unknown }> {
   if (!/^0x[0-9a-fA-F]{64}$/.test(paymentId)) return { http: 400, body: { error: "paymentId must be bytes32 hex" } };
@@ -330,17 +357,37 @@ async function serveJob(paymentId: string, payload: string): Promise<{ http: num
     if (Number(p.status) !== 1) return { http: 409, body: { error: "payment is not in escrow", status: Number(p.status) } };
     if (String(p.category).toLowerCase() !== CATEGORY.toLowerCase()) return { http: 402, body: { error: "wrong service category" } };
     // the real job: SHA-256 of the payload
-    const result = ("0x" + createHash("sha256").update(Buffer.from(payload.slice(2), "hex")).digest("hex")) as Hex;
+    let result = ("0x" + createHash("sha256").update(Buffer.from(payload.slice(2), "hex")).digest("hex")) as Hex;
+    const faulty = faultyNext;
+    if (faulty) { faultyNext = false; result = keccak256(toBytes("DELIBERATELY WRONG RESULT (dispute demo) " + paymentId)); }
     const nonce = await freshNonce("MachineWallet", keyHash(KEY));
     const dl = await deadline();
     const msg = encodeConfirmDelivery(dom("MachineWallet"), { paymentId: paymentId as Hex, units: 1n, resultHash: result, nonce, deadline: dl });
     const r = await intent("confirmDelivery", [paymentId, 1n, result, nonce, dl, pubHex(KEY), sign(KEY, msg)], false);
-    served.unshift({ at: new Date().toISOString(), paymentId: paymentId as Hex, resultHash: result, status: r.status, evmHash: r.evmHash, explorerUrl: r.explorerUrl });
+    served.unshift({ at: new Date().toISOString(), paymentId: paymentId as Hex, resultHash: result, status: r.status, evmHash: r.evmHash, explorerUrl: r.explorerUrl, ...(faulty ? { faulty: true } : {}) });
     served.length = Math.min(served.length, 50);
     return { http: 200, body: { result, receipt: { status: r.status, evmHash: r.evmHash, explorerUrl: r.explorerUrl, error: r.error?.name ?? r.error } } };
   } finally {
     inFlight.delete(paymentId);
   }
+}
+
+/** v5: release every receipt of ours whose dispute window has passed (finalize needs no signature). */
+async function finalizeDue() {
+  const head = await publicClient.getBlockNumber();
+  const win = BigInt(await read<bigint>("MachineWallet", "disputeWindow", []));
+  const out: unknown[] = [];
+  for (const s of served.filter((x) => x.status === "success" && !x.finalized)) {
+    const p = await read<any>("MachineWallet", "getPayment", [s.paymentId]);
+    const st = Number(p.status);
+    if (st !== 4) { if (st === 2 || st === 5 || st === 6) s.finalized = { status: STATE_OF[st] }; continue; }
+    if (head <= BigInt(p.confirmedBlock) + win) continue;
+    const r = await intent("finalize", [s.paymentId], false);
+    s.finalized = { status: r.status, evmHash: r.evmHash, explorerUrl: r.explorerUrl };
+    out.push({ paymentId: s.paymentId, ...s.finalized });
+  }
+  if (out.length) log({ action: "finalize", finalized: out });
+  return { finalized: out };
 }
 
 async function cycle() {
@@ -357,6 +404,7 @@ async function cycle() {
     if (!kemState.bound) await ensureKem(fixCtx()).catch((e) => log({ action: "kem-error", error: String((e as Error).message).split("\n")[0] }));
     await checkFixes(fixCtx()).catch((e) => log({ action: "fix-error", error: String((e as Error).message).split("\n")[0] }));
     if (fixState.installing) return;
+    if (ROLE === "provider") await finalizeDue().catch((e) => log({ action: "finalize-error", error: String((e as Error).message).split("\n")[0] }));
     if (ROLE === "consumer") {
       await reclaimDue();
       await buyJob(PAY_AMOUNT); // even when attestation was refused: the chain must refuse the payment too
@@ -389,6 +437,10 @@ const fixCtx = (): FixCtx => ({
 
 async function statusJson() {
   const day = (await publicClient.getBlock()).timestamp / 86400n;
+  const [frozen, maxPerHour] = await Promise.all([
+    read<boolean>("MachineWallet", "frozen", [MACHINE_ID]).catch(() => false),
+    read<number>("MachineWallet", "maxPaymentsPerHour", [MACHINE_ID]).catch(() => 0),
+  ]);
   const [m, fresh, fw, spent, bal] = await Promise.all([
     read<any>("FleetRegistry", "getMachine", [MACHINE_ID]),
     read<bigint | number>("Attestation", "lastFreshAt", [MACHINE_ID]),
@@ -406,6 +458,7 @@ async function statusJson() {
       registered: m.registered, revoked: m.revoked,
       attestedVersion: Number(fw), lastAttestationUnix: Number(fresh),
       spentToday: Number(spent) / 1e6, dailyCap: Number(dep.params.dailyCap) / 1e6, balance: Number(bal) / 1e6,
+      frozen, maxPaymentsPerHour: Number(maxPerHour),
     },
     lastAttestation: state.lastAttestation, lastPayment: state.lastPayment, lastJob: state.lastJob,
     kem: kemState, fixes: fixState, rollup: rollupState, tpm: tpmState,
@@ -439,6 +492,9 @@ createServer(async (req, res) => {
     if (req.method === "POST" && url === "/demo/pay-now") return send(200, await buyJob(PAY_AMOUNT));
     if (req.method === "POST" && url === "/demo/pay-no-job") return send(200, await pay(PAY_AMOUNT)); // escrow, never ask for the job (reclaim demo)
     if (req.method === "POST" && url === "/demo/reclaim-due") return send(200, await reclaimDue());
+    // v5 demos: a deliberately faulty provider answer (labelled), finalizing held receipts
+    if (req.method === "POST" && url === "/demo/faulty-next" && ROLE === "provider") { faultyNext = true; return send(200, { faultyNext, note: "DEMO: the next job gets a deliberately wrong result + receipt" }); }
+    if (req.method === "POST" && url === "/demo/finalize-due" && ROLE === "provider") return send(200, await finalizeDue());
     if (req.method === "POST" && url === "/demo/rollup-now") { await rollupCycle(); return send(200, rollupState); }
     if (req.method === "POST" && url === "/demo/rollup-withdraw") return send(200, await withdrawEarnings(rollupCtx(), kemState.account || ""));
     // consumer exit: withdraw PART of the unused rollup balance to the machine's own QoreChain account (description 12.6)

@@ -33,6 +33,14 @@ export const TYPES = {
   BindKemKey: "BindKemKey(bytes32 machineId,bytes32 kemKeyHash,uint256 nonce,uint256 deadline)",
   ConfirmDelivery: "ConfirmDelivery(bytes32 paymentId,uint256 units,bytes32 resultHash,uint256 nonce,uint256 deadline)",
   Reclaim: "Reclaim(bytes32 paymentId,uint256 nonce,uint256 deadline)",
+  /** v5: the payer disputes a delivery receipt inside the dispute window. */
+  Dispute: "Dispute(bytes32 paymentId,bytes32 reasonHash,uint256 nonce,uint256 deadline)",
+  /** v5: the operator decides a disputed payment. */
+  ResolveDispute: "ResolveDispute(bytes32 paymentId,bool payProvider,uint256 nonce,uint256 deadline)",
+  /** v5: the operator sets one machine's payments-per-hour limit. */
+  SetVelocity: "SetVelocity(bytes32 machineId,uint32 maxPaymentsPerHour,uint256 nonce,uint256 deadline)",
+  /** v5: the operator unfreezes a machine frozen by the velocity limit. */
+  Unfreeze: "Unfreeze(bytes32 machineId,uint256 nonce,uint256 deadline)",
   Withdraw: "Withdraw(bytes32 machineId,address to,uint256 amount,uint256 nonce,uint256 deadline)",
   PublishFix:
     "PublishFix(uint256 recalledReleaseId,uint256 fixedReleaseId,bytes32 envelopeHash,bytes32 recipientsHash,uint32 recipientCount,string vaultUri,uint8 role,uint256 nonce,uint256 deadline)",
@@ -202,6 +210,30 @@ export const encodeReclaim = (d: Domain, p: { paymentId: Hex; nonce: bigint; dea
   encodeAbiParameters(
     [...head, { type: "bytes32" }, { type: "uint256" }, { type: "uint256" }],
     [...h(d, "Reclaim"), p.paymentId, p.nonce, p.deadline],
+  );
+
+export const encodeDispute = (d: Domain, p: { paymentId: Hex; reasonHash: Hex; nonce: bigint; deadline: bigint }): Hex =>
+  encodeAbiParameters(
+    [...head, { type: "bytes32" }, { type: "bytes32" }, { type: "uint256" }, { type: "uint256" }],
+    [...h(d, "Dispute"), p.paymentId, p.reasonHash, p.nonce, p.deadline],
+  );
+
+export const encodeResolveDispute = (d: Domain, p: { paymentId: Hex; payProvider: boolean; nonce: bigint; deadline: bigint }): Hex =>
+  encodeAbiParameters(
+    [...head, { type: "bytes32" }, { type: "bool" }, { type: "uint256" }, { type: "uint256" }],
+    [...h(d, "ResolveDispute"), p.paymentId, p.payProvider, p.nonce, p.deadline],
+  );
+
+export const encodeSetVelocity = (d: Domain, p: { machineId: Hex; maxPaymentsPerHour: number; nonce: bigint; deadline: bigint }): Hex =>
+  encodeAbiParameters(
+    [...head, { type: "bytes32" }, { type: "uint32" }, { type: "uint256" }, { type: "uint256" }],
+    [...h(d, "SetVelocity"), p.machineId, p.maxPaymentsPerHour, p.nonce, p.deadline],
+  );
+
+export const encodeUnfreeze = (d: Domain, p: { machineId: Hex; nonce: bigint; deadline: bigint }): Hex =>
+  encodeAbiParameters(
+    [...head, { type: "bytes32" }, { type: "uint256" }, { type: "uint256" }],
+    [...h(d, "Unfreeze"), p.machineId, p.nonce, p.deadline],
   );
 
 export const encodePublishFix = (

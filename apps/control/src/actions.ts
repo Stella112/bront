@@ -4,7 +4,7 @@ import { readFileSync, existsSync } from "node:fs";
 import { decodeFunctionData, keccak256, toBytes, type Address, type Hex } from "viem";
 import { deriveUnifiedAccount } from "@qorechain/sdk";
 import {
-  encodeApproveRelease, encodeMachinePoP, encodeOverride, encodeRecallRelease, encodeRegisterMachine, encodeRevokeMachine, encodeSetPolicy,
+  encodeApproveRelease, encodeMachinePoP, encodeOverride, encodeResolveDispute, encodeSetVelocity, encodeUnfreeze, encodeRecallRelease, encodeRegisterMachine, encodeRevokeMachine, encodeSetPolicy,
   category, keyHash, pubHex, sign, verify, KIND, type PQKey,
 } from "@bront/pq";
 import { ABI, loadDemoKeys, loadEnv, publicClient } from "@bront/scripts";
@@ -84,7 +84,7 @@ export async function approveRegistration(machineId: string): Promise<MachineRec
   }
   if ((await read<bigint>("MachineWallet", "balanceOf", [rec.machineId])) === 0n) {
     const amount = FUNDING[rec.kind];
-    if (existsSync(new URL("../../../../keys/relayer-funding.ed25519", import.meta.url))) {
+    if (existsSync(new URL("../../../../keys/relayer-funding.ed25519", import.meta.url)) && process.env.FUND_DIRECT !== "1") {
       // second cap (description §6): fund through the relayer's RULE-BOUND authenticator key (x/abstractaccount
       // SpendingRule: fUSD only, <= 2 fUSD per execution, <= 10 fUSD per day, only approve + deposit), MsgExecuteEVM
       const { executeAsFundingKey } = await import("@bront/scripts/dist/spending-rules.js");
@@ -100,7 +100,9 @@ export async function approveRegistration(machineId: string): Promise<MachineRec
         upsertMachine(rec);
         if (!dp.success) break;
       }
-    } else {
+    }
+    // the rule-bound key is capped per day (native spending rule): if it refused, fund through the relayer directly
+    if ((await read<bigint>("MachineWallet", "balanceOf", [rec.machineId])) === 0n) {
       record(`approve exactly ${Number(amount) / 1e6} fUSD`, await intent("approve", [dep.contracts.MachineWallet, amount]));
       record(`deposit ${Number(amount) / 1e6} fUSD`, await intent("deposit", [rec.machineId, amount]));
     }
@@ -262,6 +264,30 @@ export async function operatorOverride(machineId: Hex, paymentHash: Hex) {
   const expiresAt = (await blockTime()) + 600n;
   const msg = encodeOverride(domain("MachineWallet"), { machineId, paymentHash, expiresAt });
   return { expiresAt: expiresAt.toString(), operatorPubkey: pubHex(keys.operator), operatorSig: sign(keys.operator, msg) };
+}
+
+// ------------------------------------------------------------------ v5: disputes + velocity freeze (operator, ML-DSA-87)
+export async function resolveDispute(paymentId: Hex, payProvider: boolean): Promise<Step[]> {
+  const nonce = await freshNonce("MachineWallet", keyHash(keys.operator));
+  const dl = await deadline();
+  const msg = encodeResolveDispute(domain("MachineWallet"), { paymentId, payProvider, nonce, deadline: dl });
+  const what = payProvider ? "pays the provider" : "refunds the payer";
+  return [step(`operator decides the disputed payment: ${what} (ML-DSA-87)`, await intent("resolveDispute", [paymentId, payProvider, nonce, dl, pubHex(keys.operator), sign(keys.operator, msg)]))];
+}
+
+export async function setVelocity(machineId: Hex, max: number, force = false): Promise<Step[]> {
+  const nonce = await freshNonce("MachineWallet", keyHash(keys.operator));
+  const dl = await deadline();
+  const msg = encodeSetVelocity(domain("MachineWallet"), { machineId, maxPaymentsPerHour: max, nonce, deadline: dl });
+  const label = max === 0 ? "back to the default" : `${max} per hour`;
+  return [step(`operator sets the machine's payment velocity limit: ${label} (ML-DSA-87)`, await intent("setVelocity", [machineId, max, nonce, dl, pubHex(keys.operator), sign(keys.operator, msg)], force))];
+}
+
+export async function unfreeze(machineId: Hex): Promise<Step[]> {
+  const nonce = await freshNonce("MachineWallet", keyHash(keys.operator));
+  const dl = await deadline();
+  const msg = encodeUnfreeze(domain("MachineWallet"), { machineId, nonce, deadline: dl });
+  return [step("operator unfreezes the machine (ML-DSA-87)", await intent("unfreeze", [machineId, nonce, dl, pubHex(keys.operator), sign(keys.operator, msg)]))];
 }
 
 // ------------------------------------------------------------------ phone firmware (= deployed web build)

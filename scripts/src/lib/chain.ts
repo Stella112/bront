@@ -107,3 +107,40 @@ export async function windowStatus(): Promise<EvmWindow> {
 
 export const json = (o: unknown) => JSON.stringify(o, (_k, v) => (typeof v === "bigint" ? v.toString() : v), 2);
 export const txUrl = (hash: string) => `${NET.explorer}/tx/${hash}`;
+
+// ----- any account (relay-self): the same steps the BRONT relayer took, for someone else's own account -----
+// @qorechain/sdk 0.14.0: generateMnemonic, deriveUnifiedAccount, fetchPqcStatus, buildRegisterPqcKeyMsg,
+// signProofOfPossession, openEvmWindowMsg (node_modules/@qorechain/sdk/dist/index.d.ts); flow = spike S3 / apps/agent/src/fix.ts.
+export async function newMnemonic(): Promise<string> {
+  const { generateMnemonic } = await import("@qorechain/sdk");
+  return generateMnemonic();
+}
+export const accountFromMnemonic = (mnemonic: string) => deriveUnifiedAccount(mnemonic, 0);
+
+export async function pqcRegistered(account: UnifiedAccount): Promise<boolean> {
+  const { fetchPqcStatus } = await import("@qorechain/sdk");
+  return (await fetchPqcStatus({ rest: NET.rest, address: account.cosmos })).registered;
+}
+
+/** One-time ML-DSA-87 key registration (classical by necessity: the chain has no ML-DSA key for the account yet). */
+export async function registerPqcKey(account: UnifiedAccount) {
+  const { buildRegisterPqcKeyMsg, signProofOfPossession } = await import("@qorechain/sdk");
+  const { hexToBytes } = await import("viem");
+  const proofOfPossession = signProofOfPossession({ chainId: NET.chainId, account: account.cosmos, algorithmId: 1, keypair: account.pqc });
+  const msg = buildRegisterPqcKeyMsg(account.cosmos, { pqcKeypair: account.pqc, ecdsaPubkey: hexToBytes(account.publicKey as Hex), keyType: "hybrid", proofOfPossession });
+  return sendNative(account, [msg], 600000, 60000, { signMode: "classical" });
+}
+
+/** Open (replace) an EVM window for ANY account, hybrid-signed. */
+export async function openWindowFor(account: UnifiedAccount, opts: { blocks: number; maxTxs: number; maxValueUqor: number; targets?: string[] }) {
+  const msg = openEvmWindowMsg({
+    sender: account.cosmos, blocks: BigInt(opts.blocks), maxTxs: BigInt(opts.maxTxs), maxValue: String(opts.maxValueUqor),
+    ...(opts.targets?.length ? { allowedTargets: opts.targets } : {}),
+  });
+  return sendNative(account, [msg], 400000, 80000);
+}
+
+export async function uqorBalance(address: string): Promise<bigint> {
+  const j: any = await (await fetch(`${NET.rest}/cosmos/bank/v1beta1/balances/${address}/by_denom?denom=uqor`)).json();
+  return BigInt(j.balance?.amount ?? 0);
+}
