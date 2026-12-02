@@ -1,0 +1,92 @@
+{
+  "v5": "0xb247445d663e343d15b9958ca93c7ded487d78f2",
+  "v6": "0x242f1ee6dd0da625405b13328c53b4b704b9df84",
+  "thiefAddress": "0x000000000000000000000000000000000000dEaD",
+  "amount": "0.01 fUSD",
+  "machineId": "0x6e72e9868c7019e19deb229633e03cb6cdff98cd22534ecfd3b437dcc6c5ffe5",
+  "v5StolenKeyWithdraw": {
+    "step": "v5 (before): stolen machine key ALONE withdraws the balance to the thief",
+    "evmHash": "0xb447d4ffcfc3f30c6edd226b06bc1e855113ab4558633a53768996b68e59e537",
+    "status": "success",
+    "explorerUrl": "https://explore.qore.network/tx/2484BE98877254AECB09C446E7392C2887C0BC781EA28F5FDD4B3D8CA8FEBCCB"
+  },
+  "v6ForgedOperator": {
+    "step": "v6: stolen machine key + forged operator signature -> refused",
+    "evmHash": "0xba1fb977c36198dcc2b1c0fe04dc4d462bfae51e862163ccbe1e33ad3f688d4e",
+    "status": "reverted",
+    "error": "InvalidPQSignature",
+    "explorerUrl": "https://explore.qore.network/tx/58EE547E5D33697D53E34184F3C8F7475AD0FB160965D82E383B15F9B7F624F1"
+  },
+  "v6ThiefKeyAsOperator": {
+    "step": "v6: stolen machine key + the thief's own key as operator -> refused",
+    "evmHash": "0x368dd0319b522865f4622a4d9e35641593d4591abc5a65b0756a06a0418631f1",
+    "status": "reverted",
+    "error": "WrongKeyHash",
+    "explorerUrl": "https://explore.qore.network/tx/EC97AFD8A3885958708894292ABCEA37CB96884BA84E06AEE2A472DBB8A59FF7"
+  },
+  "v6BalanceAfterAttack": "10000",
+  "v6BothSign": {
+    "step": "v6: machine + operator (ML-DSA-87) both sign -> withdrawn",
+    "evmHash": "0x107f2397d2f52eec06bdb77a3bf38dac3c2c13cabcdfdbf8c06bb6698251a566",
+    "status": "success",
+    "explorerUrl": "https://explore.qore.network/tx/88D5030FDA0C619FB5AD033311CF24C070D20E6E91CD2E5E5B30E2532746E527"
+  },
+  "steps": [
+    {
+      "step": "register a throwaway demo machine (maker credential)",
+      "evmHash": "0x1fdde79440953aea6d20aafd4a38d66c29d2702e9e6d039b4c35dd6676dd1f47",
+      "status": "success",
+      "explorerUrl": "https://explore.qore.network/tx/D317389B2B5D6CD2E47C2464FC2273569AF44B0166FC0D0AAE55C4B650860229"
+    },
+    {
+      "step": "v5: approve 0.01 fUSD",
+      "evmHash": "0x7b6328eddbd4a16e59305cafd68230c0194d9e17e7f4763d681ae37f78ea0e1e",
+      "status": "success",
+      "explorerUrl": "https://explore.qore.network/tx/63843C32B2FEE61EA38CF6149F6498B529CAD273D0BC054708ACB1BA0B2AB303"
+    },
+    {
+      "step": "v5: deposit 0.01 fUSD for the demo machine",
+      "evmHash": "0xc927b7f8ad952f5095ca5bafea986ba74855030c47d80258783006e77770b5b6",
+      "status": "success",
+      "explorerUrl": "https://explore.qore.network/tx/F8F3066D48CAEAE0F00E6C8B880224ABCD2452D2DEFBCE5590A65FE526B4CE9E"
+    },
+    {
+      "step": "v5 (before): stolen machine key ALONE withdraws the balance to the thief",
+      "evmHash": "0xb447d4ffcfc3f30c6edd226b06bc1e855113ab4558633a53768996b68e59e537",
+      "status": "success",
+      "explorerUrl": "https://explore.qore.network/tx/2484BE98877254AECB09C446E7392C2887C0BC781EA28F5FDD4B3D8CA8FEBCCB"
+    },
+    {
+      "step": "v6: approve 0.01 fUSD",
+      "evmHash": "0x19103e7199fa2cf8eaca63f62338058710fdba2d7c0404077b04acddfb5b16f3",
+      "status": "success",
+      "explorerUrl": "https://explore.qore.network/tx/5FFD82F655A765A3CD81AFEF0F42C8ED685BAFE4024E01B3F25CAF38447FDD07"
+    },
+    {
+      "step": "v6: deposit 0.01 fUSD for the demo machine",
+      "evmHash": "0xd038daa8af13c59bf489344af44c23f328d2f3158fbc1432385aa969b270faeb",
+      "status": "success",
+      "explorerUrl": "https://explore.qore.network/tx/FD88F3BA4280CC37927F8E38A1D7D25F1806B0FBC967776414F57EB540D2A2CE"
+    },
+    {
+      "step": "v6: stolen machine key + forged operator signature -> refused",
+      "evmHash": "0xba1fb977c36198dcc2b1c0fe04dc4d462bfae51e862163ccbe1e33ad3f688d4e",
+      "status": "reverted",
+      "error": "InvalidPQSignature",
+      "explorerUrl": "https://explore.qore.network/tx/58EE547E5D33697D53E34184F3C8F7475AD0FB160965D82E383B15F9B7F624F1"
+    },
+    {
+      "step": "v6: stolen machine key + the thief's own key as operator -> refused",
+      "evmHash": "0x368dd0319b522865f4622a4d9e35641593d4591abc5a65b0756a06a0418631f1",
+      "status": "reverted",
+      "error": "WrongKeyHash",
+      "explorerUrl": "https://explore.qore.network/tx/EC97AFD8A3885958708894292ABCEA37CB96884BA84E06AEE2A472DBB8A59FF7"
+    },
+    {
+      "step": "v6: machine + operator (ML-DSA-87) both sign -> withdrawn",
+      "evmHash": "0x107f2397d2f52eec06bdb77a3bf38dac3c2c13cabcdfdbf8c06bb6698251a566",
+      "status": "success",
+      "explorerUrl": "https://explore.qore.network/tx/88D5030FDA0C619FB5AD033311CF24C070D20E6E91CD2E5E5B30E2532746E527"
+    }
+  ]
+}

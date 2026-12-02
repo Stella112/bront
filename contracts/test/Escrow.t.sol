@@ -199,7 +199,7 @@ contract EscrowTest is BrontBase {
         address thief = makeAddr("thief");
         bytes memory m = abi.encode(DOMAIN, block.chainid, address(wallet), T_WITHDRAW, PROVIDER, thief, uint256(10e6), n, d);
         vm.expectRevert(PQAuth.InvalidPQSignature.selector);
-        wallet.withdraw(PROVIDER, thief, 10e6, n, d, ppk, _sig(attackerPk, m));
+        wallet.withdraw(PROVIDER, thief, 10e6, n, d, ppk, _sig(attackerPk, m), operatorPk, _sig(operatorPk, m));
     }
 
     function test_withdrawMoreThanBalanceReverts() public {

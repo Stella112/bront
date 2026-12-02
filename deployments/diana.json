@@ -1,7 +1,7 @@
 {
   "network": "qorechain-diana",
   "evmChainId": 9800,
-  "version": "v5",
+  "version": "v6",
   "relayer": {
     "qor1": "qor17pyy5awzzkdvdyug83kj3pnva2wdtmzs75m0pv",
     "evm": "0xF0484a75c2159AC693883C6d28866CEA9CD5EC50"
@@ -10,7 +10,7 @@
     "ReleaseRegistry": "0xf8b2555b1b60dda376e8c48d09cbb7e57666bd04",
     "FleetRegistry": "0x0eb82a1b72961d9319b46611e36abe796eeaf81a",
     "Attestation": "0xb4ee37ad032e409813ee754c1d2434f4fcfd79a9",
-    "MachineWallet": "0xb247445d663e343d15b9958ca93c7ded487d78f2",
+    "MachineWallet": "0x242f1ee6dd0da625405b13328c53b4b704b9df84",
     "fUSD": "0x97143B771D34ddb9130b807b135Ae675A5a963CA",
     "ClassicalMachineWallet": "0x6ea20e44887efef263fc7806a1d422a44c00f368",
     "FixChannel": "0x53723a248c30dec69d53f996bd167bda02d719f9",
@@ -285,7 +285,7 @@
       "hash": "0x5f69d97dc96085e230790aaa731a951c36cebd4654d3d8eabb02ca4e996f195d"
     },
     {
-      "step": "trust court: bront-1 gateway submitter commits batch 1 (PAY root 0x5e945dfd\u2026, ML-DSA-87 signed)",
+      "step": "trust court: bront-1 gateway submitter commits batch 1 (PAY root 0x5e945dfd…, ML-DSA-87 signed)",
       "hash": "0xd3f6d2621972f8ae1f3d3adc7ce4eb24eae7ea93bca1cf5dd6b24f6f7a6c0d28"
     },
     {
@@ -293,7 +293,7 @@
       "hash": "0xa7d287ead4b8c6a293f3ab0796399f0ffadc161a272075840db018efad9a6501"
     },
     {
-      "step": "trust court: TEST submitter commits batch 1085150 (PAY root 0x58064a29\u2026, ML-DSA-87 signed)",
+      "step": "trust court: TEST submitter commits batch 1085150 (PAY root 0x58064a29…, ML-DSA-87 signed)",
       "hash": "0xc13b2dbc37515c561f921ced6cab639b1d6134606cc768f2689a84e5f5243a58"
     },
     {
@@ -375,11 +375,53 @@
     {
       "step": "journal demo: auditor signs publishFix A -> B via TrustJournal (ML-DSA-87)",
       "hash": "0x126e3134ebf0010f4f0d9f4415ba22c8eabb3d3aba5bdc63b87b276bd6897447"
+    },
+    {
+      "step": "deploy MachineWallet (v6: withdraw needs the machine AND the operator, ML-DSA-87)",
+      "hash": "0xc5b2ef3744c7770c39e787ea999b07e2291243a0a14ac9b0c9bf60b6c995c7e1",
+      "block": 11142738,
+      "gasUsed": 5244202
+    },
+    {
+      "step": "v6 demo: register a throwaway demo machine (maker credential)",
+      "hash": "0x1fdde79440953aea6d20aafd4a38d66c29d2702e9e6d039b4c35dd6676dd1f47"
+    },
+    {
+      "step": "v6 demo: v5: approve 0.01 fUSD",
+      "hash": "0x7b6328eddbd4a16e59305cafd68230c0194d9e17e7f4763d681ae37f78ea0e1e"
+    },
+    {
+      "step": "v6 demo: v5: deposit 0.01 fUSD for the demo machine",
+      "hash": "0xc927b7f8ad952f5095ca5bafea986ba74855030c47d80258783006e77770b5b6"
+    },
+    {
+      "step": "v6 demo: v5 (before): stolen machine key ALONE withdraws the balance to the thief",
+      "hash": "0xb447d4ffcfc3f30c6edd226b06bc1e855113ab4558633a53768996b68e59e537"
+    },
+    {
+      "step": "v6 demo: v6: approve 0.01 fUSD",
+      "hash": "0x19103e7199fa2cf8eaca63f62338058710fdba2d7c0404077b04acddfb5b16f3"
+    },
+    {
+      "step": "v6 demo: v6: deposit 0.01 fUSD for the demo machine",
+      "hash": "0xd038daa8af13c59bf489344af44c23f328d2f3158fbc1432385aa969b270faeb"
+    },
+    {
+      "step": "v6 demo: v6: stolen machine key + forged operator signature -> refused -> reverts InvalidPQSignature",
+      "hash": "0xba1fb977c36198dcc2b1c0fe04dc4d462bfae51e862163ccbe1e33ad3f688d4e"
+    },
+    {
+      "step": "v6 demo: v6: stolen machine key + the thief's own key as operator -> refused -> reverts WrongKeyHash",
+      "hash": "0x368dd0319b522865f4622a4d9e35641593d4591abc5a65b0756a06a0418631f1"
+    },
+    {
+      "step": "v6 demo: v6: machine + operator (ML-DSA-87) both sign -> withdrawn",
+      "hash": "0x107f2397d2f52eec06bdb77a3bf38dac3c2c13cabcdfdbf8c06bb6698251a566"
     }
   ],
   "maker": {
     "name": "Bront Devices",
-    "label": "Bront Devices \u2014 a demo manufacturer run by the BRONT team, not a third-party company",
+    "label": "Bront Devices — a demo manufacturer run by the BRONT team, not a third-party company",
     "custody": "Demo custody: one person (Maris) holds all three role key files (maker, auditor, operator). A real maker would split them across people and an offline machine.",
     "roles": {
       "maker": {
@@ -400,7 +442,8 @@
   "previous": {
     "FixChannel_v3_0": "0x979954a1329a53c95923a72389a10c366ecb35f5",
     "MachineWallet_v3": "0x7da336fb5636d271c426246ed12368ef35d6ed5d",
-    "MachineWallet_v4": "0x147c2edf6b05322ff3ae28945ebb27f21e1cba00"
+    "MachineWallet_v4": "0x147c2edf6b05322ff3ae28945ebb27f21e1cba00",
+    "MachineWallet_v5": "0xb247445d663e343d15b9958ca93c7ded487d78f2"
   },
   "kemPublicKeys": {
     "insurer": "0xc37a81117930b20cabc6c91750f50a89aa7205683d4a18adcf9a70eda90aec0ab526b2b6defa92f9ab6c825415bd6b42bcd6702f09c74af083f8543729fc66e4bb7f0a7b2f001c263ab75f6a0178583377fb7c105c81199d816448860374862a398786985193ae6ba67a2b32e864790d510164d5a8602b455f7796a7792bc1a478d3a5b4aefb0d13f2ab918591799477b82bb0ba489f3d3572bde83e67791089da5f72103903d6a3a4db3453157b798c17e5f1c127a0c53eb06b21b9aa7895a9683008368b3c1953a675fc2a309949aab58faec40bd1a3915946c134fb558067a6f144405904d0e0a1201eec0bd63ac6a99c3426a8ba1c6102c86a3519615dfda628d31063a20463d8047ce40b19edeb6c413cc939514147b2557f038c22547cde989f681978e8b89bf9745f25318184c08d5db9b47392c01cd21b0eaa484c21b2a2c9aafc013c9ca51cbb487431d8bd3b201b404a564489091ec7c018da475e0326935abc896981d8602436520140208b05779712054451fb975c937629b53407b359157a09e5674d50562f3e114319227513ca96b1f01c26acb82094846e17145d712891995b5f585596ab5333960a4f765f65f21dbef7936497044fb18cdc551f2cf3b89eebc9762cb4bf386ebe89b0fc3055b80b035a052f56b04f16b2966fb080716050d501ca33d178edd2c031e8a96ddb87a25296a4f78bfe43b8ce35109df858cbbba863106df7aa51b2e70a43ca74187264509983a0a3b39f638c3b582b7dd287a2932fe67b95ffa5a894734119c85e180a781b758587b00bb13c8ffa24ad3e5c6962fbbc704b3ac4d66a69d7405ed613a9c62f6235b26b501b9a8614ef9cb64cd030144350e3953ca5b818afa7bf284a9d70d60ceaa5b00f416b05851087f0350d14b58bd0262287368129cb18668c9cd6b0a03465814166b66986de767433e9b987836910d1027e097fe1b8762ee9ac864708a1b5ae9951190a297ceec314f657cd838a0fae3a669afc6b96f701701c38b5a9a7ee04a90f60c01adc76b3e5592d647dde7804de2b9d53f08019cc0c07d196e68bcd34b415fb7935c7c96e0ddb69a7f9ad27aa8be54535e6018853b2a029ec49b4b2a6090872ba2405c2a61fddd87bb86956adc15174aca2212353a08493b867556c6512624c22dce34c0c72492fa83700f9a00f5204cb942785542e76fcc622bccc61e4ccd9f573364a32e636379468cfe66ca55c94c0d408804fc9cf25a01e282bb08b5589930baba4983e7ba9c36924bbf640a274a9c7a9f26aa1e0659832451bcca033a92cc0eb60c51b374ddcc24dd70588aa9bd2254d9c2626b18c3c17927bf92c45c2e68ae61a4188805030d793e852be1ce0a2a8f30d06731cb272831eca7dc3acb45e0a08cb996af81caf1572844242b29dd1a6c986bf5cac5dce894dba60002fdcc08f231fe9ab159cc6541899131f8a7ac91a3746e84bf683c0ab26ba8cc5abd2030799c3937897c0cc9ab2d6ec5aecf5134af79c0298386267a6fc761bb2b91546183dad61208d1c3f38333b8795a7ca4212be04cd08650925c4328be57f12a306b2944fe34cccde205fd34a8aae8b21e62cb349bbccb6b30ccb20596dd99afe6785bf63067a70641b5497a666c28a39a710a88f26c45f6150268e17b399871dd8d63e84b65ebe64908aac9d5a3167e94447b7444c21c48b832a201cf480aba2a4f63bcd31461fe5dac13cb49c1a274bb594c23fc60d1b943c679b2deb205498f43cf5657bf2bb0347810a9f856256da4f16480ef0f852ffc6b62513541439396fd0b63ee975ecb979cd6c60f608ad6e57aac48902ab9b676dd875f078848da9640f3c3e1648956ac1abe2a22f557a07f7229c26f93d8d6609e8b30308e8229c6b5a754abe3273570feb7fef0c8e7aa2744fabb45bd7b4484aa95cf298b323c1f904b8fdac029b558a69a6855d69cd29991c996439bb104b30c9ce0a5a6ad6d0585e8c9ab7bcab1fb434655c323831a21584c886a482bbcc1e1255c6a44712406822c0b5903a7607ceccbea1813e2ce109058c56efdccf30c5330dc47910a463e65782da119f3d48b79004477c2b6e57e0924e6921cb904640c2ae0ea66a2ab3a3ebd24b9ff19739c73584965073d85c123ca974dc6bb00129fbd548349086e509c02b51c1e77d2f038bbbb50938f2cdd5bbc9ccdb13dfcf5c6b793d55cba29a1748",

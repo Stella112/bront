@@ -40,4 +40,4 @@ No code changes after audit #2.
 | 4 | Unbounded loop in policy setting (MEDIUM, `:101`) | **Accepted, low risk** | The loops in `setPolicy` run over the arrays in the call, which only the operator can sign (checked before the loops); the caller pays the gas, and no later function loops over stored arrays (payments read one mapping slot per check). Lengths must match (`PolicyLengthMismatch`, tested). No change. |
 | 5 | Unchecked return value in token transfer (LOW, `:382`) | **False positive** | `_call` checks both the call success and the returned bool, and reverts `TokenTransferFailed` otherwise (accepts tokens that return nothing). |
 
-No code changes after audit #3. v5 stays deployed at `0xb247445D663E343d15B9958CA93C7dED487D78F2`.
+No code changes after audit #3. (Later the same day v6 changed `withdraw` only, to need the operator's signature too, closing a limitation, not an audit finding; v6 `0x242F1Ee6…df84` has not been through QCAI.)

@@ -38,7 +38,7 @@ for (const t of d.txs) {
   // a few recorded steps are deliberate on-chain refusals (e.g. the cross-VM atomicity demo): expect a revert there
   const intendedRevert = /->\s*whole tx reverts/i.test(t.step);
   const named = t.step.match(/->\s*reverts\s+([A-Za-z]+)/); // e.g. trust court refusals: "... -> reverts RuleNotBroken"
-  const feature = /trust court/i.test(t.step) ? "trust-court" : /via TrustJournal/i.test(t.step) ? "cross-vm" : featureOf(t.step);
+  const feature = /trust court/i.test(t.step) ? "trust-court" : /via TrustJournal/i.test(t.step) ? "cross-vm" : /^v6 demo:/i.test(t.step) ? "v6-withdraw" : featureOf(t.step);
   add({ era: feature === "trust-court" ? "v4" : "v3", feature, what: t.step, evmHash: t.hash, expect: intendedRevert || named ? "reverted" : "success", error: intendedRevert ? "JournalWriteFailed" : named?.[1], source: "deployments/diana.json" });
 }
 

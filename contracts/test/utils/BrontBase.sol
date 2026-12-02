@@ -377,7 +377,7 @@ abstract contract BrontBase is Test {
         uint256 d = _deadline();
         bytes memory mpk = _machinePk(id);
         bytes memory m = abi.encode(DOMAIN, block.chainid, address(wallet), T_WITHDRAW, id, to, amount, n, d);
-        wallet.withdraw(id, to, amount, n, d, mpk, _sig(mpk, m));
+        wallet.withdraw(id, to, amount, n, d, mpk, _sig(mpk, m), operatorPk, _sig(operatorPk, m));
     }
 
     /// a registered, attested (v1.3) COMPUTE provider — release v1.3 must already be approved

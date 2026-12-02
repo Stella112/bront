@@ -254,7 +254,7 @@ Bront Node 2.0.0 manifest `0xef484df07e2cec1ed8916f71bfe0361cf6e3962a9b1b6891212
 Deployed with an unscoped window of 6 txs / 600 blocks, then the scoped window was reopened with the new address. Agents restarted on the identical Bront Node 2.1.2 build (manifest 0xcf0838fb…, reproducible).
 
 
-## MachineWallet v5 — CURRENT wallet, deployed 2026-12-02 (block 11139742)
+## MachineWallet v5 — deployed 2026-12-02 (block 11139742), replaced by v6 the same day
 
 Wired to the live ReleaseRegistry, FleetRegistry, Attestation and HardwareKeyRegistry (unchanged). MachineWallet v4 `0x147c2EDF…cbA00` stays on-chain as history (`deployments/diana.json` → `previous.MachineWallet_v4`).
 
@@ -288,3 +288,22 @@ The v5 demo transactions (dispute, refund, finalize, freeze, unfreeze, the relay
 | auditor publishFix, completes 2-of-3 | `0x126e3134ebf0010f4f0d9f4415ba22c8eabb3d3aba5bdc63b87b276bd6897447` | entry 116: "BRONT fix 0x025afbce2b6efbb0 release 8 to 9" |
 
 Native journal `qor1xjayq5ev55tkzpml9klxwyshr7gdrha0nurha9jhm0f0gdckksgs3gltw8`, sender `qor1zj7sfl338gt6yd7h9vylmqywymu50r2a0qsdp4` (TrustJournal). The fix envelope (QoreSeal, ML-KEM-1024) is sealed to the auditor only, since no machine runs this class: `envelopeHash 0xea9a376d…9d80`, served from the vault. Full output: [evidence/journal-recall-fix.json](evidence/journal-recall-fix.json). `pnpm judge`: 240/240 PASS.
+
+## MachineWallet v6 — CURRENT wallet, deployed 2026-12-02 (block 11142738)
+
+v5 plus one change: `withdraw` needs the machine's AND the operator's ML-DSA-87 signatures over the same `Withdraw` message. Same constructor parameters as v5 (dispute window 120 blocks, velocity limit 30/h, receipt window 150 blocks, freshness 30 min). Wired to the live ReleaseRegistry, FleetRegistry, Attestation and HardwareKeyRegistry. v5 `0xb247445D…78f2` stays on-chain as history (`previous.MachineWallet_v5`).
+
+| What | Address / hash | Notes |
+|---|---|---|
+| MachineWallet v6 | `0x242F1Ee6Dd0DA625405B13328c53b4B704b9df84` | deploy tx `0xc5b2ef3744c7770c39e787ea999b07e2291243a0a14ac9b0c9bf60b6c995c7e1`, 5,244,202 gas, [DeployV6.s.sol](contracts/script/DeployV6.s.sol) |
+| Scoped window reopened with v6 as a target | native `7B6E41B7C81BB76CF94E39C6F2A80A87D86E08052485DCF7A7B8E1CAABC2737E` | 400 txs |
+| VPS machines on v6 | agent-1 first payment `0x73e49889691742e5843dfcc9f5eaf7442c9684109362255fdfb45ea7b5b5cd9b` | reprovisioned through the control service; the native spending rule still names the v4 wallet, so funding fell back to a direct deposit (LIMITS.md) |
+
+**Stolen-key withdrawal, before and after** (`node scripts/dist/v6-demo.js`, throwaway demo machine whose ML-DSA-87 key plays the stolen key; [evidence/v6-demo.json](evidence/v6-demo.json)):
+
+| Step | Result | EVM tx |
+|---|---|---|
+| v5: stolen machine key alone withdraws 0.01 fUSD to the thief | **success** (the limitation) | `0xb447d4ffcfc3f30c6edd226b06bc1e855113ab4558633a53768996b68e59e537` |
+| v6: stolen machine key + forged operator signature | reverted `InvalidPQSignature` | `0xba1fb977c36198dcc2b1c0fe04dc4d462bfae51e862163ccbe1e33ad3f688d4e` |
+| v6: stolen machine key + the thief's own key as "operator" | reverted `WrongKeyHash` | `0x368dd0319b522865f4622a4d9e35641593d4591abc5a65b0756a06a0418631f1` |
+| v6: machine + operator both sign | success | `0x107f2397d2f52eec06bdb77a3bf38dac3c2c13cabcdfdbf8c06bb6698251a566` |

@@ -286,3 +286,10 @@ Helpers: spikes/chain.mjs (EthNativeSigner + cosmjs StargateClient 0.39.0 as bro
 - Control: the maker page labels the demo class ("Cross-VM journal demo class (no machine runs it)") and shows the recall reason text.
 - `node scripts/dist/evidence.js` → 221 claims; `pnpm judge` → 240/240 PASS (cross-vm 4/4, insurer 15/15).
 - Real vs simulated: all txs real on Diana; the demo class and its bundles are labelled demo, no machine runs them.
+
+## 2 Dec 2026 — MachineWallet v6: a stolen machine key cannot withdraw (Maris: "Yes, build v6")
+- Contract: `withdraw` now takes `operatorPubkey, operatorSig` and checks both ML-DSA-87 signatures over the same Withdraw message (machine key hash and operator role key hash; nonce used for both). Nothing else changed. Files: contracts/src/MachineWallet.sol, test/WalletV6.t.sol (7 tests), test/utils/BrontBase.sol, test/Escrow.t.sol, script/DeployV6.s.sol, apps/relayer/test/intents.test.ts.
+- Tests: `forge test --no-match-path 'test/live/*'` → 192 passed, 0 failed. Relayer tests 7/7.
+- Deployed v6 `0x242F1Ee6…df84` (tx `0xc5b2ef37…c7e1`), reopened the scoped window with v6 as a target, deployed to the VPS (agents restarted at 11:00 UTC), reprovisioned through the control service (spending-rule refusal → direct funding, as for v5; agent-1 5 fUSD, phone 1 fUSD, funded once). agent-1's first payment on v6: `0x73e49889…`.
+- On-chain proof (`scripts/src/v6-demo.ts`, throwaway demo machine): v5 stolen-key withdraw succeeded `0xb447d4ff…`; v6 refused `InvalidPQSignature` `0xba1fb977…` and `WrongKeyHash` `0x368dd031…`; both signatures `0x107f2397…`.
+- Not done: no QCAI audit of v6. Real vs simulated: all real on Diana; the demo machine is a labelled throwaway.

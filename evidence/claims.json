@@ -661,6 +661,88 @@
   },
   {
     "era": "v3",
+    "feature": "deploy",
+    "what": "deploy MachineWallet (v6: withdraw needs the machine AND the operator, ML-DSA-87)",
+    "evmHash": "0xc5b2ef3744c7770c39e787ea999b07e2291243a0a14ac9b0c9bf60b6c995c7e1",
+    "expect": "success",
+    "source": "deployments/diana.json"
+  },
+  {
+    "era": "v3",
+    "feature": "v6-withdraw",
+    "what": "v6 demo: register a throwaway demo machine (maker credential)",
+    "evmHash": "0x1fdde79440953aea6d20aafd4a38d66c29d2702e9e6d039b4c35dd6676dd1f47",
+    "expect": "success",
+    "source": "deployments/diana.json"
+  },
+  {
+    "era": "v3",
+    "feature": "v6-withdraw",
+    "what": "v6 demo: v5: approve 0.01 fUSD",
+    "evmHash": "0x7b6328eddbd4a16e59305cafd68230c0194d9e17e7f4763d681ae37f78ea0e1e",
+    "expect": "success",
+    "source": "deployments/diana.json"
+  },
+  {
+    "era": "v3",
+    "feature": "v6-withdraw",
+    "what": "v6 demo: v5: deposit 0.01 fUSD for the demo machine",
+    "evmHash": "0xc927b7f8ad952f5095ca5bafea986ba74855030c47d80258783006e77770b5b6",
+    "expect": "success",
+    "source": "deployments/diana.json"
+  },
+  {
+    "era": "v3",
+    "feature": "v6-withdraw",
+    "what": "v6 demo: v5 (before): stolen machine key ALONE withdraws the balance to the thief",
+    "evmHash": "0xb447d4ffcfc3f30c6edd226b06bc1e855113ab4558633a53768996b68e59e537",
+    "expect": "success",
+    "source": "deployments/diana.json"
+  },
+  {
+    "era": "v3",
+    "feature": "v6-withdraw",
+    "what": "v6 demo: v6: approve 0.01 fUSD",
+    "evmHash": "0x19103e7199fa2cf8eaca63f62338058710fdba2d7c0404077b04acddfb5b16f3",
+    "expect": "success",
+    "source": "deployments/diana.json"
+  },
+  {
+    "era": "v3",
+    "feature": "v6-withdraw",
+    "what": "v6 demo: v6: deposit 0.01 fUSD for the demo machine",
+    "evmHash": "0xd038daa8af13c59bf489344af44c23f328d2f3158fbc1432385aa969b270faeb",
+    "expect": "success",
+    "source": "deployments/diana.json"
+  },
+  {
+    "era": "v3",
+    "feature": "v6-withdraw",
+    "what": "v6 demo: v6: stolen machine key + forged operator signature -> refused -> reverts InvalidPQSignature",
+    "evmHash": "0xba1fb977c36198dcc2b1c0fe04dc4d462bfae51e862163ccbe1e33ad3f688d4e",
+    "expect": "reverted",
+    "error": "InvalidPQSignature",
+    "source": "deployments/diana.json"
+  },
+  {
+    "era": "v3",
+    "feature": "v6-withdraw",
+    "what": "v6 demo: v6: stolen machine key + the thief's own key as operator -> refused -> reverts WrongKeyHash",
+    "evmHash": "0x368dd0319b522865f4622a4d9e35641593d4591abc5a65b0756a06a0418631f1",
+    "expect": "reverted",
+    "error": "WrongKeyHash",
+    "source": "deployments/diana.json"
+  },
+  {
+    "era": "v3",
+    "feature": "v6-withdraw",
+    "what": "v6 demo: v6: machine + operator (ML-DSA-87) both sign -> withdrawn",
+    "evmHash": "0x107f2397d2f52eec06bdb77a3bf38dac3c2c13cabcdfdbf8c06bb6698251a566",
+    "expect": "success",
+    "source": "deployments/diana.json"
+  },
+  {
+    "era": "v3",
     "feature": "payment",
     "what": "policy demo, step agent-overspend — agent tries to spend over its per-payment maximum",
     "evmHash": "0xf73bddd0af9b21c858cc8b5514860c0320e840736c591a0dfb602457480fa636",

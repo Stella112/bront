@@ -582,7 +582,10 @@ contract MachineWallet is PQAuth {
     }
 
     /// @notice A machine (typically a provider cashing out earnings) moves its balance to an address.
-    ///         Signed by the machine's own ML-DSA-87 key; a revoked machine's balance is frozen.
+    ///         v6: signed by BOTH the machine's own ML-DSA-87 key AND the operator's ML-DSA-87 key, over the same
+    ///         Withdraw message. A stolen machine key alone can only pay approved providers within its caps (and is
+    ///         frozen by the velocity limit); it cannot move the balance to an address of its choice. A revoked or
+    ///         frozen machine's balance cannot be withdrawn.
     function withdraw(
         bytes32 machineId,
         address to,
@@ -590,7 +593,9 @@ contract MachineWallet is PQAuth {
         uint256 nonce,
         uint256 deadline,
         bytes calldata machinePubkey,
-        bytes calldata sig
+        bytes calldata sig,
+        bytes calldata operatorPubkey,
+        bytes calldata operatorSig
     ) external {
         FleetRegistry.Machine memory m = fleet.getMachine(machineId);
         if (!m.registered) revert UnknownMachine();
@@ -599,13 +604,12 @@ contract MachineWallet is PQAuth {
         if (amount == 0) revert ZeroAmount();
         if (balanceOf[machineId] < amount) revert InsufficientBalance(balanceOf[machineId], amount);
         _checkDeadline(deadline);
+        bytes memory message = abi.encode(DOMAIN, block.chainid, address(this), WITHDRAW_TYPEHASH, machineId, to, amount, nonce, deadline);
+        bytes32 opHash = releases.roleKeyHash(releases.OPERATOR());
         _useNonce(m.machineKeyHash, nonce);
-        _verifyPQ(
-            machinePubkey,
-            m.machineKeyHash,
-            abi.encode(DOMAIN, block.chainid, address(this), WITHDRAW_TYPEHASH, machineId, to, amount, nonce, deadline),
-            sig
-        );
+        _useNonce(opHash, nonce);
+        _verifyPQ(machinePubkey, m.machineKeyHash, message, sig);
+        _verifyPQ(operatorPubkey, opHash, message, operatorSig);
         balanceOf[machineId] -= amount;
         _call(abi.encodeCall(IERC20.transfer, (to, amount)));
         emit Withdrawn(machineId, to, amount);

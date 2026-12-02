@@ -132,6 +132,7 @@ v1/v2 (earlier contracts, still on-chain):
 - **Fleet recall and sealed fixes**: ML-KEM-1024 envelopes via **QoreSeal**, machine KEM keys in QoreChain's native KEM key registry (`MsgRegisterKEMKey`), automatic verified install and on-chain acknowledgements.
 - **Public proof** ([/proof](https://bront.38-49-209-149.sslip.io/proof)) and maker page ([/maker](https://bront.38-49-209-149.sslip.io/maker)) built from chain events; a **machine passport** per machine (`/m/<id>`).
 - **Spending categories, per-payment maximum, approved providers, operator override**: an `OverPerTxMax` refusal and a single-use override, both on-chain.
+- **MachineWallet v6 (2 Dec)**: a withdrawal needs **two** ML-DSA-87 signatures over the same message, the machine's and the operator's. A stolen machine key can no longer move the machine's balance to the thief: on Diana the same theft succeeded on v5 (`0xb447d4ff…`) and was refused on v6 (`InvalidPQSignature` `0xba1fb977…`, `WrongKeyHash` `0x368dd031…`); with both signatures it goes through (`0x107f2397…`). 7 new Foundry tests ([WalletV6.t.sol](contracts/test/WalletV6.t.sol)); the VPS machines now run on v6.
 - **MachineWallet v5 (2 Dec)**: provider receipts are held for a **dispute window** (the payer disputes with its own ML-DSA-87 key, the operator decides, otherwise anyone finalizes), and a **velocity freeze** stops a machine that pays faster than its hourly limit until the operator unfreezes it. 24 Foundry tests; the full demo ran on Diana with the real VPS machines (Bront Node 2.5.0, approved 2-of-3 as release 7).
 - **relay-self**: anyone can submit a BRONT intent from their own account (own PQC key + own EVM window), because the contracts trust ML-DSA-87 signatures, not the sender. Proven on Diana.
 - **Hardware passkey on the phone** (WebAuthn P-256 + ML-DSA-87 dual signature, verified on-chain; 10 Foundry tests with real P-256 signatures). Live phone test on a real device: pending (it is in the video).
@@ -174,7 +175,7 @@ v1/v2 (earlier contracts, still on-chain):
 | ReleaseRegistry | `0xF8b2555b1b60dDA376e8c48D09CbB7E57666bD04` |
 | FleetRegistry | `0x0Eb82A1B72961D9319B46611e36abE796Eeaf81a` |
 | Attestation | `0xb4eE37aD032E409813eE754C1d2434f4FcfD79A9` |
-| MachineWallet (v5, 2 Dec: dispute window + velocity freeze) | `0xb247445D663E343d15B9958cA93C7DEd487d78f2` (v4: `0x147c2EDF…CbA00`, v3: `0x7dA336Fb…ed5D`, history) |
+| MachineWallet (v6, 2 Dec: v5 + withdraw needs machine AND operator) | `0x242F1Ee6Dd0DA625405B13328c53b4B704b9df84` (v5: `0xb247445D…78f2`, v4: `0x147c2EDF…CbA00`, v3: `0x7dA336Fb…ed5D`, history) |
 | FixChannel (v3.1, after QCAI audit #1) | `0x53723a248c30deC69d53f996BD167bDA02D719F9` |
 | HardwareKeyRegistry (v4) | `0x88E13d444274273F89B8faA749CBc01b86f38658` |
 | IncidentFeed (v4) | `0xAc69B213e9E948509DDA70F71a9be7AAf09D2881` |

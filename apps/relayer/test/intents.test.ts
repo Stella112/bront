@@ -53,8 +53,9 @@ test("args are coerced from JSON by ABI type", () => {
   ]);
   assert.equal(pay[3], 1003000); // uint32 version -> number
   assert.equal(pay[5], 5000000n); // uint256 amount -> bigint
-  // aliased action: machineWithdraw -> MachineWallet.withdraw(bytes32,address,uint256,uint256,uint256,bytes,bytes)
-  const w = coerceArgs("machineWithdraw", ["0x" + "11".repeat(32), "0x" + "33".repeat(20), "10", "1", "2", "0xaa", "0xbb"]);
+  // aliased action: machineWithdraw -> MachineWallet.withdraw(bytes32,address,uint256,uint256,uint256,bytes,bytes,bytes,bytes)
+  // (v6: machine + operator ML-DSA-87 signatures)
+  const w = coerceArgs("machineWithdraw", ["0x" + "11".repeat(32), "0x" + "33".repeat(20), "10", "1", "2", "0xaa", "0xbb", "0xcc", "0xdd"]);
   assert.equal(w[2], 10n);
   // struct arguments (PayArgs + WebAuthnAuth) from an object keyed by component name
   const args = { machineId: "0x" + "11".repeat(32), providerId: "0x" + "22".repeat(32), category: "0x" + "33".repeat(32), version: "1003000",
