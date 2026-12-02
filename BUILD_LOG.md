@@ -279,3 +279,10 @@ Helpers: spikes/chain.mjs (EthNativeSigner + cosmjs StargateClient 0.39.0 as bro
 ## 2 Dec 2026 — QCAI audit #3 (MachineWallet v5)
 - Committed audits/QCAI-audit-3-v5-2026-12-02.pdf (72/100, HIGH, 5 findings) and a verdict per finding in audits/README.md. All 5 checked against the code: 1 by-design (ML-DSA-87 operator signature instead of msg.sender), 2 false positives (0.8 checked math; `_call` checks the return value), 1 not exploitable (front-running a signed payment), 1 accepted (operator-signed loop bounded by calldata). No code change.
 - Command: `forge test --no-match-path 'test/live/*' --match-test 'NonOperator|policyNeedsOperator|overrideSignedByNonOperator|policyLengthMismatch|resolveByNonOperator'` → 6 passed, 0 failed.
+
+## 2 Dec 2026 — Description gaps closed: journaled recall + fix, insurer feed in the judge
+- New `scripts/src/journal-recall-demo.ts`: on a demo device class no machine runs (`bront-journal-demo`), two releases approved 2-of-3, then a 2-of-3 recall and a 2-of-3 sealed-fix publication through TrustJournal. Each completing vote wrote the EVM action and a Native-lane journal entry in one tx (entries 115, 116, read back by CosmWasm smart query). Tx hashes in DEPLOYMENTS.md; evidence/journal-recall-fix.json.
+- `evidence/insurer-incidents.json`: the 15 IncidentPosted events (plus the insurer registration) from IncidentFeed, read through /proof; `scripts/src/evidence.ts` now adds them as claims, and tags "via TrustJournal" steps as cross-vm.
+- Control: the maker page labels the demo class ("Cross-VM journal demo class (no machine runs it)") and shows the recall reason text.
+- `node scripts/dist/evidence.js` → 221 claims; `pnpm judge` → 240/240 PASS (cross-vm 4/4, insurer 15/15).
+- Real vs simulated: all txs real on Diana; the demo class and its bundles are labelled demo, no machine runs them.

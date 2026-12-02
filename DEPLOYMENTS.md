@@ -275,3 +275,16 @@ Wired to the live ReleaseRegistry, FleetRegistry, Attestation and HardwareKeyReg
 | Open its own EVM window, scoped to the BRONT contracts + fUSD | `1777FDA3508D7751C1C4BDF1BF406C50FE5369C2DACE944723EAE15C85034DEC` | hybrid |
 
 The v5 demo transactions (dispute, refund, finalize, freeze, unfreeze, the relay-self submission) are in [EVIDENCE.md](EVIDENCE.md#machinewallet-v5-dispute-window-velocity-freeze-relay-self-2-dec-2026) and `evidence/v5-demo.jsonl`.
+
+## Cross-VM journal: recall and sealed fix (2 Dec 2026)
+
+`node scripts/dist/journal-recall-demo.js`, demo device class `bront-journal-demo` (`0x7c0a597e…5041`, no machine runs it). Releases #8 (v0.0.1) and #9 (v0.0.2) approved 2-of-3 by maker + auditor and activated. Then, through TrustJournal `0x14BD04FE…5d`:
+
+| Step | EVM tx | Native journal |
+|---|---|---|
+| maker recall vote (#8) | `0x69e35f2303c7218d8ef52caeec6979655b19e5ca948229494630f4c2ec463768` | — |
+| auditor recall vote, completes the 2-of-3 recall | `0x53febd1174573fe03dfde530a1aad40b2fd47ec5e5ae5b1d7407960dbb13e6b6` | entry 115: "BRONT recall release 8 severity 2 reason 0xe7a6add527056866" |
+| maker publishFix #8 → #9 | `0x642511110ad3246fb5b7a48d6e4b589b3584e8dd1d7b5265c2e98aa640364c9a` | — |
+| auditor publishFix, completes 2-of-3 | `0x126e3134ebf0010f4f0d9f4415ba22c8eabb3d3aba5bdc63b87b276bd6897447` | entry 116: "BRONT fix 0x025afbce2b6efbb0 release 8 to 9" |
+
+Native journal `qor1xjayq5ev55tkzpml9klxwyshr7gdrha0nurha9jhm0f0gdckksgs3gltw8`, sender `qor1zj7sfl338gt6yd7h9vylmqywymu50r2a0qsdp4` (TrustJournal). The fix envelope (QoreSeal, ML-KEM-1024) is sealed to the auditor only, since no machine runs this class: `envelopeHash 0xea9a376d…9d80`, served from the vault. Full output: [evidence/journal-recall-fix.json](evidence/journal-recall-fix.json). `pnpm judge`: 240/240 PASS.

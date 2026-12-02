@@ -38,7 +38,7 @@ for (const t of d.txs) {
   // a few recorded steps are deliberate on-chain refusals (e.g. the cross-VM atomicity demo): expect a revert there
   const intendedRevert = /->\s*whole tx reverts/i.test(t.step);
   const named = t.step.match(/->\s*reverts\s+([A-Za-z]+)/); // e.g. trust court refusals: "... -> reverts RuleNotBroken"
-  const feature = /trust court/i.test(t.step) ? "trust-court" : featureOf(t.step);
+  const feature = /trust court/i.test(t.step) ? "trust-court" : /via TrustJournal/i.test(t.step) ? "cross-vm" : featureOf(t.step);
   add({ era: feature === "trust-court" ? "v4" : "v3", feature, what: t.step, evmHash: t.hash, expect: intendedRevert || named ? "reverted" : "success", error: intendedRevert ? "JournalWriteFailed" : named?.[1], source: "deployments/diana.json" });
 }
 
@@ -74,6 +74,12 @@ for (const f of readdirSync(evDir).filter((f) => f.endsWith("-demo.jsonl")).sort
       add({ era: "v4", feature: "cross-vm", what, evmHash: v.evmHash, expect: v.receipt === "reverted" ? "reverted" : "success", error: v.receipt === "reverted" ? "JournalWriteFailed" : undefined, source: "evidence/journal-demo.json", explorerUrl: v.explorerUrl });
     }
   }
+}
+{
+  // insurer feed (10.4): every IncidentPosted event = an operator-signed (ML-DSA-87) sealed report on IncidentFeed
+  const f = new URL("insurer-incidents.json", evDir);
+  if (existsSync(f)) for (const r of JSON.parse(readFileSync(f, "utf8")).incidents ?? [])
+    add({ era: "v4", feature: "insurer", what: `insurer feed: ${r.detail}`, evmHash: r.evmHash, expect: "success", source: "evidence/insurer-incidents.json", explorerUrl: r.explorerUrl });
 }
 for (const f of readdirSync(evDir).filter((f) => /^fix-.*\.json$/.test(f))) {
   const e = JSON.parse(readFileSync(new URL(f, evDir), "utf8"));

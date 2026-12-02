@@ -1,0 +1,138 @@
+{
+  "deviceClass": {
+    "label": "bront-journal-demo",
+    "hash": "0x7c0a597ea8b3c2e3c23eb7cac1ea8c28a65361706d24409768678e7739635041",
+    "note": "demo class; no machine runs it, so the live fleet is not recalled"
+  },
+  "releases": {
+    "A": {
+      "version": 1,
+      "manifestHash": "0x71b708ec2b3164a9b6f798f2e1c15bbb824f630ddb44827940a05c61dbd7f1e9",
+      "releaseId": "8"
+    },
+    "B": {
+      "version": 2,
+      "manifestHash": "0x58ed0c76472e1008166650a8b01bb20b8018ee076dd6523ed1affaecd3d6eca7",
+      "releaseId": "9"
+    }
+  },
+  "recall": {
+    "releaseId": "8",
+    "recalledOnEvm": true,
+    "completingTx": "0x53febd1174573fe03dfde530a1aad40b2fd47ec5e5ae5b1d7407960dbb13e6b6",
+    "evmJournalEvent": [
+      {
+        "entry": 2,
+        "kind": "recall",
+        "note": "BRONT recall release 8 severity 2 reason 0xe7a6add527056866"
+      }
+    ]
+  },
+  "fix": {
+    "fixId": "0x025afbce2b6efbb0d15d66c859a909fbbd592ecb869fdf3196bb9ed3c9824707",
+    "publishedAt": 1796207255,
+    "vaultUri": "https://bront.38-49-209-149.sslip.io/api/control/vault/journal-demo-fix-1-to-2-ea9a376d.qseal",
+    "envelopeHash": "0xea9a376dd9e02e7f370bfd57d12fa60ac0a6a4e1cf8c71572d73029fa9839d80",
+    "recipients": "auditor (ML-KEM-1024) only",
+    "completingTx": "0x126e3134ebf0010f4f0d9f4415ba22c8eabb3d3aba5bdc63b87b276bd6897447",
+    "evmJournalEvent": [
+      {
+        "entry": 3,
+        "kind": "fix",
+        "note": "BRONT fix 0x025afbce2b6efbb0 release 8 to 9"
+      }
+    ]
+  },
+  "nativeJournal": {
+    "contract": "qor1xjayq5ev55tkzpml9klxwyshr7gdrha0nurha9jhm0f0gdckksgs3gltw8",
+    "journalQor1": "qor1zj7sfl338gt6yd7h9vylmqywymu50r2a0qsdp4",
+    "latestFromBront": [
+      {
+        "id": 116,
+        "sender": "qor1zj7sfl338gt6yd7h9vylmqywymu50r2a0qsdp4",
+        "note": "BRONT fix 0x025afbce2b6efbb0 release 8 to 9",
+        "height": 11141523
+      },
+      {
+        "id": 115,
+        "sender": "qor1zj7sfl338gt6yd7h9vylmqywymu50r2a0qsdp4",
+        "note": "BRONT recall release 8 severity 2 reason 0xe7a6add527056866",
+        "height": 11141507
+      }
+    ]
+  },
+  "txs": [
+    {
+      "step": "journal demo: propose bront-journal-demo release A (v1)",
+      "evmHash": "0x162fe39441259f839d6a35a8d65163b675ced561c20d5d9716d9888145629dea",
+      "status": "success",
+      "explorerUrl": "https://explore.qore.network/tx/C3E2971986D7906AEB0F4A2AF3DAB77DBB6237338D91781E7981DAC81D65124B"
+    },
+    {
+      "step": "journal demo: maker approves release A (ML-DSA-87)",
+      "evmHash": "0xe1d3be06346fbd640f5e0f6adf107d2accdac11ffe8009907d03375825fafe5f",
+      "status": "success",
+      "explorerUrl": "https://explore.qore.network/tx/D1FF6FB1EF1A7C83547F02E1B5C7597987670BC98732E98A35B2A93F2BC51119"
+    },
+    {
+      "step": "journal demo: auditor approves release A (ML-DSA-87)",
+      "evmHash": "0xaf13040f0fe6e4487ce4e1c05c440765b4a5815535dfdd0af04e057a47907643",
+      "status": "success",
+      "explorerUrl": "https://explore.qore.network/tx/E93C43572D6A18E9DDE24CD1DFC1C55631A0A554F4F56B39DAEF07AAF18519FA"
+    },
+    {
+      "step": "journal demo: activate release A (2-of-3)",
+      "evmHash": "0x6ec6a6d192461b469b8cd11f805a97f67b644e43b4e3cc8666764cba42f77d4c",
+      "status": "success",
+      "explorerUrl": "https://explore.qore.network/tx/A85FFB298CB66F3989DF8822769D8B12F948DBD883EEBF0FB7E5D6EE9177555B"
+    },
+    {
+      "step": "journal demo: propose bront-journal-demo release B (v2)",
+      "evmHash": "0x3cad41d36b1133aefc7a70931512e205b62ddbcf78b26c5ccdd00acb690bce08",
+      "status": "success",
+      "explorerUrl": "https://explore.qore.network/tx/9CDC79FC507CB01C2883D6768087E07E67A38A0CF66EF413F29FB916F4275717"
+    },
+    {
+      "step": "journal demo: maker approves release B (ML-DSA-87)",
+      "evmHash": "0x870be6cddc22230f4105516154cc1a061d5a7c705cf6474221e538a75c1c449c",
+      "status": "success",
+      "explorerUrl": "https://explore.qore.network/tx/2C0FCBB59B2C093CE9790099B9F023F269FE840B22053F2C504E2D84751B14BF"
+    },
+    {
+      "step": "journal demo: auditor approves release B (ML-DSA-87)",
+      "evmHash": "0x99039813ecda68e260952042b31c0e9e64c7839e8b7144c14fe05344df03ed4d",
+      "status": "success",
+      "explorerUrl": "https://explore.qore.network/tx/02D7D91740BCA1861C2452B13B408F2FFBA48FD3F9C2B050E540C07071BFF6F5"
+    },
+    {
+      "step": "journal demo: activate release B (2-of-3)",
+      "evmHash": "0x38331ecc12d18cdcc16144803add7ba94d6f597e184e22ce21d1216e23f55646",
+      "status": "success",
+      "explorerUrl": "https://explore.qore.network/tx/3FCF6D58607E73902EB3B024F3BC9E1448E4437852B14F973F2F9A7EEB03BE85"
+    },
+    {
+      "step": "journal demo: maker signs the recall of release A via TrustJournal (ML-DSA-87)",
+      "evmHash": "0x69e35f2303c7218d8ef52caeec6979655b19e5ca948229494630f4c2ec463768",
+      "status": "success",
+      "explorerUrl": "https://explore.qore.network/tx/041B1B3EF27C6F137D26EC2CEE828A49756DFA5402A9BDD4D9EE6B6D12BC6496"
+    },
+    {
+      "step": "journal demo: auditor signs the recall of release A via TrustJournal (ML-DSA-87)",
+      "evmHash": "0x53febd1174573fe03dfde530a1aad40b2fd47ec5e5ae5b1d7407960dbb13e6b6",
+      "status": "success",
+      "explorerUrl": "https://explore.qore.network/tx/7B6D6AEBC64DA14FC5C97D47F8AF43D33CF3BCB5A97A38158B6308FEDAEAEFF4"
+    },
+    {
+      "step": "journal demo: maker signs publishFix A -> B via TrustJournal (ML-DSA-87)",
+      "evmHash": "0x642511110ad3246fb5b7a48d6e4b589b3584e8dd1d7b5265c2e98aa640364c9a",
+      "status": "success",
+      "explorerUrl": "https://explore.qore.network/tx/D8B5BA89B280226058667868648860F06FD3DC70F471F98152BE30CB9A78D0D7"
+    },
+    {
+      "step": "journal demo: auditor signs publishFix A -> B via TrustJournal (ML-DSA-87)",
+      "evmHash": "0x126e3134ebf0010f4f0d9f4415ba22c8eabb3d3aba5bdc63b87b276bd6897447",
+      "status": "success",
+      "explorerUrl": "https://explore.qore.network/tx/BA3CAD309DD1DEB92CE38D9A017822B9363A3ECBC42858CA2561A21858749BC0"
+    }
+  ]
+}

@@ -21,7 +21,8 @@
   },
   "deviceClasses": {
     "bront-edge-node": "0xdaa9d789aa3933dea2f8980b64e88c16ca66824a1c643b5724edaf7a8056476d",
-    "bront-phone-web": "0x3d23c02fe6e86c9d675e76d9a60a943bc6abb6a7967c64aeb8a19f85f4d4f7ce"
+    "bront-phone-web": "0x3d23c02fe6e86c9d675e76d9a60a943bc6abb6a7967c64aeb8a19f85f4d4f7ce",
+    "bront-journal-demo": "0x7c0a597ea8b3c2e3c23eb7cac1ea8c28a65361706d24409768678e7739635041"
   },
   "params": {
     "challengeBlocks": 600,
@@ -284,7 +285,7 @@
       "hash": "0x5f69d97dc96085e230790aaa731a951c36cebd4654d3d8eabb02ca4e996f195d"
     },
     {
-      "step": "trust court: bront-1 gateway submitter commits batch 1 (PAY root 0x5e945dfd…, ML-DSA-87 signed)",
+      "step": "trust court: bront-1 gateway submitter commits batch 1 (PAY root 0x5e945dfd\u2026, ML-DSA-87 signed)",
       "hash": "0xd3f6d2621972f8ae1f3d3adc7ce4eb24eae7ea93bca1cf5dd6b24f6f7a6c0d28"
     },
     {
@@ -292,7 +293,7 @@
       "hash": "0xa7d287ead4b8c6a293f3ab0796399f0ffadc161a272075840db018efad9a6501"
     },
     {
-      "step": "trust court: TEST submitter commits batch 1085150 (PAY root 0x58064a29…, ML-DSA-87 signed)",
+      "step": "trust court: TEST submitter commits batch 1085150 (PAY root 0x58064a29\u2026, ML-DSA-87 signed)",
       "hash": "0xc13b2dbc37515c561f921ced6cab639b1d6134606cc768f2689a84e5f5243a58"
     },
     {
@@ -326,11 +327,59 @@
     {
       "step": "deploy MachineWallet (v5: dispute window 120 blocks + velocity freeze 30/h)",
       "hash": "0x71f0dae5a51ee8d47f763ebb78255cd3bd703c54c1cee35e7a0553dd741d9260"
+    },
+    {
+      "step": "journal demo: propose bront-journal-demo release A (v1)",
+      "hash": "0x162fe39441259f839d6a35a8d65163b675ced561c20d5d9716d9888145629dea"
+    },
+    {
+      "step": "journal demo: maker approves release A (ML-DSA-87)",
+      "hash": "0xe1d3be06346fbd640f5e0f6adf107d2accdac11ffe8009907d03375825fafe5f"
+    },
+    {
+      "step": "journal demo: auditor approves release A (ML-DSA-87)",
+      "hash": "0xaf13040f0fe6e4487ce4e1c05c440765b4a5815535dfdd0af04e057a47907643"
+    },
+    {
+      "step": "journal demo: activate release A (2-of-3)",
+      "hash": "0x6ec6a6d192461b469b8cd11f805a97f67b644e43b4e3cc8666764cba42f77d4c"
+    },
+    {
+      "step": "journal demo: propose bront-journal-demo release B (v2)",
+      "hash": "0x3cad41d36b1133aefc7a70931512e205b62ddbcf78b26c5ccdd00acb690bce08"
+    },
+    {
+      "step": "journal demo: maker approves release B (ML-DSA-87)",
+      "hash": "0x870be6cddc22230f4105516154cc1a061d5a7c705cf6474221e538a75c1c449c"
+    },
+    {
+      "step": "journal demo: auditor approves release B (ML-DSA-87)",
+      "hash": "0x99039813ecda68e260952042b31c0e9e64c7839e8b7144c14fe05344df03ed4d"
+    },
+    {
+      "step": "journal demo: activate release B (2-of-3)",
+      "hash": "0x38331ecc12d18cdcc16144803add7ba94d6f597e184e22ce21d1216e23f55646"
+    },
+    {
+      "step": "journal demo: maker signs the recall of release A via TrustJournal (ML-DSA-87)",
+      "hash": "0x69e35f2303c7218d8ef52caeec6979655b19e5ca948229494630f4c2ec463768"
+    },
+    {
+      "step": "journal demo: auditor signs the recall of release A via TrustJournal (ML-DSA-87)",
+      "hash": "0x53febd1174573fe03dfde530a1aad40b2fd47ec5e5ae5b1d7407960dbb13e6b6"
+    },
+    {
+      "step": "journal demo: maker signs publishFix A -> B via TrustJournal (ML-DSA-87)",
+      "hash": "0x642511110ad3246fb5b7a48d6e4b589b3584e8dd1d7b5265c2e98aa640364c9a"
+    },
+    {
+      "step": "journal demo: auditor signs publishFix A -> B via TrustJournal (ML-DSA-87)",
+      "hash": "0x126e3134ebf0010f4f0d9f4415ba22c8eabb3d3aba5bdc63b87b276bd6897447"
     }
   ],
   "maker": {
     "name": "Bront Devices",
-    "label": "Bront Devices — a demo manufacturer run by the BRONT team, not a third-party company",
+    "label": "Bront Devices \u2014 a demo manufacturer run by the BRONT team, not a third-party company",
     "custody": "Demo custody: one person (Maris) holds all three role key files (maker, auditor, operator). A real maker would split them across people and an offline machine.",
     "roles": {
       "maker": {

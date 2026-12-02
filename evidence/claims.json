@@ -565,6 +565,102 @@
   },
   {
     "era": "v3",
+    "feature": "release",
+    "what": "journal demo: propose bront-journal-demo release A (v1)",
+    "evmHash": "0x162fe39441259f839d6a35a8d65163b675ced561c20d5d9716d9888145629dea",
+    "expect": "success",
+    "source": "deployments/diana.json"
+  },
+  {
+    "era": "v3",
+    "feature": "release",
+    "what": "journal demo: maker approves release A (ML-DSA-87)",
+    "evmHash": "0xe1d3be06346fbd640f5e0f6adf107d2accdac11ffe8009907d03375825fafe5f",
+    "expect": "success",
+    "source": "deployments/diana.json"
+  },
+  {
+    "era": "v3",
+    "feature": "release",
+    "what": "journal demo: auditor approves release A (ML-DSA-87)",
+    "evmHash": "0xaf13040f0fe6e4487ce4e1c05c440765b4a5815535dfdd0af04e057a47907643",
+    "expect": "success",
+    "source": "deployments/diana.json"
+  },
+  {
+    "era": "v3",
+    "feature": "release",
+    "what": "journal demo: activate release A (2-of-3)",
+    "evmHash": "0x6ec6a6d192461b469b8cd11f805a97f67b644e43b4e3cc8666764cba42f77d4c",
+    "expect": "success",
+    "source": "deployments/diana.json"
+  },
+  {
+    "era": "v3",
+    "feature": "release",
+    "what": "journal demo: propose bront-journal-demo release B (v2)",
+    "evmHash": "0x3cad41d36b1133aefc7a70931512e205b62ddbcf78b26c5ccdd00acb690bce08",
+    "expect": "success",
+    "source": "deployments/diana.json"
+  },
+  {
+    "era": "v3",
+    "feature": "release",
+    "what": "journal demo: maker approves release B (ML-DSA-87)",
+    "evmHash": "0x870be6cddc22230f4105516154cc1a061d5a7c705cf6474221e538a75c1c449c",
+    "expect": "success",
+    "source": "deployments/diana.json"
+  },
+  {
+    "era": "v3",
+    "feature": "release",
+    "what": "journal demo: auditor approves release B (ML-DSA-87)",
+    "evmHash": "0x99039813ecda68e260952042b31c0e9e64c7839e8b7144c14fe05344df03ed4d",
+    "expect": "success",
+    "source": "deployments/diana.json"
+  },
+  {
+    "era": "v3",
+    "feature": "release",
+    "what": "journal demo: activate release B (2-of-3)",
+    "evmHash": "0x38331ecc12d18cdcc16144803add7ba94d6f597e184e22ce21d1216e23f55646",
+    "expect": "success",
+    "source": "deployments/diana.json"
+  },
+  {
+    "era": "v3",
+    "feature": "cross-vm",
+    "what": "journal demo: maker signs the recall of release A via TrustJournal (ML-DSA-87)",
+    "evmHash": "0x69e35f2303c7218d8ef52caeec6979655b19e5ca948229494630f4c2ec463768",
+    "expect": "success",
+    "source": "deployments/diana.json"
+  },
+  {
+    "era": "v3",
+    "feature": "cross-vm",
+    "what": "journal demo: auditor signs the recall of release A via TrustJournal (ML-DSA-87)",
+    "evmHash": "0x53febd1174573fe03dfde530a1aad40b2fd47ec5e5ae5b1d7407960dbb13e6b6",
+    "expect": "success",
+    "source": "deployments/diana.json"
+  },
+  {
+    "era": "v3",
+    "feature": "cross-vm",
+    "what": "journal demo: maker signs publishFix A -> B via TrustJournal (ML-DSA-87)",
+    "evmHash": "0x642511110ad3246fb5b7a48d6e4b589b3584e8dd1d7b5265c2e98aa640364c9a",
+    "expect": "success",
+    "source": "deployments/diana.json"
+  },
+  {
+    "era": "v3",
+    "feature": "cross-vm",
+    "what": "journal demo: auditor signs publishFix A -> B via TrustJournal (ML-DSA-87)",
+    "evmHash": "0x126e3134ebf0010f4f0d9f4415ba22c8eabb3d3aba5bdc63b87b276bd6897447",
+    "expect": "success",
+    "source": "deployments/diana.json"
+  },
+  {
+    "era": "v3",
     "feature": "payment",
     "what": "policy demo, step agent-overspend — agent tries to spend over its per-payment maximum",
     "evmHash": "0xf73bddd0af9b21c858cc8b5514860c0320e840736c591a0dfb602457480fa636",
@@ -1290,6 +1386,141 @@
     "expect": "success",
     "source": "evidence/v5-demo.jsonl",
     "explorerUrl": "https://explore.qore.network/tx/19863D42A527C1A16731018E613AB8F0D14D5BC22C9E7E9256F9A9FC099F088D"
+  },
+  {
+    "era": "v4",
+    "feature": "insurer",
+    "what": "insurer feed: sealed incident report (kind 3) for tx 0x3c8b937d…, envelope 0x6ccbe6d5…",
+    "evmHash": "0xff1489ac98efdb8b15c0c640091ea0a880fc2b9339c093e9b0bed6d3f264b48c",
+    "expect": "success",
+    "source": "evidence/insurer-incidents.json",
+    "explorerUrl": "https://explore.qore.network/tx/7809B4D12F7E84DCE6BE89193FC2B16DFF507450F3CBB5B3FB1BDDB665520F32"
+  },
+  {
+    "era": "v4",
+    "feature": "insurer",
+    "what": "insurer feed: sealed incident report (kind 2) for tx 0x2f5b0a34…, envelope 0x8ba8a765…",
+    "evmHash": "0x6f883e3aa33245346cce2417c011c2d1edafb7c40388698a47894e16f0215039",
+    "expect": "success",
+    "source": "evidence/insurer-incidents.json",
+    "explorerUrl": "https://explore.qore.network/tx/72EB5070F980A0D54EA7BD8F9B3189EC66F1B98F9012774AF5AB26BD7D3A88A5"
+  },
+  {
+    "era": "v4",
+    "feature": "insurer",
+    "what": "insurer feed: sealed incident report (kind 3) for tx 0xf73bddd0…, envelope 0x412bda7c…",
+    "evmHash": "0x1dc49c268455a739189e13a044135c4e038438ef2b831cdd923e7a419598f1da",
+    "expect": "success",
+    "source": "evidence/insurer-incidents.json",
+    "explorerUrl": "https://explore.qore.network/tx/1C8ADD785F5318AB3A29E6A52EB36DAB18171573712FDF0F03891EC24E300712"
+  },
+  {
+    "era": "v4",
+    "feature": "insurer",
+    "what": "insurer feed: sealed incident report (kind 3) for tx 0x7caa5346…, envelope 0xb63424d6…",
+    "evmHash": "0x557b7d6d4e54ee80e15a4d9855271a8fb154da715af58662cfc7b36bba34a8cf",
+    "expect": "success",
+    "source": "evidence/insurer-incidents.json",
+    "explorerUrl": "https://explore.qore.network/tx/4A0784B88CC1A68D43738C5E92C6BFE67A011C2DA3F604A2490E9EEC93EEDEA7"
+  },
+  {
+    "era": "v4",
+    "feature": "insurer",
+    "what": "insurer feed: sealed incident report (kind 3) for tx 0x3fb7b48c…, envelope 0x8530e25a…",
+    "evmHash": "0x136078d38c8758c3557fcd0b24465a829a463a1b616fe0128e29e970c26177d4",
+    "expect": "success",
+    "source": "evidence/insurer-incidents.json",
+    "explorerUrl": "https://explore.qore.network/tx/559774CB50A810D4AD8A379A44D1F8A326C4FA3416C48B90A84F7774CBF0C280"
+  },
+  {
+    "era": "v4",
+    "feature": "insurer",
+    "what": "insurer feed: sealed incident report (kind 4) for tx 0x26a13296…, envelope 0xef99c711…",
+    "evmHash": "0x59ab4da1a8b347823f061dea9468a5ffd110d3cd82bf1ea4620938e8feb20909",
+    "expect": "success",
+    "source": "evidence/insurer-incidents.json",
+    "explorerUrl": "https://explore.qore.network/tx/279A7B4E84055DB9E436628D1214D081BA4218A2FB5DD91DF8E2C3AAC056F39B"
+  },
+  {
+    "era": "v4",
+    "feature": "insurer",
+    "what": "insurer feed: sealed incident report (kind 3) for tx 0x840b0b0b…, envelope 0x3efdc522…",
+    "evmHash": "0x96c5e0a646f7a407645bb17938173281d26ca13825956e6fcfae31cfa8ef3038",
+    "expect": "success",
+    "source": "evidence/insurer-incidents.json",
+    "explorerUrl": "https://explore.qore.network/tx/10B1605BD75C7FF552AFF4EE8C9AEAACB1DEF9D8E7EF6E9284D11C0A1A67C52F"
+  },
+  {
+    "era": "v4",
+    "feature": "insurer",
+    "what": "insurer feed: sealed incident report (kind 4) for tx 0x93db06b2…, envelope 0x8f9300e6…",
+    "evmHash": "0x98ccd56fb1da088a90c96fe99416cdedc7876d85daa27744b71f015cb794d36d",
+    "expect": "success",
+    "source": "evidence/insurer-incidents.json",
+    "explorerUrl": "https://explore.qore.network/tx/386B0457F3F7C75367EEB505E44C4E7AE96F2DB7FE60CCDAB3442ED74A0E76CB"
+  },
+  {
+    "era": "v4",
+    "feature": "insurer",
+    "what": "insurer feed: sealed incident report (kind 3) for tx 0x04ff2e94…, envelope 0xf0e318fc…",
+    "evmHash": "0x762284b49d61364d53a8184fa454550569d979aa5e04122564e04b5df02b8643",
+    "expect": "success",
+    "source": "evidence/insurer-incidents.json",
+    "explorerUrl": "https://explore.qore.network/tx/7F0D8CC628B7FF72B0EEC2906257FB1F6AC321AA2C52E31E4E06D5D2A158F230"
+  },
+  {
+    "era": "v4",
+    "feature": "insurer",
+    "what": "insurer feed: sealed incident report (kind 1) for tx 0x8c5cf420…, envelope 0x1561c64c…",
+    "evmHash": "0x0ac1ad91dddd966f569f2e93a73242dc25a50e9cca627b3dd4315e870706a755",
+    "expect": "success",
+    "source": "evidence/insurer-incidents.json",
+    "explorerUrl": "https://explore.qore.network/tx/C76D92E635313656F35F4E453DFA6318D832BD9543516A19C88D05701C75EE65"
+  },
+  {
+    "era": "v4",
+    "feature": "insurer",
+    "what": "insurer feed: sealed incident report (kind 3) for tx 0x22a311fd…, envelope 0xfc5eec9a…",
+    "evmHash": "0x15761d3454f5d26a307f5712c7d78be847df321494c10ba9c13ad0f2d5849456",
+    "expect": "success",
+    "source": "evidence/insurer-incidents.json",
+    "explorerUrl": "https://explore.qore.network/tx/A07FF5D701EEE5E8A79A8D4CF032A9FDCF76F4183DF961E74DDD0C713DF43700"
+  },
+  {
+    "era": "v4",
+    "feature": "insurer",
+    "what": "insurer feed: sealed incident report (kind 1) for tx 0x657e469f…, envelope 0xeb788129…",
+    "evmHash": "0x742c8b73f7ed9b9902ffe7c7b258043232be34e78709316bb969312fd5f7e08f",
+    "expect": "success",
+    "source": "evidence/insurer-incidents.json",
+    "explorerUrl": "https://explore.qore.network/tx/11D5EA750181FFEAA1545FE419FFD4D26779FEEF3C1F4224502BE2ADBE3FF345"
+  },
+  {
+    "era": "v4",
+    "feature": "insurer",
+    "what": "insurer feed: sealed incident report (kind 3) for tx 0x5d41bf04…, envelope 0x5cd1332d…",
+    "evmHash": "0xb76b615795c5431d168f3ed6163ab1f3e4ecab02bb3a7e74d680a4ad6c8ff8ec",
+    "expect": "success",
+    "source": "evidence/insurer-incidents.json",
+    "explorerUrl": "https://explore.qore.network/tx/E6E0B21396D7F13D4FE47FC72A4F23B1C83242933ADF4F6F84FBF0A06DBF4A3C"
+  },
+  {
+    "era": "v4",
+    "feature": "insurer",
+    "what": "insurer feed: sealed incident report (kind 2) for tx 0xe25a95d2…, envelope 0xd8615fc1…",
+    "evmHash": "0xfe54fedd619f8bb38f0244530c998f6e5b1f32f4da98500f294a49d7dfd5ec47",
+    "expect": "success",
+    "source": "evidence/insurer-incidents.json",
+    "explorerUrl": "https://explore.qore.network/tx/410A72945D1AC4C3975AA682303A654804088249AB58460D793DE91310580FDD"
+  },
+  {
+    "era": "v4",
+    "feature": "insurer",
+    "what": "insurer feed: sealed incident report (kind 3) for tx 0x17f7555a…, envelope 0x6fd764be…",
+    "evmHash": "0x73e6fb962a142446750e69e2c5532d9fbc76e53b07ecf464c9067cc9d70de095",
+    "expect": "success",
+    "source": "evidence/insurer-incidents.json",
+    "explorerUrl": "https://explore.qore.network/tx/BACA67162B805D1FD54916CF47D0624E865379EE59EC223641D36BC997D68BDD"
   },
   {
     "era": "v4",

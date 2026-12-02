@@ -214,7 +214,7 @@ async function makerPage() {
     const r = await read<any>("ReleaseRegistry", "getRelease", [BigInt(i)]);
     const re = new RegExp(`^release #${i}[: ]`);
     return {
-      id: i, product: labels[String(r.deviceClass).toLowerCase()] === "bront-edge-node" ? "Bront Node" : labels[String(r.deviceClass).toLowerCase()] === "bront-phone-web" ? "Bront Phone Node" : "other",
+      id: i, product: labels[String(r.deviceClass).toLowerCase()] === "bront-edge-node" ? "Bront Node" : labels[String(r.deviceClass).toLowerCase()] === "bront-phone-web" ? "Bront Phone Node" : labels[String(r.deviceClass).toLowerCase()] === "bront-journal-demo" ? "Cross-VM journal demo class (no machine runs it)" : "other",
       version: fmtV(Number(r.version)), manifestHash: r.manifestHash,
       status: r.recalled ? (Number(r.recallSeverity) === 2 ? "recalled" : "recalled (advisory)") : r.revoked ? "revoked" : r.approved ? "approved" : "pending (not approved)",
       approvals: ["maker", "auditor", "operator"].filter((_, b) => (Number(r.approvalMask) >> b) & 1),
