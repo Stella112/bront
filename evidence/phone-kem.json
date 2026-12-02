@@ -1,0 +1,8 @@
+{
+  "description": "Phone machine 0xb05db3db…eb1f3c (a fresh /machine page opened in a browser on 2 Dec; maker-approved) registers its ML-KEM-1024 key in QoreChain's native KEM registry from its own native account qor1qjfs529a0ezjkde8quyyc8thq5h683fsx65fme, created in the browser. Same key also bound on-chain to its ML-DSA-87 identity (FleetRegistry.bindKemKey).",
+  "claims": [
+    { "what": "operator funds the phone's native account once (1 test QOR, public /fund-native for maker-approved phones)", "cosmosHash": "66E2849FAB548ED5D98A71D905D58365A1B719FBFB7D772D3AE8981ADC4D4EF0", "expect": "success" },
+    { "what": "phone's native account registers its ML-DSA key with proof of possession (MsgRegisterPQCKeyV2, from the browser)", "cosmosHash": "73615AE7A16DE6EB1EE3CB94ECF564062D3E0B8D4AE67D0C4F58BD71D8CC5B9A", "expect": "success" },
+    { "what": "phone's ML-KEM-1024 key into QoreChain's native KEM registry (MsgRegisterKEMKey, hybrid-signed, from the browser)", "cosmosHash": "79D82E49E9776A116571D69A50B3FFDE5F075A86A5ECD94EAF107273CA0E0B28", "expect": "success" }
+  ]
+}

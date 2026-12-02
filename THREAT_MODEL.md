@@ -26,7 +26,15 @@
 | Replay a signed intent (same nonce) | Refused: `NonceUsed` | `PQAuth` | `PQAuth.t.sol` |
 | Use an expired signed intent | Refused: `Expired` | `PQAuth` | `PQAuth.t.sol` |
 | Precompile missing, failing or lying `false` | Refused: `PrecompileUnavailable` / `InvalidPQSignature` (fail closed) | `PQAuth` | `PQAuth.t.sol` (3 tests) |
-| Register a key you don't hold | Refused: proof of possession is required for every key (roles, machines) | `ReleaseRegistry`, `FleetRegistry` | tests; the control service also verifies PoP before spending gas |
+| Register a key you don't hold | Refused: proof of possession is required for every key (roles, machines, insurer, rollup submitters) | `ReleaseRegistry`, `FleetRegistry`, `IncidentFeed`, `RollupTrustCourt` | tests; the control service also verifies PoP before spending gas |
+| Pay from a phone with a stolen ML-DSA key but without the phone's passkey | Refused: `HardwareKeyRequired` / `InvalidHardwareSignature` (WebAuthn P-256 over the same digest, user-presence flag) | `MachineWallet.payServiceWithPasskey`, `HardwareKeyRegistry` | `Passkey.t.sol` |
+| Rebind a phone's passkey to the attacker's | Refused: rebinding needs the machine's ML-DSA-87 signature | `HardwareKeyRegistry` | `Passkey.t.sol` |
+| Exceed a category limit, or reuse / forge an emergency override | Refused: `OverPerTxMax`, `OverDailyCap`, `ProviderNotApproved`, `OverrideAlreadyUsed`, `OverrideExpired`, `InvalidPQSignature` | `MachineWallet` v4 | `Policy.t.sol`, evidence |
+| Post a fake or duplicate insurer incident report | Refused: operator ML-DSA-87 signature required; `DuplicateReport` per referenced tx | `IncidentFeed` | `IncidentFeed.t.sol` |
+| Revoke / recall / publish a fix on the EVM lane without the Native journal entry | Impossible through TrustJournal: if the Cross-VM write fails the whole tx reverts (`JournalWriteFailed`) | `TrustJournal` | `TrustJournal.t.sol`, evidence (forced failure on Diana) |
+| A rollup submitter includes a payment from a machine on a recalled release | Its bond is slashed in the trust court (anyone can prove it with a Merkle proof); a false challenge reverts `RuleNotBroken`, a double slash `AlreadySlashed`, a moved proof `InvalidProof` | `RollupTrustCourt` | `RollupTrustCourt.t.sol`, evidence/court-demo.json |
+| Post a rollup payment for a machine that is revoked / recalled / stale / over cap | Gateway refuses to post it (reason code); if posted straight to the inbox the watchtower flags it in its signed verdict | apps/rollup gateway + watchtower | ROLLUP.md, /rollup |
+| Drain the relayer's machine-funding key | Capped by the chain: fUSD only, ≤ 2 per execution, ≤ 10 per day, two allowed calls (x/abstractaccount spending rules) | QoreChain native module | evidence/spending-rules.json |
 
 ## The relayer
 
@@ -41,7 +49,7 @@
 ## The control service (demo operator console)
 
 - Holds copies of the Bront Devices maker, auditor and operator ML-DSA-87 key files on the VPS (mode 600, never committed or printed). One person (Maris) holds all three in this demo.
-- Funds each registered machine's native account once (1 test QOR) for its KEM key registration; local callers only.
+- Funds each registered machine's native account once (1 test QOR) for its KEM key registration: VPS machines locally; phone machines through the public API (maker-approved phones only, once per machine, total capped).
 - Serves sealed fix ciphertext from its vault; only recipients can open it.
 - From the internet, admin actions (approve registration, revoke, approve release) need `X-Admin-Token`.
 - Demo refusals are rate-limited per IP and globally, and only one action runs at a time.
@@ -49,6 +57,7 @@
 
 ## Out of scope / not defended
 
-- Hardware root of trust: the VPS agents attest to the hash of their own build, which a fully compromised host could lie about. See [LIMITS.md](LIMITS.md).
+- Hardware root of trust: the VPS agents attest to the hash of their own build, which a fully compromised host could lie about. Their emulated TPM (swtpm) runs on the same host, so it does not change this. See [LIMITS.md](LIMITS.md).
+- The read-only MCP server and the wallet panel hold no BRONT keys; the MCP server has no write tools.
 - The EVM transaction envelope is classical (secp256k1) on QoreChain's EVM lane by design. Protection comes from the per-action ML-DSA-87 signatures and the PQ-opened window, not from the tx signature.
 - Denial of service against the public VPS endpoints beyond the rate limits.

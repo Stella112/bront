@@ -35,6 +35,37 @@ library Errors {
     error MissingPrecompile(address);
 }
 
+// lib/openzeppelin-contracts/utils/cryptography/Hashes.sol
+
+// OpenZeppelin Contracts (last updated v5.3.0) (utils/cryptography/Hashes.sol)
+
+/**
+ * @dev Library of standard hash functions.
+ *
+ * _Available since v5.1._
+ */
+library Hashes {
+    /**
+     * @dev Commutative Keccak256 hash of a sorted pair of bytes32. Frequently used when working with merkle proofs.
+     *
+     * NOTE: Equivalent to the `standardNodeHash` in our https://github.com/OpenZeppelin/merkle-tree[JavaScript library].
+     */
+    function commutativeKeccak256(bytes32 a, bytes32 b) internal pure returns (bytes32) {
+        return a < b ? efficientKeccak256(a, b) : efficientKeccak256(b, a);
+    }
+
+    /**
+     * @dev Implementation of keccak256(abi.encode(a, b)) that doesn't allocate or expand memory.
+     */
+    function efficientKeccak256(bytes32 a, bytes32 b) internal pure returns (bytes32 value) {
+        assembly ("memory-safe") {
+            mstore(0x00, a)
+            mstore(0x20, b)
+            value := keccak256(0x00, 0x40)
+        }
+    }
+}
+
 // src/interfaces/IERC20.sol
 
 /// Minimal ERC-20 interface (EIP-20: https://eips.ethereum.org/EIPS/eip-20).
@@ -1573,6 +1604,514 @@ contract ClassicalMachineWallet {
         (bool ok, bytes memory ret) = address(token).call(abi.encodeCall(IERC20.transfer, (to, amount)));
         if (!ok || (ret.length != 0 && !abi.decode(ret, (bool)))) revert TokenTransferFailed();
         emit Withdrawn(to, amount);
+    }
+}
+
+// lib/openzeppelin-contracts/utils/cryptography/MerkleProof.sol
+
+// OpenZeppelin Contracts (last updated v5.6.0) (utils/cryptography/MerkleProof.sol)
+// This file was procedurally generated from scripts/generate/templates/MerkleProof.js.
+
+/**
+ * @dev These functions deal with verification of Merkle Tree proofs.
+ *
+ * The tree and the proofs can be generated using our
+ * https://github.com/OpenZeppelin/merkle-tree[JavaScript library].
+ * You will find a quickstart guide in the readme.
+ *
+ * WARNING: You should avoid using leaf values that are 64 bytes long prior to
+ * hashing, or use a hash function other than keccak256 for hashing leaves.
+ * This is because the concatenation of a sorted pair of internal nodes in
+ * the Merkle tree could be reinterpreted as a leaf value.
+ * OpenZeppelin's JavaScript library generates Merkle trees that are safe
+ * against this attack out of the box.
+ *
+ * IMPORTANT: Consider memory side-effects when using custom hashing functions
+ * that access memory in an unsafe way.
+ *
+ * NOTE: This library supports proof verification for merkle trees built using
+ * custom _commutative_ hashing functions (i.e. `H(a, b) == H(b, a)`). Proving
+ * leaf inclusion in trees built using non-commutative hashing functions requires
+ * additional logic that is not supported by this library.
+ */
+library MerkleProof {
+    /**
+     * @dev The multiproof provided is not valid.
+     */
+    error MerkleProofInvalidMultiproof();
+
+    /**
+     * @dev Returns true if a `leaf` can be proved to be a part of a Merkle tree
+     * defined by `root`. For this, a `proof` must be provided, containing
+     * sibling hashes on the branch from the leaf to the root of the tree. Each
+     * pair of leaves and each pair of pre-images are assumed to be sorted.
+     *
+     * This version handles proofs in memory with the default hashing function.
+     */
+    function verify(bytes32[] memory proof, bytes32 root, bytes32 leaf) internal pure returns (bool) {
+        return processProof(proof, leaf) == root;
+    }
+
+    /**
+     * @dev Returns the rebuilt hash obtained by traversing a Merkle tree up
+     * from `leaf` using `proof`. A `proof` is valid if and only if the rebuilt
+     * hash matches the root of the tree. When processing the proof, the pairs
+     * of leaves & pre-images are assumed to be sorted.
+     *
+     * This version handles proofs in memory with the default hashing function.
+     */
+    function processProof(bytes32[] memory proof, bytes32 leaf) internal pure returns (bytes32) {
+        bytes32 computedHash = leaf;
+        for (uint256 i = 0; i < proof.length; i++) {
+            computedHash = Hashes.commutativeKeccak256(computedHash, proof[i]);
+        }
+        return computedHash;
+    }
+
+    /**
+     * @dev Returns true if a `leaf` can be proved to be a part of a Merkle tree
+     * defined by `root`. For this, a `proof` must be provided, containing
+     * sibling hashes on the branch from the leaf to the root of the tree. Each
+     * pair of leaves and each pair of pre-images are assumed to be sorted.
+     *
+     * This version handles proofs in memory with a custom hashing function.
+     */
+    function verify(
+        bytes32[] memory proof,
+        bytes32 root,
+        bytes32 leaf,
+        function(bytes32, bytes32) view returns (bytes32) hasher
+    ) internal view returns (bool) {
+        return processProof(proof, leaf, hasher) == root;
+    }
+
+    /**
+     * @dev Returns the rebuilt hash obtained by traversing a Merkle tree up
+     * from `leaf` using `proof`. A `proof` is valid if and only if the rebuilt
+     * hash matches the root of the tree. When processing the proof, the pairs
+     * of leaves & pre-images are assumed to be sorted.
+     *
+     * This version handles proofs in memory with a custom hashing function.
+     */
+    function processProof(
+        bytes32[] memory proof,
+        bytes32 leaf,
+        function(bytes32, bytes32) view returns (bytes32) hasher
+    ) internal view returns (bytes32) {
+        bytes32 computedHash = leaf;
+        for (uint256 i = 0; i < proof.length; i++) {
+            computedHash = hasher(computedHash, proof[i]);
+        }
+        return computedHash;
+    }
+
+    /**
+     * @dev Returns true if a `leaf` can be proved to be a part of a Merkle tree
+     * defined by `root`. For this, a `proof` must be provided, containing
+     * sibling hashes on the branch from the leaf to the root of the tree. Each
+     * pair of leaves and each pair of pre-images are assumed to be sorted.
+     *
+     * This version handles proofs in calldata with the default hashing function.
+     */
+    function verifyCalldata(bytes32[] calldata proof, bytes32 root, bytes32 leaf) internal pure returns (bool) {
+        return processProofCalldata(proof, leaf) == root;
+    }
+
+    /**
+     * @dev Returns the rebuilt hash obtained by traversing a Merkle tree up
+     * from `leaf` using `proof`. A `proof` is valid if and only if the rebuilt
+     * hash matches the root of the tree. When processing the proof, the pairs
+     * of leaves & pre-images are assumed to be sorted.
+     *
+     * This version handles proofs in calldata with the default hashing function.
+     */
+    function processProofCalldata(bytes32[] calldata proof, bytes32 leaf) internal pure returns (bytes32) {
+        bytes32 computedHash = leaf;
+        for (uint256 i = 0; i < proof.length; i++) {
+            computedHash = Hashes.commutativeKeccak256(computedHash, proof[i]);
+        }
+        return computedHash;
+    }
+
+    /**
+     * @dev Returns true if a `leaf` can be proved to be a part of a Merkle tree
+     * defined by `root`. For this, a `proof` must be provided, containing
+     * sibling hashes on the branch from the leaf to the root of the tree. Each
+     * pair of leaves and each pair of pre-images are assumed to be sorted.
+     *
+     * This version handles proofs in calldata with a custom hashing function.
+     */
+    function verifyCalldata(
+        bytes32[] calldata proof,
+        bytes32 root,
+        bytes32 leaf,
+        function(bytes32, bytes32) view returns (bytes32) hasher
+    ) internal view returns (bool) {
+        return processProofCalldata(proof, leaf, hasher) == root;
+    }
+
+    /**
+     * @dev Returns the rebuilt hash obtained by traversing a Merkle tree up
+     * from `leaf` using `proof`. A `proof` is valid if and only if the rebuilt
+     * hash matches the root of the tree. When processing the proof, the pairs
+     * of leaves & pre-images are assumed to be sorted.
+     *
+     * This version handles proofs in calldata with a custom hashing function.
+     */
+    function processProofCalldata(
+        bytes32[] calldata proof,
+        bytes32 leaf,
+        function(bytes32, bytes32) view returns (bytes32) hasher
+    ) internal view returns (bytes32) {
+        bytes32 computedHash = leaf;
+        for (uint256 i = 0; i < proof.length; i++) {
+            computedHash = hasher(computedHash, proof[i]);
+        }
+        return computedHash;
+    }
+
+    /**
+     * @dev Returns true if the `leaves` can be simultaneously proven to be a part of a Merkle tree defined by
+     * `root`, according to `proof` and `proofFlags` as described in {processMultiProof}.
+     *
+     * This version handles multiproofs in memory with the default hashing function.
+     *
+     * CAUTION: Not all Merkle trees admit multiproofs. See {processMultiProof} for details.
+     *
+     * NOTE: Consider the case where `root == proof[0] && leaves.length == 0` as it will return `true`.
+     * The `leaves` must be validated independently. See {processMultiProof}.
+     */
+    function multiProofVerify(
+        bytes32[] memory proof,
+        bool[] memory proofFlags,
+        bytes32 root,
+        bytes32[] memory leaves
+    ) internal pure returns (bool) {
+        return processMultiProof(proof, proofFlags, leaves) == root;
+    }
+
+    /**
+     * @dev Returns the root of a tree reconstructed from `leaves` and sibling nodes in `proof`. The reconstruction
+     * proceeds by incrementally reconstructing all inner nodes by combining a leaf/inner node with either another
+     * leaf/inner node or a proof sibling node, depending on whether each `proofFlags` item is true or false
+     * respectively.
+     *
+     * This version handles multiproofs in memory with the default hashing function.
+     *
+     * CAUTION: Not all Merkle trees admit multiproofs. To use multiproofs, it is sufficient to ensure that: 1) the tree
+     * is complete (but not necessarily perfect), 2) the leaves to be proven are in the opposite order they are in the
+     * tree (i.e., as seen from right to left starting at the deepest layer and continuing at the next layer).
+     *
+     * NOTE: The _empty set_ (i.e. the case where `proof.length == 1 && leaves.length == 0`) is considered a no-op,
+     * and therefore a valid multiproof (i.e. it returns `proof[0]`). Consider disallowing this case if you're not
+     * validating the leaves elsewhere.
+     */
+    function processMultiProof(
+        bytes32[] memory proof,
+        bool[] memory proofFlags,
+        bytes32[] memory leaves
+    ) internal pure returns (bytes32 merkleRoot) {
+        // This function rebuilds the root hash by traversing the tree up from the leaves. The root is rebuilt by
+        // consuming and producing values on a queue. The queue starts with the `leaves` array, then goes onto the
+        // `hashes` array. At the end of the process, the last hash in the `hashes` array should contain the root of
+        // the Merkle tree.
+        uint256 leavesLen = leaves.length;
+        uint256 proofFlagsLen = proofFlags.length;
+
+        // Check proof validity.
+        if (leavesLen + proof.length != proofFlagsLen + 1) {
+            revert MerkleProofInvalidMultiproof();
+        }
+
+        if (proofFlagsLen > 0) {
+            // The xxxPos values are "pointers" to the next value to consume in each array. All accesses are done using
+            // `xxx[xxxPos++]`, which return the current value and increment the pointer, thus mimicking a queue's "pop".
+            bytes32[] memory hashes = new bytes32[](proofFlagsLen);
+            uint256 leafPos = 0;
+            uint256 hashPos = 0;
+            uint256 proofPos = 0;
+            // At each step, we compute the next hash using two values:
+            // - a value from the "main queue". If not all leaves have been consumed, we get the next leaf, otherwise we
+            //   get the next hash.
+            // - depending on the flag, either another value from the "main queue" (merging branches) or an element from the
+            //   `proof` array.
+            for (uint256 i = 0; i < proofFlagsLen; i++) {
+                bytes32 a = leafPos < leavesLen ? leaves[leafPos++] : hashes[hashPos++];
+                bytes32 b = proofFlags[i]
+                    ? (leafPos < leavesLen ? leaves[leafPos++] : hashes[hashPos++])
+                    : proof[proofPos++];
+                hashes[i] = Hashes.commutativeKeccak256(a, b);
+            }
+            if (proofPos != proof.length) {
+                revert MerkleProofInvalidMultiproof();
+            }
+            unchecked {
+                return hashes[proofFlagsLen - 1];
+            }
+        } else if (leavesLen > 0) {
+            return leaves[0];
+        } else {
+            return proof[0];
+        }
+    }
+
+    /**
+     * @dev Returns true if the `leaves` can be simultaneously proven to be a part of a Merkle tree defined by
+     * `root`, according to `proof` and `proofFlags` as described in {processMultiProof}.
+     *
+     * This version handles multiproofs in memory with a custom hashing function.
+     *
+     * CAUTION: Not all Merkle trees admit multiproofs. See {processMultiProof} for details.
+     *
+     * NOTE: Consider the case where `root == proof[0] && leaves.length == 0` as it will return `true`.
+     * The `leaves` must be validated independently. See {processMultiProof}.
+     */
+    function multiProofVerify(
+        bytes32[] memory proof,
+        bool[] memory proofFlags,
+        bytes32 root,
+        bytes32[] memory leaves,
+        function(bytes32, bytes32) view returns (bytes32) hasher
+    ) internal view returns (bool) {
+        return processMultiProof(proof, proofFlags, leaves, hasher) == root;
+    }
+
+    /**
+     * @dev Returns the root of a tree reconstructed from `leaves` and sibling nodes in `proof`. The reconstruction
+     * proceeds by incrementally reconstructing all inner nodes by combining a leaf/inner node with either another
+     * leaf/inner node or a proof sibling node, depending on whether each `proofFlags` item is true or false
+     * respectively.
+     *
+     * This version handles multiproofs in memory with a custom hashing function.
+     *
+     * CAUTION: Not all Merkle trees admit multiproofs. To use multiproofs, it is sufficient to ensure that: 1) the tree
+     * is complete (but not necessarily perfect), 2) the leaves to be proven are in the opposite order they are in the
+     * tree (i.e., as seen from right to left starting at the deepest layer and continuing at the next layer).
+     *
+     * NOTE: The _empty set_ (i.e. the case where `proof.length == 1 && leaves.length == 0`) is considered a no-op,
+     * and therefore a valid multiproof (i.e. it returns `proof[0]`). Consider disallowing this case if you're not
+     * validating the leaves elsewhere.
+     */
+    function processMultiProof(
+        bytes32[] memory proof,
+        bool[] memory proofFlags,
+        bytes32[] memory leaves,
+        function(bytes32, bytes32) view returns (bytes32) hasher
+    ) internal view returns (bytes32 merkleRoot) {
+        // This function rebuilds the root hash by traversing the tree up from the leaves. The root is rebuilt by
+        // consuming and producing values on a queue. The queue starts with the `leaves` array, then goes onto the
+        // `hashes` array. At the end of the process, the last hash in the `hashes` array should contain the root of
+        // the Merkle tree.
+        uint256 leavesLen = leaves.length;
+        uint256 proofFlagsLen = proofFlags.length;
+
+        // Check proof validity.
+        if (leavesLen + proof.length != proofFlagsLen + 1) {
+            revert MerkleProofInvalidMultiproof();
+        }
+
+        if (proofFlagsLen > 0) {
+            // The xxxPos values are "pointers" to the next value to consume in each array. All accesses are done using
+            // `xxx[xxxPos++]`, which return the current value and increment the pointer, thus mimicking a queue's "pop".
+            bytes32[] memory hashes = new bytes32[](proofFlagsLen);
+            uint256 leafPos = 0;
+            uint256 hashPos = 0;
+            uint256 proofPos = 0;
+            // At each step, we compute the next hash using two values:
+            // - a value from the "main queue". If not all leaves have been consumed, we get the next leaf, otherwise we
+            //   get the next hash.
+            // - depending on the flag, either another value from the "main queue" (merging branches) or an element from the
+            //   `proof` array.
+            for (uint256 i = 0; i < proofFlagsLen; i++) {
+                bytes32 a = leafPos < leavesLen ? leaves[leafPos++] : hashes[hashPos++];
+                bytes32 b = proofFlags[i]
+                    ? (leafPos < leavesLen ? leaves[leafPos++] : hashes[hashPos++])
+                    : proof[proofPos++];
+                hashes[i] = hasher(a, b);
+            }
+            if (proofPos != proof.length) {
+                revert MerkleProofInvalidMultiproof();
+            }
+            unchecked {
+                return hashes[proofFlagsLen - 1];
+            }
+        } else if (leavesLen > 0) {
+            return leaves[0];
+        } else {
+            return proof[0];
+        }
+    }
+
+    /**
+     * @dev Returns true if the `leaves` can be simultaneously proven to be a part of a Merkle tree defined by
+     * `root`, according to `proof` and `proofFlags` as described in {processMultiProof}.
+     *
+     * This version handles multiproofs in calldata with the default hashing function.
+     *
+     * CAUTION: Not all Merkle trees admit multiproofs. See {processMultiProof} for details.
+     *
+     * NOTE: Consider the case where `root == proof[0] && leaves.length == 0` as it will return `true`.
+     * The `leaves` must be validated independently. See {processMultiProofCalldata}.
+     */
+    function multiProofVerifyCalldata(
+        bytes32[] calldata proof,
+        bool[] calldata proofFlags,
+        bytes32 root,
+        bytes32[] memory leaves
+    ) internal pure returns (bool) {
+        return processMultiProofCalldata(proof, proofFlags, leaves) == root;
+    }
+
+    /**
+     * @dev Returns the root of a tree reconstructed from `leaves` and sibling nodes in `proof`. The reconstruction
+     * proceeds by incrementally reconstructing all inner nodes by combining a leaf/inner node with either another
+     * leaf/inner node or a proof sibling node, depending on whether each `proofFlags` item is true or false
+     * respectively.
+     *
+     * This version handles multiproofs in calldata with the default hashing function.
+     *
+     * CAUTION: Not all Merkle trees admit multiproofs. To use multiproofs, it is sufficient to ensure that: 1) the tree
+     * is complete (but not necessarily perfect), 2) the leaves to be proven are in the opposite order they are in the
+     * tree (i.e., as seen from right to left starting at the deepest layer and continuing at the next layer).
+     *
+     * NOTE: The _empty set_ (i.e. the case where `proof.length == 1 && leaves.length == 0`) is considered a no-op,
+     * and therefore a valid multiproof (i.e. it returns `proof[0]`). Consider disallowing this case if you're not
+     * validating the leaves elsewhere.
+     */
+    function processMultiProofCalldata(
+        bytes32[] calldata proof,
+        bool[] calldata proofFlags,
+        bytes32[] memory leaves
+    ) internal pure returns (bytes32 merkleRoot) {
+        // This function rebuilds the root hash by traversing the tree up from the leaves. The root is rebuilt by
+        // consuming and producing values on a queue. The queue starts with the `leaves` array, then goes onto the
+        // `hashes` array. At the end of the process, the last hash in the `hashes` array should contain the root of
+        // the Merkle tree.
+        uint256 leavesLen = leaves.length;
+        uint256 proofFlagsLen = proofFlags.length;
+
+        // Check proof validity.
+        if (leavesLen + proof.length != proofFlagsLen + 1) {
+            revert MerkleProofInvalidMultiproof();
+        }
+
+        if (proofFlagsLen > 0) {
+            // The xxxPos values are "pointers" to the next value to consume in each array. All accesses are done using
+            // `xxx[xxxPos++]`, which return the current value and increment the pointer, thus mimicking a queue's "pop".
+            bytes32[] memory hashes = new bytes32[](proofFlagsLen);
+            uint256 leafPos = 0;
+            uint256 hashPos = 0;
+            uint256 proofPos = 0;
+            // At each step, we compute the next hash using two values:
+            // - a value from the "main queue". If not all leaves have been consumed, we get the next leaf, otherwise we
+            //   get the next hash.
+            // - depending on the flag, either another value from the "main queue" (merging branches) or an element from the
+            //   `proof` array.
+            for (uint256 i = 0; i < proofFlagsLen; i++) {
+                bytes32 a = leafPos < leavesLen ? leaves[leafPos++] : hashes[hashPos++];
+                bytes32 b = proofFlags[i]
+                    ? (leafPos < leavesLen ? leaves[leafPos++] : hashes[hashPos++])
+                    : proof[proofPos++];
+                hashes[i] = Hashes.commutativeKeccak256(a, b);
+            }
+            if (proofPos != proof.length) {
+                revert MerkleProofInvalidMultiproof();
+            }
+            unchecked {
+                return hashes[proofFlagsLen - 1];
+            }
+        } else if (leavesLen > 0) {
+            return leaves[0];
+        } else {
+            return proof[0];
+        }
+    }
+
+    /**
+     * @dev Returns true if the `leaves` can be simultaneously proven to be a part of a Merkle tree defined by
+     * `root`, according to `proof` and `proofFlags` as described in {processMultiProof}.
+     *
+     * This version handles multiproofs in calldata with a custom hashing function.
+     *
+     * CAUTION: Not all Merkle trees admit multiproofs. See {processMultiProof} for details.
+     *
+     * NOTE: Consider the case where `root == proof[0] && leaves.length == 0` as it will return `true`.
+     * The `leaves` must be validated independently. See {processMultiProofCalldata}.
+     */
+    function multiProofVerifyCalldata(
+        bytes32[] calldata proof,
+        bool[] calldata proofFlags,
+        bytes32 root,
+        bytes32[] memory leaves,
+        function(bytes32, bytes32) view returns (bytes32) hasher
+    ) internal view returns (bool) {
+        return processMultiProofCalldata(proof, proofFlags, leaves, hasher) == root;
+    }
+
+    /**
+     * @dev Returns the root of a tree reconstructed from `leaves` and sibling nodes in `proof`. The reconstruction
+     * proceeds by incrementally reconstructing all inner nodes by combining a leaf/inner node with either another
+     * leaf/inner node or a proof sibling node, depending on whether each `proofFlags` item is true or false
+     * respectively.
+     *
+     * This version handles multiproofs in calldata with a custom hashing function.
+     *
+     * CAUTION: Not all Merkle trees admit multiproofs. To use multiproofs, it is sufficient to ensure that: 1) the tree
+     * is complete (but not necessarily perfect), 2) the leaves to be proven are in the opposite order they are in the
+     * tree (i.e., as seen from right to left starting at the deepest layer and continuing at the next layer).
+     *
+     * NOTE: The _empty set_ (i.e. the case where `proof.length == 1 && leaves.length == 0`) is considered a no-op,
+     * and therefore a valid multiproof (i.e. it returns `proof[0]`). Consider disallowing this case if you're not
+     * validating the leaves elsewhere.
+     */
+    function processMultiProofCalldata(
+        bytes32[] calldata proof,
+        bool[] calldata proofFlags,
+        bytes32[] memory leaves,
+        function(bytes32, bytes32) view returns (bytes32) hasher
+    ) internal view returns (bytes32 merkleRoot) {
+        // This function rebuilds the root hash by traversing the tree up from the leaves. The root is rebuilt by
+        // consuming and producing values on a queue. The queue starts with the `leaves` array, then goes onto the
+        // `hashes` array. At the end of the process, the last hash in the `hashes` array should contain the root of
+        // the Merkle tree.
+        uint256 leavesLen = leaves.length;
+        uint256 proofFlagsLen = proofFlags.length;
+
+        // Check proof validity.
+        if (leavesLen + proof.length != proofFlagsLen + 1) {
+            revert MerkleProofInvalidMultiproof();
+        }
+
+        if (proofFlagsLen > 0) {
+            // The xxxPos values are "pointers" to the next value to consume in each array. All accesses are done using
+            // `xxx[xxxPos++]`, which return the current value and increment the pointer, thus mimicking a queue's "pop".
+            bytes32[] memory hashes = new bytes32[](proofFlagsLen);
+            uint256 leafPos = 0;
+            uint256 hashPos = 0;
+            uint256 proofPos = 0;
+            // At each step, we compute the next hash using two values:
+            // - a value from the "main queue". If not all leaves have been consumed, we get the next leaf, otherwise we
+            //   get the next hash.
+            // - depending on the flag, either another value from the "main queue" (merging branches) or an element from the
+            //   `proof` array.
+            for (uint256 i = 0; i < proofFlagsLen; i++) {
+                bytes32 a = leafPos < leavesLen ? leaves[leafPos++] : hashes[hashPos++];
+                bytes32 b = proofFlags[i]
+                    ? (leafPos < leavesLen ? leaves[leafPos++] : hashes[hashPos++])
+                    : proof[proofPos++];
+                hashes[i] = hasher(a, b);
+            }
+            if (proofPos != proof.length) {
+                revert MerkleProofInvalidMultiproof();
+            }
+            unchecked {
+                return hashes[proofFlagsLen - 1];
+            }
+        } else if (leavesLen > 0) {
+            return leaves[0];
+        } else {
+            return proof[0];
+        }
     }
 }
 
@@ -4044,6 +4583,176 @@ library P256 {
     }
 }
 
+// src/RollupTrustCourt.sol
+
+interface IERC20Min {
+    function transfer(address to, uint256 amount) external returns (bool);
+    function transferFrom(address from, address to, uint256 amount) external returns (bool);
+}
+
+/// @title RollupTrustCourt — slashing for bront-1 batches that include a rule-breaking payment (change order 11.4)
+/// @notice qledger-v1 (the x/rdk execution model) does not know BRONT's trust rules, so its own fraud proofs cannot
+///         punish a batch that is arithmetically correct but includes a payment BRONT forbids. This court can:
+///         1. a batch submitter registers an ML-DSA-87 key (proof of possession) and posts a bond (fUSD);
+///         2. for every bront-1 batch it signs a commitment: the Merkle root of the PAYs it included, each leaf naming
+///            the payer's and the provider's release at the batch time, plus the batch time and the x/rdk anchor ref;
+///         3. anyone proves (Merkle proof against that signed root) that an included PAY broke a rule the chain can
+///            check: the payer's or the provider's release was recalled (severity 2, stop payments) BEFORE the batch;
+///         4. the submitter's whole bond is slashed: half to the challenger, half to the victim payee (the fleet operator).
+///         Honest limits: the court checks the submitter's own signed statement (which release each machine was on);
+///         that the commitment matches the anchored x/rdk batch is checked off-chain by the watchtower. Revocation has
+///         no on-chain timestamp, so only the recall rule is enforceable here.
+contract RollupTrustCourt is PQAuth {
+    bytes32 public constant REGISTER_SUBMITTER_TYPEHASH = keccak256("RegisterSubmitter(bytes32 submitterKeyHash)");
+    bytes32 public constant COMMIT_BATCH_TYPEHASH = keccak256(
+        "CommitBatch(bytes32 submitterKeyHash,uint256 batchIndex,bytes32 payRoot,uint64 batchTime,bytes32 anchorRef,uint256 nonce,uint256 deadline)"
+    );
+    bytes32 public constant PAY_LEAF_TYPEHASH = keccak256(
+        "PayLeaf(uint256 batchIndex,bytes32 payerId,bytes32 providerId,uint256 payerReleaseId,uint256 providerReleaseId,uint256 amount,uint256 payIndex)"
+    );
+
+    uint8 public constant RULE_PAYER_RECALLED = 1;
+    uint8 public constant RULE_PROVIDER_RECALLED = 2;
+
+    struct Commitment {
+        bytes32 payRoot;
+        uint64 batchTime;
+        bytes32 anchorRef;
+        uint64 committedAt;
+    }
+
+    struct PayLeaf {
+        uint256 batchIndex;
+        bytes32 payerId;
+        bytes32 providerId;
+        uint256 payerReleaseId;
+        uint256 providerReleaseId;
+        uint256 amount;
+        uint256 payIndex;
+    }
+
+    ReleaseRegistry public immutable releases;
+    IERC20Min public immutable bondToken;
+    uint256 public immutable minBond;
+    address public immutable victimPayee;
+
+    mapping(bytes32 => bool) public submitterRegistered; // ML-DSA-87 key hash => registered
+    mapping(bytes32 => uint256) public bond; // submitter key hash => bond
+    mapping(bytes32 => mapping(uint256 => Commitment)) internal _commits; // submitter => batchIndex => commitment
+    mapping(bytes32 => bool) public leafSlashed; // keccak(submitter, leafHash) => slashed
+
+    error AlreadyRegistered();
+    error UnknownSubmitter();
+    error BondTooLow();
+    error AlreadyCommitted();
+    error FutureBatch();
+    error UnknownBatch();
+    error InvalidProof();
+    error RuleNotBroken(uint8 rule);
+    error InvalidRule();
+    error AlreadySlashed();
+    error TransferFailed();
+    error NothingToSlash();
+
+    event SubmitterRegistered(bytes32 indexed submitterKeyHash);
+    event BondPosted(bytes32 indexed submitterKeyHash, address from, uint256 amount, uint256 total);
+    event BatchCommitted(bytes32 indexed submitterKeyHash, uint256 indexed batchIndex, bytes32 payRoot, uint64 batchTime, bytes32 anchorRef);
+    event Slashed(
+        bytes32 indexed submitterKeyHash, uint256 indexed batchIndex, bytes32 leafHash, uint8 rule,
+        address challenger, uint256 toChallenger, uint256 toVictim
+    );
+
+    constructor(ReleaseRegistry releases_, IERC20Min bondToken_, uint256 minBond_, address victimPayee_) {
+        releases = releases_;
+        bondToken = bondToken_;
+        minBond = minBond_;
+        victimPayee = victimPayee_;
+    }
+
+    /// @notice A batch submitter proves possession of its ML-DSA-87 key.
+    function registerSubmitter(bytes calldata pubkey, bytes calldata popSig) external {
+        bytes32 kh = keccak256(pubkey);
+        if (submitterRegistered[kh]) revert AlreadyRegistered();
+        _verifyPQ(pubkey, kh, abi.encode(DOMAIN, block.chainid, address(this), REGISTER_SUBMITTER_TYPEHASH, kh), popSig);
+        submitterRegistered[kh] = true;
+        emit SubmitterRegistered(kh);
+    }
+
+    /// @notice Anyone may top up a registered submitter's bond (bondToken, pulled with transferFrom).
+    function postBond(bytes32 submitterKeyHash, uint256 amount) external {
+        if (!submitterRegistered[submitterKeyHash]) revert UnknownSubmitter();
+        if (!bondToken.transferFrom(msg.sender, address(this), amount)) revert TransferFailed();
+        bond[submitterKeyHash] += amount;
+        emit BondPosted(submitterKeyHash, msg.sender, amount, bond[submitterKeyHash]);
+    }
+
+    /// @notice The submitter's ML-DSA-87-signed statement of which PAYs a bront-1 batch included.
+    function commitBatch(
+        uint256 batchIndex,
+        bytes32 payRoot,
+        uint64 batchTime,
+        bytes32 anchorRef,
+        bytes calldata submitterPubkey,
+        uint256 nonce,
+        uint256 deadline,
+        bytes calldata sig
+    ) external {
+        bytes32 kh = keccak256(submitterPubkey);
+        if (!submitterRegistered[kh]) revert UnknownSubmitter();
+        if (bond[kh] < minBond) revert BondTooLow();
+        if (_commits[kh][batchIndex].committedAt != 0) revert AlreadyCommitted();
+        if (batchTime > block.timestamp) revert FutureBatch();
+        _checkDeadline(deadline);
+        _useNonce(kh, nonce);
+        _verifyPQ(
+            submitterPubkey,
+            kh,
+            abi.encode(DOMAIN, block.chainid, address(this), COMMIT_BATCH_TYPEHASH, kh, batchIndex, payRoot, batchTime, anchorRef, nonce, deadline),
+            sig
+        );
+        _commits[kh][batchIndex] = Commitment(payRoot, batchTime, anchorRef, uint64(block.timestamp));
+        emit BatchCommitted(kh, batchIndex, payRoot, batchTime, anchorRef);
+    }
+
+    function leafHash(PayLeaf calldata l) public pure returns (bytes32) {
+        return keccak256(
+            abi.encode(PAY_LEAF_TYPEHASH, l.batchIndex, l.payerId, l.providerId, l.payerReleaseId, l.providerReleaseId, l.amount, l.payIndex)
+        );
+    }
+
+    /// @notice Prove that a committed batch included a PAY that broke `rule`; slashes the submitter's whole bond.
+    function challenge(bytes32 submitterKeyHash, PayLeaf calldata leaf, bytes32[] calldata proof, uint8 rule) external {
+        Commitment memory c = _commits[submitterKeyHash][leaf.batchIndex];
+        if (c.committedAt == 0) revert UnknownBatch();
+        bytes32 lh = leafHash(leaf);
+        if (!MerkleProof.verifyCalldata(proof, c.payRoot, lh)) revert InvalidProof();
+        bytes32 slot = keccak256(abi.encode(submitterKeyHash, lh));
+        if (leafSlashed[slot]) revert AlreadySlashed();
+
+        uint256 releaseId;
+        if (rule == RULE_PAYER_RECALLED) releaseId = leaf.payerReleaseId;
+        else if (rule == RULE_PROVIDER_RECALLED) releaseId = leaf.providerReleaseId;
+        else revert InvalidRule();
+        if (!releases.isBlockedByRecall(releaseId) || releases.getRelease(releaseId).recalledAt > c.batchTime) {
+            revert RuleNotBroken(rule);
+        }
+
+        leafSlashed[slot] = true;
+        uint256 b = bond[submitterKeyHash];
+        if (b == 0) revert NothingToSlash();
+        bond[submitterKeyHash] = 0;
+        uint256 toChallenger = b / 2;
+        uint256 toVictim = b - toChallenger;
+        if (toChallenger > 0 && !bondToken.transfer(msg.sender, toChallenger)) revert TransferFailed();
+        if (toVictim > 0 && !bondToken.transfer(victimPayee, toVictim)) revert TransferFailed();
+        emit Slashed(submitterKeyHash, leaf.batchIndex, lh, rule, msg.sender, toChallenger, toVictim);
+    }
+
+    function getCommitment(bytes32 submitterKeyHash, uint256 batchIndex) external view returns (Commitment memory) {
+        return _commits[submitterKeyHash][batchIndex];
+    }
+}
+
 // lib/openzeppelin-contracts/utils/Strings.sol
 
 // OpenZeppelin Contracts (last updated v5.6.0) (utils/Strings.sol)
@@ -5399,4 +6108,4 @@ contract MachineWallet is PQAuth {
     }
 }
 
-// src/_All.sol
+// _flat/All.sol

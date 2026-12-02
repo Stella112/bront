@@ -37,7 +37,9 @@ const d = loadDeployment();
 for (const t of d.txs) {
   // a few recorded steps are deliberate on-chain refusals (e.g. the cross-VM atomicity demo): expect a revert there
   const intendedRevert = /->\s*whole tx reverts/i.test(t.step);
-  add({ era: "v3", feature: featureOf(t.step), what: t.step, evmHash: t.hash, expect: intendedRevert ? "reverted" : "success", error: intendedRevert ? "JournalWriteFailed" : undefined, source: "deployments/diana.json" });
+  const named = t.step.match(/->\s*reverts\s+([A-Za-z]+)/); // e.g. trust court refusals: "... -> reverts RuleNotBroken"
+  const feature = /trust court/i.test(t.step) ? "trust-court" : featureOf(t.step);
+  add({ era: feature === "trust-court" ? "v4" : "v3", feature, what: t.step, evmHash: t.hash, expect: intendedRevert || named ? "reverted" : "success", error: intendedRevert ? "JournalWriteFailed" : named?.[1], source: "deployments/diana.json" });
 }
 
 // 2) demo transcripts: walk every JSON result for objects that carry a tx hash and an outcome
@@ -79,7 +81,7 @@ for (const f of readdirSync(evDir).filter((f) => /^fix-.*\.json$/.test(f))) {
 }
 
 // 2b) native-lane claims (spending rules): Cosmos tx hashes, no EVM receipt
-for (const [file, feature] of [["spending-rules.json", "spending-rules"], ["rollup.json", "rollup"]] as const) {
+for (const [file, feature] of [["spending-rules.json", "spending-rules"], ["rollup.json", "rollup"], ["phone-kem.json", "kem-registry"]] as const) {
   const f = repoPath(`evidence/${file}`);
   if (!existsSync(f)) continue;
   for (const c of JSON.parse(readFileSync(f, "utf8")).claims) {

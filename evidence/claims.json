@@ -386,6 +386,145 @@
   },
   {
     "era": "v3",
+    "feature": "release",
+    "what": "Bront Devices: propose Bront Node 2.4.0",
+    "evmHash": "0xe21779a0d1de108b9f430c96f4e4e0cf6dd2255b408b6b1579d2738e45dd4fdd",
+    "expect": "success",
+    "source": "deployments/diana.json"
+  },
+  {
+    "era": "v3",
+    "feature": "release",
+    "what": "Bront Devices: maker approves Bront Node 2.4.0 (ML-DSA-87)",
+    "evmHash": "0xcad864ac0b6a57e91915aef8c4a8e9c4baa264f183519e9a8ecd9994cdaa59f4",
+    "expect": "success",
+    "source": "deployments/diana.json"
+  },
+  {
+    "era": "v3",
+    "feature": "release",
+    "what": "Bront Devices: auditor approves Bront Node 2.4.0 (ML-DSA-87)",
+    "evmHash": "0x09e927ace85e2e17dafb2f4b0274433d1bf4b3adb8aacef7bff3a522ad4ad5d4",
+    "expect": "success",
+    "source": "deployments/diana.json"
+  },
+  {
+    "era": "v3",
+    "feature": "release",
+    "what": "Bront Devices: activate Bront Node 2.4.0 (2-of-3)",
+    "evmHash": "0x6e0f01354c3797720a2edd81bb4405d3a927d3566f7fc88475365195affd9029",
+    "expect": "success",
+    "source": "deployments/diana.json"
+  },
+  {
+    "era": "v3",
+    "feature": "deploy",
+    "what": "deploy RollupTrustCourt (change order 11.4, bond fUSD, min 5)",
+    "evmHash": "0x4bda4a2bde9f42344c820d983f9b6f94eb30a18435b5b9f2c1083b9319d0bc9b",
+    "expect": "success",
+    "source": "deployments/diana.json"
+  },
+  {
+    "era": "v4",
+    "feature": "trust-court",
+    "what": "trust court: bront-1 gateway submitter registers its ML-DSA-87 key (proof of possession)",
+    "evmHash": "0xcbebb9b8eda8983d9fe1a5560b3a40009602ace0f81229e1f7a3ecd9045721f8",
+    "expect": "success",
+    "source": "deployments/diana.json"
+  },
+  {
+    "era": "v4",
+    "feature": "trust-court",
+    "what": "trust court: approve fUSD for bront-1 gateway submitter's bond",
+    "evmHash": "0xf2331252caf079fccb82f72ff12edb1159adba2371b290b309eb8841c41f9bf2",
+    "expect": "success",
+    "source": "deployments/diana.json"
+  },
+  {
+    "era": "v4",
+    "feature": "trust-court",
+    "what": "trust court: bront-1 gateway submitter posts a 5 fUSD bond",
+    "evmHash": "0x7793d74b9ddc8ee8105f1b84d82f04a40dee4a83a7dbe9625dbf967259b5c07d",
+    "expect": "success",
+    "source": "deployments/diana.json"
+  },
+  {
+    "era": "v4",
+    "feature": "trust-court",
+    "what": "trust court: TEST submitter (will commit a deliberately bad batch) registers its ML-DSA-87 key (proof of possession)",
+    "evmHash": "0x0efcc6a3c7629591eb3e2b7b9eff29a893f7ea20705d02b5e63a47524182c594",
+    "expect": "success",
+    "source": "deployments/diana.json"
+  },
+  {
+    "era": "v4",
+    "feature": "trust-court",
+    "what": "trust court: approve fUSD for TEST submitter (will commit a deliberately bad batch)'s bond",
+    "evmHash": "0x4e0ba86971b900e925b8e47fb3375febfcb4c984c59614a857410d9accffba1c",
+    "expect": "success",
+    "source": "deployments/diana.json"
+  },
+  {
+    "era": "v4",
+    "feature": "trust-court",
+    "what": "trust court: TEST submitter (will commit a deliberately bad batch) posts a 5 fUSD bond",
+    "evmHash": "0x5f69d97dc96085e230790aaa731a951c36cebd4654d3d8eabb02ca4e996f195d",
+    "expect": "success",
+    "source": "deployments/diana.json"
+  },
+  {
+    "era": "v4",
+    "feature": "trust-court",
+    "what": "trust court: bront-1 gateway submitter commits batch 1 (PAY root 0x5e945dfd…, ML-DSA-87 signed)",
+    "evmHash": "0xd3f6d2621972f8ae1f3d3adc7ce4eb24eae7ea93bca1cf5dd6b24f6f7a6c0d28",
+    "expect": "success",
+    "source": "deployments/diana.json"
+  },
+  {
+    "era": "v4",
+    "feature": "trust-court",
+    "what": "trust court: challenge a CLEAN payment of real bront-1 batch 1 (payer on release 5, not recalled) -> reverts RuleNotBroken",
+    "evmHash": "0xa7d287ead4b8c6a293f3ab0796399f0ffadc161a272075840db018efad9a6501",
+    "expect": "reverted",
+    "error": "RuleNotBroken",
+    "source": "deployments/diana.json"
+  },
+  {
+    "era": "v4",
+    "feature": "trust-court",
+    "what": "trust court: TEST submitter commits batch 1085150 (PAY root 0x58064a29…, ML-DSA-87 signed)",
+    "evmHash": "0xc13b2dbc37515c561f921ced6cab639b1d6134606cc768f2689a84e5f5243a58",
+    "expect": "success",
+    "source": "deployments/diana.json"
+  },
+  {
+    "era": "v4",
+    "feature": "trust-court",
+    "what": "trust court: anyone proves the TEST batch included a PAY from a machine on recalled release 0 -> bond slashed",
+    "evmHash": "0x6c7ddea307a5b476ac59963602f14599c5f4a1f01e24eeda0a599a515a600e92",
+    "expect": "success",
+    "source": "deployments/diana.json"
+  },
+  {
+    "era": "v4",
+    "feature": "trust-court",
+    "what": "trust court: double slash of the same payment -> reverts AlreadySlashed",
+    "evmHash": "0xb4688279991c7d552947a340061f407c2b3d230471557f73a3063bac8e208dbd",
+    "expect": "reverted",
+    "error": "AlreadySlashed",
+    "source": "deployments/diana.json"
+  },
+  {
+    "era": "v4",
+    "feature": "trust-court",
+    "what": "trust court: the bad payment's proof moved to a different (real) batch -> reverts InvalidProof",
+    "evmHash": "0xc56dcd8b393fffa5923967224d0fd3f590858cd983c3bc7563161db3368b030a",
+    "expect": "reverted",
+    "error": "InvalidProof",
+    "source": "deployments/diana.json"
+  },
+  {
+    "era": "v3",
     "feature": "payment",
     "what": "policy demo, step agent-overspend — agent tries to spend over its per-payment maximum",
     "evmHash": "0xf73bddd0af9b21c858cc8b5514860c0320e840736c591a0dfb602457480fa636",
@@ -1257,6 +1396,50 @@
     "expect": "success",
     "source": "evidence/rollup.json",
     "explorerUrl": "https://explore.qore.network/tx/B36B7F3CF7BC8161D8280BE7365747349E1A91F30F4749FE81458CA26390800B"
+  },
+  {
+    "era": "v4",
+    "feature": "rollup",
+    "what": "machine exit: agent-1 (consumer) posts a signed qledger withdrawal of 0.5 QOR of its unused bront-1 balance to its own QoreChain account (paid once the batch is final)",
+    "evmHash": "",
+    "cosmosHash": "D94DF464E69958C226344CBB5FA2715C79B91BEA4AD13CC1F0B45CCA272E8D0F",
+    "lane": "native",
+    "expect": "success",
+    "source": "evidence/rollup.json",
+    "explorerUrl": "https://explore.qore.network/tx/D94DF464E69958C226344CBB5FA2715C79B91BEA4AD13CC1F0B45CCA272E8D0F"
+  },
+  {
+    "era": "v4",
+    "feature": "kem-registry",
+    "what": "operator funds the phone's native account once (1 test QOR, public /fund-native for maker-approved phones)",
+    "evmHash": "",
+    "cosmosHash": "66E2849FAB548ED5D98A71D905D58365A1B719FBFB7D772D3AE8981ADC4D4EF0",
+    "lane": "native",
+    "expect": "success",
+    "source": "evidence/phone-kem.json",
+    "explorerUrl": "https://explore.qore.network/tx/66E2849FAB548ED5D98A71D905D58365A1B719FBFB7D772D3AE8981ADC4D4EF0"
+  },
+  {
+    "era": "v4",
+    "feature": "kem-registry",
+    "what": "phone's native account registers its ML-DSA key with proof of possession (MsgRegisterPQCKeyV2, from the browser)",
+    "evmHash": "",
+    "cosmosHash": "73615AE7A16DE6EB1EE3CB94ECF564062D3E0B8D4AE67D0C4F58BD71D8CC5B9A",
+    "lane": "native",
+    "expect": "success",
+    "source": "evidence/phone-kem.json",
+    "explorerUrl": "https://explore.qore.network/tx/73615AE7A16DE6EB1EE3CB94ECF564062D3E0B8D4AE67D0C4F58BD71D8CC5B9A"
+  },
+  {
+    "era": "v4",
+    "feature": "kem-registry",
+    "what": "phone's ML-KEM-1024 key into QoreChain's native KEM registry (MsgRegisterKEMKey, hybrid-signed, from the browser)",
+    "evmHash": "",
+    "cosmosHash": "79D82E49E9776A116571D69A50B3FFDE5F075A86A5ECD94EAF107273CA0E0B28",
+    "lane": "native",
+    "expect": "success",
+    "source": "evidence/phone-kem.json",
+    "explorerUrl": "https://explore.qore.network/tx/79D82E49E9776A116571D69A50B3FFDE5F075A86A5ECD94EAF107273CA0E0B28"
   },
   {
     "era": "v2",

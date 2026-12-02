@@ -123,16 +123,21 @@ v1/v2 (earlier contracts, still on-chain):
 
 ## Built and live on testnet
 
-- **6 contracts (v3) on Diana**: recall, trusted providers + escrow, sealed fix channel. Bront Devices role keys registered with ML-DSA-87 proof of possession and locked. fUSD moves for real. See [deployments/diana.json](deployments/diana.json) and [DEPLOYMENTS.md](DEPLOYMENTS.md).
+- **10 BRONT contracts on Diana** (v4 + trust court): registries, attestation, MachineWallet v4, FixChannel v3.1, HardwareKeyRegistry, IncidentFeed, TrustJournal, RollupTrustCourt, plus the labelled weak control wallet. Recall, trusted providers + escrow, sealed fix channel. Bront Devices role keys registered with ML-DSA-87 proof of possession and locked. fUSD moves for real. See [deployments/diana.json](deployments/diana.json) and [DEPLOYMENTS.md](DEPLOYMENTS.md).
 - **Machine-to-machine payments**: real SHA-256 compute jobs between two VPS machines, escrow, signed receipts, reclaim.
 - **Fleet recall and sealed fixes**: ML-KEM-1024 envelopes via **QoreSeal**, machine KEM keys in QoreChain's native KEM key registry (`MsgRegisterKEMKey`), automatic verified install and on-chain acknowledgements.
 - **Public proof** ([/proof](https://bront.38-49-209-149.sslip.io/proof)) and maker page ([/maker](https://bront.38-49-209-149.sslip.io/maker)) built from chain events; a **machine passport** per machine (`/m/<id>`).
 - **Spending categories, per-payment maximum, approved providers, operator override**: an `OverPerTxMax` refusal and a single-use override, both on-chain.
-- **Hardware passkey on the phone** (WebAuthn P-256 + ML-DSA-87 dual signature, verified on-chain; 10 Foundry tests with real P-256 signatures). Live phone test: done by Maris on camera.
+- **Hardware passkey on the phone** (WebAuthn P-256 + ML-DSA-87 dual signature, verified on-chain; 10 Foundry tests with real P-256 signatures). Live phone test on a real device: pending (it is in the video).
 - **Insurer feed**: sealed incident reports on-chain; opened in the browser with the insurer key; an outsider key gets `NOT_A_RECIPIENT`.
 - **Cross-VM trust journal**: journaled revocation (Native receipt written by the TrustJournal contract) and a forced Native failure that reverted the EVM revocation — both on-chain.
 - **Native spending rules as a second cap**: machine funding moves through an x/abstractaccount rule-bound key (fUSD only, ≤ 2 per execution, ≤ 10 per day, two allowed calls); the chain itself refused an over-limit and an off-list call.
-- **bront-1 machine payments rollup** ([ROLLUP.md](ROLLUP.md), [/rollup](https://bront.38-49-209-149.sslip.io/rollup)): created (10,000 QOR stake) and bonded; machines bind their own accounts and sign check-ins and payments; the gateway applies BRONT's trust rules (rejections with reason codes); batches anchored with ML-DSA-87; settlement receipt valid on all checks; a withdrawal paid after the challenge window; an independent watchtower re-executes every batch and signs verdicts; fraud proof on a wrong root decided as the chain does.
+- **Rollup trust court** ([ROLLUP.md](ROLLUP.md#trust-court-change-order-114--live)): submitters bond and sign PAY-root commitments; a deliberately bad TEST batch with a payment from a machine on a recalled release was challenged and its bond **slashed** on Diana; a challenge of a clean real payment, a double slash and a moved proof were refused on-chain.
+- **Emulated TPM on the VPS machines — software, labelled**: each agent has its own swtpm instance; after every on-chain attestation it quotes PCR 16 = its running build, with the attestation tx hash as the quote nonce. `node scripts/dist/tpm-verify.js` checks the quote signature, nonce, PCR and the on-chain attestation (12/12 PASS). It is not a hardware root of trust.
+- **Phone in QoreChain's native KEM registry**: the phone creates its own native account in the browser, registers its ML-DSA key with proof of possession and sends `MsgRegisterKEMKey` (hybrid-signed) — the same steps as the VPS machines.
+- **Connect a wallet and try the attack** (dashboard): connect QoreX (dApp browser) or any EVM wallet; it adds Diana (chain 9800) and sends a forged request from *your* classical key; BRONT refuses it on-chain with `InvalidPQSignature` (or the chain refuses it at admission if your account has no PQ key / EVM window).
+- **Read-only MCP server** ([apps/mcp](apps/mcp/src/server.ts)): a fleet analyst for debugging with any MCP client: fleet overview, machine passport, VPS machine status, proof rows, rollup batches and verdicts, and `explain_tx` (decodes any BRONT revert from the chain). No keys, no write tools.
+- **bront-1 machine payments rollup** ([ROLLUP.md](ROLLUP.md), [/rollup](https://bront.38-49-209-149.sslip.io/rollup)): created (10,000 QOR stake) and bonded; machines bind their own accounts and sign check-ins and payments; the gateway applies BRONT's trust rules (rejections with reason codes); batches anchored with ML-DSA-87; settlement receipt valid on all checks; a withdrawal paid after the challenge window; a provider withdrawal of earnings and a machine exit of unused balance; an independent watchtower re-executes every batch and signs verdicts; fraud proof on a wrong root decided as the chain does.
 - **Real ML-DSA-87** (FIPS 204; 2,592-byte keys, 4,627-byte signatures) verified on-chain by `pqcVerify` in every sensitive action, about 110k gas per verification inside a contract.
 - **Two VPS machine agents** running unattended under systemd: real software attestation of their own build, scheduled payments, local verification of their release approvals.
 - **A phone page** where any phone becomes a machine (in-browser ML-DSA-87).
@@ -143,12 +148,13 @@ v1/v2 (earlier contracts, still on-chain):
 
 ## Future integration (not built — labelled honestly)
 
-- **Rollup trust court** (change order 11.4): slashing a submitter for an included rule-breaking payment. Today the watchtower flags such a payment in its signed verdict; it does not slash.
-- **Hardware root of trust for the VPS machines** (TPM / secure element measured boot) instead of software self-hashing. See [LIMITS.md](LIMITS.md).
+- **Hardware root of trust for the VPS machines** (a real TPM / secure element with measured boot and a manufacturer certificate). Today: software self-hashing plus an *emulated* TPM. See [LIMITS.md](LIMITS.md).
 - **Role keys held by three people / HSMs** instead of one person (today: Maris holds all three Bront Devices key files).
 - **QoreX signing EVM transactions directly**, removing the relayer.
 - **Machine names via the Handles kit**: spiked — `@qorechain/handles` 0.1.0 resolves handles but cannot register them for machines (OPEN_QUESTIONS); not built.
-- **The phone in the native KEM registry** (today it binds its KEM key on-chain only); maker key rotation; bug-bounty escrow; a per-release on-chain CBOM.
+- **A spending-rule cap on the relayer's gas**: QoreChain's spending rules cap outflow (value and tokens) of a linked key, not gas, so BRONT caps the relayer's machine funding with them instead.
+- **Trust-court rules beyond recall** (revocation has no on-chain timestamp today); the gateway committing every batch automatically.
+- Maker key rotation; bug-bounty escrow; a per-release on-chain CBOM.
 - Mainnet once QoreChain activates the PQ precompiles there (testnet only today).
 
 ## Addresses (Diana testnet, v4 — current)
@@ -163,6 +169,7 @@ v1/v2 (earlier contracts, still on-chain):
 | HardwareKeyRegistry (v4) | `0x88E13d444274273F89B8faA749CBc01b86f38658` |
 | IncidentFeed (v4) | `0xAc69B213e9E948509DDA70F71a9be7AAf09D2881` |
 | TrustJournal (v4, cross-VM) | `0x14BD04FE313a17a237d72b09FD808e26f9478d5D` → Native journal `qor1xjayq5ev55tkzpml9klxwyshr7gdrha0nurha9jhm0f0gdckksgs3gltw8` |
+| RollupTrustCourt (bront-1 trust court) | `0xA8b52D788fCc22E23fd6b37a2B0048259dC5437C` |
 | bront-1 rollup | rollup id `bront-1`, operator `qor10gtmklrulmm6l06gwt7fq4d4r0pve5a4a7ut0e`, watchtower `qor14wj2nevs466hck60uwwjs8agpkza5ryszw5qka` |
 | ClassicalMachineWallet (deliberately weak control) | `0x6eA20E44887EFeF263fC7806a1D422a44c00F368` |
 | fUSD (fest token) | `0x97143B771D34ddb9130b807b135Ae675A5a963CA` |
@@ -177,11 +184,15 @@ Requirements: Node 20+, pnpm 10, Foundry.
 
 ```bash
 pnpm install && pnpm build
-cd contracts && forge test                         # 61 tests (unit, fuzz, end-to-end, encoding parity)
+cd contracts && forge test                         # 161 tests (unit, fuzz, end-to-end, encoding parity, trust court)
 BRONT_LIVE=1 forge test --match-path "test/live/*" # live checks against Diana's real precompile
 cd .. && pnpm judge                                # every claim vs the live chain
 pnpm demo                                          # trigger every refusal demo on the live deployment
+node scripts/dist/tpm-verify.js                    # verify both VPS machines' emulated-TPM quotes
+node scripts/dist/court-demo.js                    # trust court: commit, refused + successful challenges
 ```
+
+**Read-only MCP fleet analyst** (any MCP client, e.g. Claude Code): `claude mcp add bront -- node apps/mcp/dist/server.js`. Tools: `fleet_overview`, `machine_passport`, `agent_status`, `proof_rows`, `rollup_status`, `explain_tx`.
 
 To run your own deployment, use a **new demo mnemonic, never a personal wallet**:
 1. `cp .env.example .env` and set `RELAYER_MNEMONIC`.

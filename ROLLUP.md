@@ -69,7 +69,7 @@ A rejected PAY is never posted. It's listed in the batch record with its code; t
 | R1 | Workshop 4 pattern, `@qorechain/rdk` 0.9.0 installed; live parameters read |
 | R2 | `bront-1` created and the submitter bonded (tx hashes above) |
 | R3 | Deposit, a PAY, a CHECKIN record (no balance change), a withdrawal, batch 0 anchored with ML-DSA-87. `verifySettlementReceipt`: **valid on all 6 checks** (rollupLayerBinding, batchStateRoot, anchorOnChain, creatorAuthority, pqcSignature, chainBinding); the same receipt with one hex digit changed: **not valid** |
-| R4 | Withdrawal #0 paid on QoreChain after the challenge window, with a Merkle proof against the batch's withdrawals root (`23EDE0F42B4D683E…`). The provider (agent-2) also withdrew its rollup earnings (posted `B36B7F3C…`; paid once that batch is final). |
+| R4 | Withdrawal #0 paid on QoreChain after the challenge window, with a Merkle proof against the batch's withdrawals root (`23EDE0F42B4D683E…`). The provider (agent-2) withdrew its rollup earnings (posted `B36B7F3C…`), and the consumer (agent-1) **exited part of its unused balance** (0.5 QOR, posted `D94DF464…`, agent `POST /demo/rollup-exit`); each is paid on QoreChain once its batch is final. |
 | R5 | Fraud proof on a deliberately wrong root, decided **locally** exactly as the chain decides it (`checkQledgerFraud`), against the real batch 1 rebuilt from chain data. Real root: no fraud. One bit changed: fraud ([evidence](evidence/rollup-r5-fraud-proof.json)). Done locally on purpose: an on-chain challenge of our own batch would burn half of the 1,000 QOR bond. The watchtower files the same proof on-chain (`challengeBatch`) whenever a root is wrong. |
 | Running | Both VPS machines bound their accounts and check in every cycle; agent-1 pays agent-2 three times per cycle. Batch 1: 8 entries, anchored; watchtower verdict: root OK, 2 BINDs and 2 CHECKINs verified, all 3 PAYs pass the trust rules, signed ML-DSA-87. Batch 0's spike PAY was posted without a BIND, so the watchtower flags it `NOT_BOUND`, as it should. A PAY from an unbound account claiming to be agent-1 was **rejected** by the gateway (`NOT_BOUND`). |
 
@@ -85,11 +85,29 @@ Tests: `apps/rollup/test/rollup.test.ts`:
 - **The gateway can refuse to post, not unpost.** With based sequencing, every validly signed transaction that reaches the inbox executes.
   - The trust rules are enforced by the gateway *before* posting.
   - A machine that posts directly bypasses the gateway; the watchtower then flags that payment in its signed verdict.
-  - qledger-v1 itself doesn't know BRONT's rules, so a flagged payment is evidence, not a reversal. The trust court (change order 11.4: slash the submitter for an included rule-breaking payment) is **not built**.
+  - qledger-v1 itself doesn't know BRONT's rules, so a flagged payment is not reversed; instead the submitter can be **slashed** in the trust court (below).
 - **"Wrongly rejected" is a best-effort check.** The watchtower re-checks the gateway's rejections only where it has the context (not nonces, caps or check-in timing).
 - **Rollup accounts use ML-DSA-44** (the qledger-v1 account scheme); the BRONT records and the batch anchors use ML-DSA-87.
 - **The operator pays the inbox fees.** It posts on behalf of the machines (about 0.05–0.1 QOR per post).
 - **Pending, not yet claimed:** the provider withdrawal is paid only after its batch's window closes.
+
+## Trust court (change order 11.4) — live
+
+`RollupTrustCourt` ([contracts/src/RollupTrustCourt.sol](contracts/src/RollupTrustCourt.sol), `0xA8b52D788fCc22E23fd6b37a2B0048259dC5437C`) makes BRONT's trust rules enforceable on the rollup, which qledger-v1's own fraud proofs cannot do (they only check arithmetic):
+
+1. A batch submitter registers an ML-DSA-87 key (proof of possession) and posts a bond (fUSD, minimum 5).
+2. For a bront-1 batch it signs a commitment: the Merkle root of the PAYs it included. Each leaf names payer, provider, amount, position and **the release each machine was on** (read from `Attestation.lastReleaseId` at the PAY's height), plus the batch time and the x/rdk anchor tx.
+3. Anyone proves (Merkle proof) that an included PAY came from — or paid — a machine whose release was **recalled (severity 2) before the batch**. The submitter's whole bond is slashed: half to the challenger, half to the victim payee (the fleet operator's payout address).
+
+Proven on Diana ([evidence/court-demo.json](evidence/court-demo.json), 11/11 steps as expected):
+- the bront-1 gateway submitter and a **TEST** submitter registered and bonded;
+- the gateway submitter committed real bront-1 batch 1; a challenge against one of its clean payments reverted `RuleNotBroken(1)`;
+- the TEST submitter committed a **deliberately bad test batch** (index 1,085,150 — a signed commitment only, *not* an x/rdk batch) that includes a PAY by agent-1 naming recalled release 0; the challenge **slashed** its 5 fUSD bond (2.5 to the challenger, 2.5 to the victim payee);
+- slashing the same payment again reverted `AlreadySlashed`; the proof moved to another batch reverted `InvalidProof`.
+
+Tests: `contracts/test/RollupTrustCourt.t.sol` (10): valid challenge slashes (payer and provider rule); invalid challenge reverts; a recall after the batch is not a break; double slash reverts; a second bad leaf after the slash has nothing to slash; a proof for the wrong batch reverts; commitment signature, bond, future-time and duplicate checks; registration needs proof of possession.
+
+Limits: the court checks the submitter's own signed statement of which release each machine was on — the watchtower checks off-chain that a commitment matches the anchored x/rdk batch. Revocation has no on-chain timestamp, so only the recall rule is enforceable. In the demo the challenger and the victim payee are both BRONT demo accounts (the relayer). The gateway submitter commits batches when the court script runs, not on every batch.
 
 ## Credits
 
