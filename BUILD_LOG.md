@@ -370,3 +370,15 @@ Helpers: spikes/chain.mjs (EthNativeSigner + cosmjs StargateClient 0.39.0 as bro
 - **CI:** the passkey test runs offline; the live verifier tests run on every push (continue-on-error, because they depend on the public testnet).
 - **Checks:** `pnpm judge` **271/271 PASS** (252 claims, including the watchtower key registration). `pnpm -C packages/verify test`: 27 tests (evm, native, passkey and rollup). The first run gave 26/27: batch 0's NOT_BOUND line, which is real; the test now asserts exactly that one flagged payment, and rollup is 9/9 on the rerun. `pnpm -C apps/web build` is clean. Preview: /verify verifies the native anchor 4D80E7DD… (hybrid v2) and confirms the v2 refusal AttestationStale. Deployed to the VPS (`deploy.sh --web --no-agent-restart`, all services active).
 - **Real vs simulated:** all checks are against live Diana. Sealed envelopes stay opaque to non-recipients, by design.
+
+## 2 Dec 2026 — Demo video (2:42), rendered from code
+- **Voice:** `en-US-AndrewMultilingualNeural` via edge-tts (`video/tts.py`), 12 narrated scenes (`video/narration.json`), word timings drive the animation and the captions.
+- **Real footage:**
+  - `video/capture.mjs` screenshots QoreChain's own explorer (explore.qore.network, testnet) for 22 cited transactions, with the Events panel open. All 11 refusals show `ethereumTxFailed: execution reverted`; none of the successes do. The bront-1 anchor shows "quantum-safe · verified on-chain · ML-DSA-87".
+  - It also captures the live app pages: dashboard, verify, insurer, phone page and others.
+- **Honesty note, also in docs/VIDEO_SCRIPT.md:** the explorer lists a refused EVM call with Cosmos status `success` plus the `ethereumTxFailed` event. The video highlights that event, and the named reason comes from BRONT's in-browser decoder.
+- **Motion graphics:** `video/stage.html`, a seekable 1920×1080 composition, rendered at 30 fps with headless Chrome (`video/render.mjs`) and encoded with x264 at CRF 18.
+- **Audio:** `video/mix.py` lays the voice at each scene start over a synthesized pad that ducks under the voice, plus whooshes on cuts, loudness-normalized to -15 LUFS.
+- **Order of scenes:** problem → BRONT → trust gate → Q-Day test (weak wallet drained vs BRONT refused; drill 8 routes, 0 worked) → live machines (in the first 60 s); then 2-of-3 releases and refusals, unapproved build, recall, sealed fix, two-sided trust, the bront-1 rollup (watchtower, trust court, cross-VM journal, phone passkey, insurer), judge 271/271 and in-browser verify, close.
+- **Labels on screen:** Bront Devices is a demo manufacturer; the weak wallet is a deliberate control; the insurer is a demo; the VPS TPM is emulated; testnet only.
+- **Output:** `video/out/bront-demo.mp4` (git-ignored, about 38 MB, 1080p30, AAC).

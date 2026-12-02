@@ -1,0 +1,8 @@
+node_modules/
+out/
+audio/
+shots/
+data.js
+judge-output.txt
+recap.log
+probe.mjs

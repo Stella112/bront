@@ -1,0 +1,50 @@
+[
+ {
+  "id": "hook",
+  "text": "Every robot, charger and server that pays for things runs on keys a quantum computer will forge."
+ },
+ {
+  "id": "brand",
+  "text": "This is BRONT. Trust, built into every machine."
+ },
+ {
+  "id": "gate",
+  "text": "On QoreChain, a machine can spend money only while it proves, with post-quantum ML-DSA-87 signatures checked on-chain: a maker credential, a fresh attestation of the exact software it runs, an approved release, a valid spending policy, and no revocation or recall."
+ },
+ {
+  "id": "wow",
+  "text": "Here is why that matters. We stole a machine's classical key. Against a normal wallet, it drains everything. Against BRONT, the same key gets nothing. The chain refuses it. In a full Q-Day drill, eight attack routes were tried. Zero worked."
+ },
+ {
+  "id": "live",
+  "text": "And it is live. Two real machines run around the clock, attesting their own build and paying each other for compute. The money waits in escrow until the provider signs a post-quantum receipt."
+ },
+ {
+  "id": "release",
+  "text": "Software ships only with two of three post-quantum approvals, from the maker, the auditor and the operator. A classical key alone gets no quorum. An old version is refused as a rollback. A replayed attestation is refused too."
+ },
+ {
+  "id": "recall",
+  "text": "Ship a build nobody approved, and it cannot attest. Find a bug in a live release, and two roles recall it. Every machine running it stops paying at once, even with a fresh health check."
+ },
+ {
+  "id": "fix",
+  "text": "Then the fix ships, sealed with ML-KEM-1024 to trusted machines only. They open it, check it, install it, re-attest, and start paying again on their own. A revoked phone cannot even decrypt it."
+ },
+ {
+  "id": "twoside",
+  "text": "Trust runs both ways. A revoked provider cannot be paid, a silent provider's escrow is reclaimed, and every machine stays inside its daily cap."
+ },
+ {
+  "id": "scale",
+  "text": "For volume, bront-1, a rollup on QoreChain, settles machine payments in batches signed with ML-DSA-87. A watchtower re-executes every batch, and a trust court slashed a cheating submitter's bond. Recalls are journaled on the native lane in the same transaction, phones add a hardware passkey, and insurers receive sealed incident reports."
+ },
+ {
+  "id": "proof",
+  "text": "Every claim is a transaction. pnpm judge re-checks all two hundred seventy-one against the live chain. All pass. Or trust nobody: your own browser re-verifies every post-quantum signature straight from QoreChain."
+ },
+ {
+  "id": "close",
+  "text": "BRONT. Machines that prove they deserve to be paid. Live on QoreChain testnet."
+ }
+]

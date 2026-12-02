@@ -1,0 +1,441 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<title>BRONT demo stage</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;600;700&display=block" rel="stylesheet">
+<style>
+:root{--cream:#f8f0e3;--sand:#ece3d5;--sand2:#e4d9c7;--ink:#180102;--orange:#f16b46;--ok:#2f8f5b;--bad:#c8412b;--mustard:#e1b04b;--teal:#3aa68a;--blue:#6aa3c2;--pink:#e3a6d4;--muted:#7b6b60;--panel:#fffaf2}
+*{box-sizing:border-box}
+html,body{margin:0;width:1920px;height:1080px;overflow:hidden;background:var(--cream);font-family:Figtree,system-ui,sans-serif;color:var(--ink)}
+.mono{font-family:"JetBrains Mono",ui-monospace,monospace}
+#stage{position:relative;width:1920px;height:1080px;overflow:hidden}
+.scene{position:absolute;inset:0;opacity:0;will-change:opacity,transform}
+.abs{position:absolute}
+.h1{font-weight:800;font-size:76px;letter-spacing:-2px;line-height:1.02}
+.h2{font-weight:800;font-size:54px;letter-spacing:-1.2px;line-height:1.05}
+.h3{font-weight:700;font-size:34px;letter-spacing:-.4px}
+.sub{font-size:24px;color:var(--muted);font-weight:500}
+.pill{display:inline-flex;align-items:center;gap:10px;border-radius:999px;padding:8px 18px;font-weight:700;font-size:22px}
+.pill.bad{background:var(--bad);color:#fff}.pill.ok{background:var(--ok);color:#fff}.pill.ink{background:var(--ink);color:var(--cream)}.pill.or{background:var(--orange);color:#fff}.pill.soft{background:var(--sand);color:var(--ink)}
+.card{background:var(--panel);border-radius:26px;box-shadow:0 30px 80px rgba(60,20,0,.18),0 2px 0 rgba(0,0,0,.04)}
+/* browser frame */
+.bframe{position:absolute;background:#fff;border-radius:18px;overflow:hidden;box-shadow:0 40px 90px rgba(40,10,0,.28),0 0 0 1px rgba(0,0,0,.06)}
+.bbar{height:46px;background:#f3f1ee;display:flex;align-items:center;gap:8px;padding:0 16px;border-bottom:1px solid #e5e1dc}
+.dot{width:12px;height:12px;border-radius:50%}
+.url{margin-left:12px;flex:1;height:30px;border-radius:8px;background:#fff;border:1px solid #e2ddd6;display:flex;align-items:center;padding:0 12px;font-family:"JetBrains Mono",monospace;font-size:14px;color:#4a4440;white-space:nowrap;overflow:hidden}
+.url b{color:#1a7f4f;font-weight:600}
+.vp{position:relative;overflow:hidden;background:#f8fafc}
+.vp img{position:absolute;left:0;top:0;transform-origin:0 0}
+.hl{position:absolute;border:4px solid var(--bad);border-radius:10px;box-shadow:0 0 0 9999px rgba(20,6,2,.0),0 0 30px rgba(200,65,43,.55);transform-origin:left center}
+.hl.ok{border-color:var(--ok);box-shadow:0 0 30px rgba(47,143,91,.55)}
+.tag{position:absolute;left:64px;top:50px;display:flex;align-items:center;gap:14px;font-weight:700;font-size:22px;letter-spacing:.3px;z-index:50}
+.tag .n{font-family:"JetBrains Mono";font-size:18px;color:var(--orange)}
+.cap{position:absolute;left:50%;bottom:44px;transform:translateX(-50%);max-width:1500px;text-align:center;font-size:30px;font-weight:600;line-height:1.3;color:#fff;background:rgba(24,1,2,.78);padding:12px 26px;border-radius:16px;z-index:60;backdrop-filter:blur(6px)}
+.cap .w{opacity:.55}.cap .w.on{opacity:1}
+.check{display:flex;align-items:center;gap:18px;padding:16px 22px;border-radius:18px;background:var(--sand);font-size:27px;font-weight:700;margin-bottom:14px;transition:none}
+.check .b{width:40px;height:40px;border-radius:50%;border:3px solid #c9bba6;display:grid;place-items:center;color:#fff;font-size:24px;flex:none}
+.tile{position:absolute;width:300px;height:250px;border-radius:28px;background:var(--panel);box-shadow:0 20px 50px rgba(60,20,0,.15);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px}
+.tile .nm{font-weight:800;font-size:28px}.tile .st{font-weight:700;font-size:20px;border-radius:999px;padding:5px 14px}
+.term{position:absolute;background:#12090a;border-radius:20px;color:#e9e1d6;font-family:"JetBrains Mono";font-size:17px;line-height:1.55;overflow:hidden;box-shadow:0 40px 90px rgba(0,0,0,.35)}
+.term .p{color:var(--orange)}.term .pass{color:#5ed39a;font-weight:700}
+.lbl{position:absolute;font-weight:700;font-size:22px;color:var(--ink)}
+.chip{position:absolute;display:flex;align-items:center;gap:10px;border-radius:14px;padding:10px 18px;font-weight:700;font-size:24px;box-shadow:0 14px 34px rgba(0,0,0,.18);white-space:nowrap}
+.chip small{font-weight:500;font-size:18px;opacity:.85}
+.grain{position:absolute;inset:0;pointer-events:none;z-index:70;opacity:.05;background-image:radial-gradient(rgba(0,0,0,.6) 1px,transparent 1px);background-size:3px 3px}
+</style></head>
+<body>
+<div id="stage"><div class="grain"></div></div>
+<script src="data.js"></script>
+<script>
+// ---------- helpers
+const $ = (tag, css = "", html = "", parent) => { const e = document.createElement(tag); if (css) e.style.cssText = css; if (html) e.innerHTML = html; if (parent) parent.appendChild(e); return e; };
+const cl = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
+const pr = (t, a, b) => cl((t - a) / (b - a));
+const eo = (x) => 1 - Math.pow(1 - x, 3);
+const eio = (x) => x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+const back = (x) => { const c1 = 1.70158, c3 = c1 + 1; return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2); };
+const lerp = (a, b, x) => a + (b - a) * x;
+const C = { cream: "#f8f0e3", ink: "#180102", orange: "#f16b46", ok: "#2f8f5b", bad: "#c8412b", sand: "#ece3d5", muted: "#7b6b60" };
+const stage = document.getElementById("stage");
+const shortH = (h) => h.slice(0, 10) + "…" + h.slice(-8);
+
+// ---------- timeline from the voiceover
+const LEAD = 0.7, GAP = 0.55, TAIL = 2.6;
+const VO = window.VO; let acc = LEAD;
+const T = {}; // id -> {start, dur, slot, words}
+VO.forEach((v, i) => { const slot = v.dur + GAP + (i === VO.length - 1 ? TAIL : 0); T[v.id] = { start: acc, dur: v.dur, slot, words: v.words, text: v.text }; acc += slot; });
+window.TOTAL = acc;
+window.AUDIO_STARTS = VO.map((v) => ({ id: v.id, start: T[v.id].start }));
+// local time of the n-th word that starts with `w` in scene `id`
+function wt(id, w, n = 0) { const ws = T[id].words.filter((x) => x.w.toLowerCase().replace(/[^a-z0-9-]/g, "").startsWith(w.toLowerCase())); return ws[n] ? ws[n].t : (console.warn("no word", id, w, n), 0); }
+
+// ---------- icons (own shapes)
+const ICON = {
+  robot: `<svg viewBox="0 0 64 64" width="96" height="96"><rect x="14" y="18" width="36" height="30" rx="8" fill="${C.ink}"/><circle cx="25" cy="32" r="4" fill="${C.cream}"/><circle cx="39" cy="32" r="4" fill="${C.cream}"/><rect x="26" y="40" width="12" height="3" rx="1.5" fill="${C.orange}"/><rect x="30" y="8" width="4" height="10" fill="${C.ink}"/><circle cx="32" cy="7" r="4" fill="${C.orange}"/><rect x="18" y="50" width="8" height="8" rx="2" fill="${C.ink}"/><rect x="38" y="50" width="8" height="8" rx="2" fill="${C.ink}"/></svg>`,
+  charger: `<svg viewBox="0 0 64 64" width="96" height="96"><rect x="16" y="8" width="26" height="50" rx="6" fill="${C.ink}"/><rect x="21" y="14" width="16" height="12" rx="3" fill="${C.cream}"/><path d="M30 32l-5 9h5l-2 8 7-11h-5l3-6z" fill="${C.orange}"/><path d="M42 24h6a4 4 0 0 1 4 4v14a3 3 0 0 0 6 0V30" stroke="${C.ink}" stroke-width="3" fill="none"/></svg>`,
+  server: `<svg viewBox="0 0 64 64" width="96" height="96"><rect x="12" y="10" width="40" height="13" rx="4" fill="${C.ink}"/><rect x="12" y="26" width="40" height="13" rx="4" fill="${C.ink}"/><rect x="12" y="42" width="40" height="13" rx="4" fill="${C.ink}"/><circle cx="20" cy="16.5" r="2.5" fill="${C.orange}"/><circle cx="20" cy="32.5" r="2.5" fill="#5ed39a"/><circle cx="20" cy="48.5" r="2.5" fill="#5ed39a"/><rect x="28" y="15" width="18" height="3" rx="1.5" fill="${C.cream}"/><rect x="28" y="31" width="18" height="3" rx="1.5" fill="${C.cream}"/><rect x="28" y="47" width="18" height="3" rx="1.5" fill="${C.cream}"/></svg>`,
+  phone: `<svg viewBox="0 0 64 64" width="96" height="96"><rect x="18" y="6" width="28" height="52" rx="7" fill="${C.ink}"/><rect x="22" y="12" width="20" height="36" rx="3" fill="${C.cream}"/><circle cx="32" cy="53" r="2.5" fill="${C.orange}"/></svg>`,
+  key: (c) => `<svg viewBox="0 0 64 32" width="78" height="39"><circle cx="14" cy="16" r="11" fill="none" stroke="${c}" stroke-width="5"/><path d="M25 16h34M48 16v9M56 16v7" stroke="${c}" stroke-width="5" stroke-linecap="round"/></svg>`,
+  env: `<svg viewBox="0 0 120 90" width="240" height="180"><rect x="4" y="10" width="112" height="74" rx="12" fill="${C.ink}"/><path d="M8 16l52 38 52-38" stroke="${C.orange}" stroke-width="6" fill="none"/><rect x="44" y="40" width="32" height="28" rx="6" fill="${C.orange}"/><path d="M50 40v-7a10 10 0 0 1 20 0v7" stroke="${C.orange}" stroke-width="5" fill="none"/><circle cx="60" cy="53" r="4" fill="${C.ink}"/></svg>`,
+  shield: (c) => `<svg viewBox="0 0 64 64" width="64" height="64"><path d="M32 4l24 9v17c0 15-10 25-24 30C18 55 8 45 8 30V13z" fill="${c}"/><path d="M21 32l8 8 15-16" stroke="#fff" stroke-width="6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+  logo: (s = 120) => `<svg width="${s}" height="${s}" viewBox="0 0 40 40"><rect width="40" height="40" rx="10" fill="${C.orange}"/><path d="M10 32V19a10 10 0 0 1 20 0v13h-6V19a4 4 0 1 0-8 0v13Z" fill="${C.cream}"/></svg>`,
+};
+
+// ---------- components
+const SH = window.SHOTS;
+/** QoreChain explorer card: a real screenshot, cropped to a region, in a browser frame with the tx URL. */
+function exCard(parent, id, mode, { x, y, w, title, chip, chipKind = "bad", chipSub = "" } = {}) {
+  const s = SH["tx-" + id], b = s.boxes;
+  let y0, y1, hl = null, hlKind = "bad";
+  if (mode === "events") { y0 = b.evmhash.y - 74; y1 = (s.failedText ? b.failed.y : b.recipient.y) + 44; if (s.failedText) hl = b.failed; else { hl = b.evmhash; hlKind = "ok"; } }
+  else if (mode === "top") { y0 = b.hash.y - 34; y1 = b.hash.y + 214; hl = b.status; hlKind = "ok"; }
+  else if (mode === "sigsec") { y0 = b.sigsec.y - 22; y1 = b.sigsec.y + 196; hl = b.sigsec; hlKind = "ok"; }
+  const X0 = 112, X1 = 1328, k = w / (X1 - X0), h = (y1 - y0) * k;
+  const f = $("div", `left:${x}px;top:${y}px;width:${w}px`, "", parent); f.className = "bframe";
+  f.innerHTML = `<div class="bbar"><span class="dot" style="background:#ff6058"></span><span class="dot" style="background:#ffbd2e"></span><span class="dot" style="background:#28c940"></span><div class="url">explore.qore.network/tx/<b>${s.cosmos}</b>?network=testnet</div></div>`;
+  const vp = $("div", `height:${h}px`, "", f); vp.className = "vp";
+  const img = $("img", `width:${1440 * k}px;transform:translate(${-X0 * k}px,${-y0 * k}px)`, "", vp); img.src = "shots/" + s.file;
+  let hlEl = null;
+  if (hl) {
+    const hx = mode === "events" ? 128 : hl.x - 12, hw = mode === "events" ? 1184 : (mode === "top" ? 1196 : 1196);
+    hlEl = $("div", `left:${(hx - X0) * k}px;top:${(hl.y - y0 - 7) * k}px;width:${hw * k}px;height:${(hl.h + 14) * k}px`, "", vp); hlEl.className = "hl" + (hlKind === "ok" ? " ok" : "");
+    if (mode === "top") { hlEl.style.left = `${(hl.x - 12 - X0) * k}px`; }
+  }
+  if (title) { const t = $("div", `position:absolute;left:0;top:-58px;font-weight:800;font-size:28px;white-space:nowrap`, title, f.parentNode); f._title = t; t.style.left = x + "px"; t.style.top = (y - 52) + "px"; }
+  let ch = null;
+  if (chip) { ch = $("div", `right:${-14}px;bottom:${-26}px;background:${chipKind === "bad" ? C.bad : chipKind === "ok" ? C.ok : C.ink};color:#fff`, chip + (chipSub ? ` <small>${chipSub}</small>` : ""), f); ch.className = "chip"; f.style.overflow = "visible"; vp.style.borderRadius = "0 0 18px 18px"; }
+  const evmLine = s.evm ? $("div", `position:absolute;left:${x}px;top:${y + 46 + h + 14}px;font-family:'JetBrains Mono';font-size:16px;color:${C.muted};white-space:nowrap`, `EVM tx ${s.evm}`, parent) : null;
+  return {
+    el: f, h: h + 46,
+    set(lt) { // lt = local time since card appears
+      const a = eo(pr(lt, 0, .55));
+      f.style.opacity = a; f.style.transform = `translateY(${(1 - a) * 46}px) scale(${.965 + .035 * a})`;
+      if (f._title) { f._title.style.opacity = a; }
+      if (evmLine) evmLine.style.opacity = eo(pr(lt, .5, 1));
+      if (hlEl) { const p = eo(pr(lt, .7, 1.25)); hlEl.style.opacity = p > 0 ? 1 : 0; hlEl.style.transform = `scaleX(${p})`; }
+      if (ch) { const p = back(pr(lt, 1.05, 1.5)); ch.style.opacity = pr(lt, 1.05, 1.2); ch.style.transform = `scale(${.6 + .4 * p})`; }
+    },
+    hide(v) { f.style.opacity = v; if (f._title) f._title.style.opacity = v; if (evmLine) evmLine.style.opacity = v; },
+  };
+}
+/** live BRONT app page in a browser frame with a camera path [{t, y, z}] (y in page CSS px, z zoom) */
+function pageShot(parent, id, url, { x, y, w, h, path }) {
+  const s = SH["page-" + id];
+  const f = $("div", `left:${x}px;top:${y}px;width:${w}px`, "", parent); f.className = "bframe";
+  f.innerHTML = `<div class="bbar"><span class="dot" style="background:#ff6058"></span><span class="dot" style="background:#ffbd2e"></span><span class="dot" style="background:#28c940"></span><div class="url">${url}</div></div>`;
+  const vp = $("div", `height:${h}px`, "", f); vp.className = "vp"; vp.style.background = C.cream;
+  const img = $("img", `width:${s.w}px`, "", vp); img.src = "shots/" + s.file;
+  return {
+    el: f, vp,
+    set(lt) {
+      const a = eo(pr(lt, 0, .6)); f.style.opacity = a; f.style.transform = `translateY(${(1 - a) * 40}px)`;
+      let i = 0; while (i < path.length - 1 && lt > path[i + 1].t) i++;
+      const A = path[i], B = path[Math.min(i + 1, path.length - 1)];
+      const p = B === A ? 0 : eio(pr(lt, A.t, B.t));
+      const py = lerp(A.y, B.y, p), z = lerp(A.z ?? w / s.w, B.z ?? w / s.w, p), px = lerp(A.x ?? 0, B.x ?? 0, p);
+      img.style.transform = `scale(${z}) translate(${-px}px,${-py}px)`;
+    },
+  };
+}
+function tagEl(parent, n, text, dark) { return $("div", `color:${dark ? C.cream : C.ink}`, `${ICON.logo(34)}<span class="n">${n}</span><span>${text}</span>`, parent); }
+
+// ---------- scenes
+const SCENES = [];
+function scene(id, build) { const root = $("div", "", "", stage); root.className = "scene"; const s = { id, root, ...T[id] }; s.update = build(root, s) || (() => {}); SCENES.push(s); }
+
+// 1. HOOK
+scene("hook", (r, s) => {
+  r.style.background = C.ink; r.style.color = C.cream;
+  const l1 = $("div", "left:140px;top:150px;width:1700px;font-size:64px", "Every robot, charger and server that pays for things", r); l1.className = "abs h1";
+  const l2 = $("div", "left:140px;top:232px;width:1700px;font-size:64px", `runs on keys a quantum computer <span style="color:${C.orange}">will forge.</span>`, r); l2.className = "abs h1";
+  const items = [["robot", "Robot"], ["charger", "Charger"], ["server", "Edge server"]].map(([ic, nm], i) => {
+    const t = $("div", `left:${330 + i * 450}px;top:520px;background:#24100c;box-shadow:none;color:${C.cream}`, `${ICON[ic].replaceAll(C.ink, C.cream)}<div class="nm">${nm}</div><div class="kk">${ICON.key("#e1b04b")}</div><div class="mono" style="font-size:16px;color:#e1b04b">classical ECDSA key</div>`, r); t.className = "tile"; t.style.height = "330px"; return t;
+  });
+  const foot = $("div", `left:140px;top:930px;font-size:24px;color:#bfae9c`, "NSA's CNSA 2.0 calls for quantum-safe firmware signing exclusively by 2030. Machines bought today run for 10 to 20 years.", r); foot.className = "abs";
+  const tForge = wt("hook", "forge");
+  return (lt) => {
+    const a1 = eo(pr(lt, 0, .6)); l1.style.opacity = a1; l1.style.transform = `translateY(${(1 - a1) * 30}px)`;
+    const a2 = eo(pr(lt, wt("hook", "runs") - .1, wt("hook", "runs") + .5)); l2.style.opacity = a2; l2.style.transform = `translateY(${(1 - a2) * 30}px)`;
+    items.forEach((t, i) => {
+      const a = back(pr(lt, .4 + i * .18, 1.0 + i * .18)); t.style.opacity = cl(a); t.style.transform = `translateY(${(1 - a) * 60}px)`;
+      const g = pr(lt, tForge + i * .12, tForge + .4 + i * .12);
+      const kk = t.querySelector(".kk"); const lab = t.querySelector(".mono");
+      if (g > 0) { kk.innerHTML = ICON.key(C.bad); lab.textContent = "forged ✗"; lab.style.color = "#ff8a73"; t.style.boxShadow = `0 0 0 ${3 * g}px ${C.bad}`; const sh = (1 - g) * Math.sin(lt * 90) * 8; t.style.transform += ` translateX(${sh}px)`; }
+      else { kk.innerHTML = ICON.key("#e1b04b"); lab.textContent = "classical ECDSA key"; lab.style.color = "#e1b04b"; t.style.boxShadow = "none"; }
+    });
+    foot.style.opacity = eo(pr(lt, 3.2, 3.9));
+  };
+});
+
+// 2. BRAND
+scene("brand", (r) => {
+  const wipe = $("div", `left:0;top:0;width:1920px;height:1080px;background:${C.orange}`, "", r); wipe.className = "abs";
+  const logo = $("div", "left:810px;top:250px", ICON.logo(300).replace(`fill="${C.orange}"`, `fill="${C.ink}"`), r); logo.className = "abs";
+  const nm = $("div", `left:0;width:1920px;top:590px;text-align:center;font-size:150px;font-weight:900;letter-spacing:-4px;color:${C.ink}`, "BRONT", r); nm.className = "abs";
+  const tg = $("div", `left:0;width:1920px;top:780px;text-align:center;font-size:44px;font-weight:700;color:${C.cream}`, "Trust is built into every machine.", r); tg.className = "abs";
+  const sm = $("div", `left:0;width:1920px;top:860px;text-align:center;font-size:24px;font-weight:600;color:${C.ink};opacity:.75`, "Machine Trust Network · post-quantum · on QoreChain", r); sm.className = "abs";
+  return (lt) => {
+    const w = eio(pr(lt, 0, .45)); wipe.style.clipPath = `inset(0 ${100 - w * 100}% 0 0)`;
+    const a = back(pr(lt, .2, .8)); logo.style.transform = `scale(${.4 + .6 * a}) rotate(${(1 - a) * -20}deg)`; logo.style.opacity = cl(a * 2);
+    const b = eo(pr(lt, .45, .95)); nm.style.opacity = b; nm.style.transform = `translateY(${(1 - b) * 40}px)`; nm.style.letterSpacing = `${-4 + (1 - b) * 30}px`;
+    const c = eo(pr(lt, wt("brand", "trust") - .1, wt("brand", "trust") + .4)); tg.style.opacity = c; tg.style.transform = `translateY(${(1 - c) * 20}px)`;
+    sm.style.opacity = .75 * eo(pr(lt, 1.6, 2.2));
+  };
+});
+
+// 3. GATE
+scene("gate", (r, s) => {
+  tagEl(r, "01", "How it works · the trust gate").className = "tag";
+  const ttl = $("div", "left:140px;top:120px;width:1640px", `A machine may spend <span style="color:${C.orange}">only while it proves</span> five things, on-chain.`, r); ttl.className = "abs h2";
+  const mach = $("div", "left:110px;top:430px", `${ICON.robot}<div class="nm">agent-1</div><div class="mono" style="font-size:16px;color:${C.muted}">machine · consumer</div>`, r); mach.className = "tile";
+  const prov = $("div", "left:1510px;top:430px", `${ICON.server}<div class="nm">agent-2</div><div class="mono" style="font-size:16px;color:${C.muted}">provider · COMPUTE</div>`, r); prov.className = "tile";
+  const gate = $("div", "left:560px;top:300px;width:800px;padding:28px 30px 16px", "", r); gate.className = "abs card";
+  $("div", `font-weight:800;font-size:22px;color:${C.muted};margin-bottom:16px;letter-spacing:.5px`, "MachineWallet.payService · every check signed with ML-DSA-87", gate);
+  const names = [["Active maker credential", "credential"], ["Fresh attestation of the exact software it runs", "attestation"], ["Approved release, 2-of-3 signed", "approved"], ["Valid spending policy, within its caps", "policy"], ["Not revoked, not recalled", "revocation"]];
+  const rows = names.map(([n]) => { const d = $("div", "", `<span class="b">✓</span><span>${n}</span>`, gate); d.className = "check"; return d; });
+  const times = names.map(([, w]) => wt("gate", w));
+  const coin = $("div", `left:330px;top:520px;width:78px;height:78px;border-radius:50%;background:${C.mustard};display:grid;place-items:center;font-weight:900;font-size:20px;box-shadow:0 10px 24px rgba(0,0,0,.2);z-index:5`, "fUSD", r); coin.className = "abs";
+  const foot = $("div", "left:560px;top:850px;width:800px;text-align:center", `<span class="pill ink">pqcVerify precompile 0x…0A01 · fails closed</span>`, r); foot.className = "abs";
+  return (lt) => {
+    const a = eo(pr(lt, 0, .6)); ttl.style.opacity = a; ttl.style.transform = `translateY(${(1 - a) * 24}px)`;
+    [mach, prov].forEach((t, i) => { const b = back(pr(lt, .2 + i * .15, .8 + i * .15)); t.style.opacity = cl(b); t.style.transform = `scale(${.7 + .3 * b})`; });
+    const g = eo(pr(lt, .5, 1.1)); gate.style.opacity = g; gate.style.transform = `translateY(${(1 - g) * 30}px)`;
+    let lit = 0;
+    rows.forEach((d, i) => { const p = pr(lt, times[i] - .1, times[i] + .25); const bx = d.querySelector(".b"); if (p > 0) { lit++; d.style.background = `rgba(47,143,91,${.14 * p})`; bx.style.background = C.ok; bx.style.borderColor = C.ok; bx.style.transform = `scale(${.6 + .4 * back(p)})`; } else { d.style.background = C.sand; bx.style.background = "transparent"; bx.style.borderColor = "#c9bba6"; bx.style.transform = "scale(1)"; } });
+    // coin: waits at the gate until all five are lit, then passes to the provider
+    const last = times[4] + .5; const go = eio(pr(lt, last, last + 1.4)); const arrive = pr(lt, 1.2, 2.2);
+    const cx = go > 0 ? lerp(470, 1590, go) : lerp(330, 470, eo(arrive));
+    coin.style.left = cx + "px"; coin.style.top = (520 - Math.sin(go * Math.PI) * 140) + "px"; coin.style.opacity = pr(lt, 1.1, 1.4) * (go > 0 ? (go > .55 ? 1 : 0.0 + 1) : 1); coin.style.zIndex = go > .05 && go < .95 ? 10 : 5;
+    prov.style.boxShadow = go >= 1 ? `0 0 0 6px ${C.ok},0 20px 50px rgba(60,20,0,.15)` : "0 20px 50px rgba(60,20,0,.15)";
+    foot.style.opacity = eo(pr(lt, 2.0, 2.6));
+  };
+});
+
+// 4. WOW: stolen classical key
+scene("wow", (r) => {
+  tagEl(r, "02", "The Q-Day test · a stolen classical key").className = "tag";
+  const lt1 = $("div", "left:90px;top:190px;width:420px", `<div class="h3">Ordinary wallet</div><div class="sub" style="margin-top:8px">trusts the classical key<br>(a deliberately weak control contract)</div>`, r); lt1.className = "abs";
+  const rt1 = $("div", "left:90px;top:560px;width:420px", `<div class="h3">BRONT MachineWallet</div><div class="sub" style="margin-top:8px">the same stolen key<br>ML-DSA-87 required</div>`, r); rt1.className = "abs";
+  const L = exCard(r, "drain", "top", { x: 560, y: 150, w: 1270, chip: "Drained", chipKind: "bad", chipSub: "the stolen key worked" });
+  const R = exCard(r, "pqrefuse", "events", { x: 560, y: 545, w: 1270, chip: "Refused · InvalidPQSignature", chipKind: "ok" });
+  const dr = $("div", "left:90px;top:130px;width:1740px;height:800px", "", r); dr.className = "abs";
+  const big = $("div", "left:0;top:0", `<div style="font-size:30px;font-weight:700;color:${C.muted}">Q-Day drill · attacker holds only the classical key</div><div style="display:flex;gap:60px;margin-top:12px"><div><div class="cnt1" style="font-size:170px;font-weight:900;line-height:1;letter-spacing:-6px">8</div><div style="font-size:28px;font-weight:700">attack routes tried</div></div><div><div class="cnt2" style="font-size:170px;font-weight:900;line-height:1;color:${C.ok};letter-spacing:-6px">0</div><div style="font-size:28px;font-weight:700">worked</div></div></div>`, dr); big.className = "abs";
+  const routes = ["Withdraw the machine balance → WrongKeyHash", "Forge the ML-DSA signatures → InvalidPQSignature", "Take fUSD from the account → nothing there", "Send QOR over EVM → outside the window", "Native lane: send, open a window, swap the PQ key → hybrid signature required"];
+  const rl = $("div", `left:0;top:330px;width:700px;font-size:23px;font-weight:600;line-height:1.7`, routes.map((x) => `<div class="rr"><span style="color:${C.ok};font-weight:900">✕</span> ${x}</div>`).join(""), dr); rl.className = "abs";
+  const Q = exCard(dr, "qday", "events", { x: 740, y: 330, w: 1000, chip: "WrongKeyHash", chipKind: "ok", chipSub: "attacker ended with 0 QOR, 0 fUSD" });
+  const tN = wt("wow", "normal") - .3, tB = wt("wow", "bront") - .3, tQ = wt("wow", "q-day") - .35;
+  const intro = $("div", "left:0;top:330px;width:1920px;text-align:center", `<div>${ICON.key(C.bad).replace('width="78" height="39"', 'width="200" height="100"')}</div><div class="h1" style="margin-top:20px">We stole a machine's <span style="color:${C.bad}">classical key.</span></div><div class="sub" style="margin-top:14px;font-size:28px">The attack a quantum computer makes possible, run on testnet today.</div>`, r); intro.className = "abs";
+  return (lt) => {
+    const ia = eo(pr(lt, 0, .5)) * (1 - eo(pr(lt, tN - .5, tN - .1))); intro.style.opacity = ia; intro.style.transform = `scale(${.94 + .06 * eo(pr(lt, 0, .6))})`;
+    const pre = 1 - eo(pr(lt, tQ - .4, tQ));
+    lt1.style.opacity = eo(pr(lt, tN - .3, tN + .2)) * pre; seqCard(L, lt, tN, tQ - .3);
+    rt1.style.opacity = eo(pr(lt, tB - .3, tB + .2)) * pre; seqCard(R, lt, tB, tQ - .3);
+    const d = eo(pr(lt, tQ, tQ + .6)); dr.style.opacity = d; dr.style.transform = `translateY(${(1 - d) * 40}px)`;
+    big.querySelector(".cnt1").textContent = Math.round(8 * eo(pr(lt, tQ + .3, tQ + 1.6)));
+    dr.querySelectorAll(".rr").forEach((e, i) => { const p = eo(pr(lt, tQ + 1.2 + i * .35, tQ + 1.6 + i * .35)); e.style.opacity = p; e.style.transform = `translateX(${(1 - p) * -30}px)`; });
+    Q.set(lt - tQ - .9);
+  };
+});
+
+// 5. LIVE
+scene("live", (r) => {
+  tagEl(r, "03", "Live on QoreChain Diana testnet").className = "tag";
+  const P = pageShot(r, "dashboard", `bront.38-49-209-149.sslip.io/<b style="color:#1a7f4f">dashboard</b>`, { x: 90, y: 110, w: 1300, h: 800, path: [{ t: 0, y: 0, z: .66, x: 0 }, { t: 3.2, y: 0, z: .66 }, { t: 5.4, y: 880, z: .75, x: 230 }] });
+  const live = $("div", "left:1440px;top:150px;width:400px", `<span class="pill ok">● LIVE</span><div class="h3" style="margin-top:18px">2 real machines on a VPS</div><div class="sub" style="margin-top:8px;font-size:22px">running unattended under systemd · each attests the SHA-256 of its own build · pays its peer for a compute job</div>`, r); live.className = "abs";
+  const E = exCard(r, "receipt", "events", { x: 300, y: 560, w: 1320, chip: "Escrow released", chipKind: "ok", chipSub: "by the provider's ML-DSA-87 receipt (confirmDelivery)" });
+  const tE = wt("live", "escrow") - .9;
+  return (lt) => { P.set(lt); const a = eo(pr(lt, .5, 1.1)); live.style.opacity = a; live.style.transform = `translateX(${(1 - a) * 40}px)`; seqCard(E, lt, tE); };
+});
+
+// shared: one-at-a-time refusal montage
+function seqCard(card, lt, a, b = 1e9) { card.set(lt - a); if (lt < a) card.hide(0); else if (lt > b - .05) card.hide(1 - eo(pr(lt, b - .05, b + .3))); }
+function montage(r, items, scId) {
+  const cards = items.map((it) => ({ ...it, c: exCard(r, it.id, it.mode || "events", { x: 160, y: 360, w: 1600, chip: it.chip, chipKind: it.kind || "bad", chipSub: it.sub || "" }), title: (() => { const t = $("div", "left:160px;top:240px;width:1600px", `<div class="h2">${it.title}</div>`, r); t.className = "abs"; return t; })() }));
+  cards.forEach((x, i) => { x.t0 = wt(scId, x.word, x.n || 0) - .35; x.t1 = i < cards.length - 1 ? null : 1e9; });
+  cards.forEach((x, i) => { if (i < cards.length - 1) x.t1 = cards[i + 1].t0; });
+  return (lt) => cards.forEach((x) => {
+    const inn = lt >= x.t0 - .01 && lt < x.t1 + .3; if (!inn) { x.c.hide(0); x.title.style.opacity = 0; return; }
+    const out = 1 - eo(pr(lt, x.t1 - .05, x.t1 + .3));
+    x.c.set(lt - x.t0); if (lt > x.t1 - .05) x.c.hide(out);
+    const a = eo(pr(lt, x.t0, x.t0 + .5)) * out; x.title.style.opacity = a; x.title.style.transform = `translateY(${(1 - a) * 20}px)`;
+  });
+}
+
+// 6. RELEASE
+scene("release", (r) => {
+  tagEl(r, "04", "Release approval · 2-of-3 post-quantum quorum").className = "tag";
+  const roles = [["Maker", C.orange], ["Auditor", C.teal], ["Operator", C.blue]].map(([n, c], i) => { const d = $("div", `left:${330 + i * 440}px;top:170px;width:380px;height:150px;display:flex;align-items:center;gap:18px;padding:0 26px`, `<div style="width:70px;height:70px;border-radius:20px;background:${c};display:grid;place-items:center">${ICON.key("#fff").replace('width="78"', 'width="52"')}</div><div><div style="font-weight:800;font-size:32px">${n}</div><div class="mono" style="font-size:16px;color:${C.muted}">ML-DSA-87 key</div></div><div class="ok" style="margin-left:auto;font-size:44px;color:${C.ok};font-weight:900">✓</div>`, r); d.className = "abs card"; return d; });
+  const demo = $("div", "left:0;width:1920px;top:345px;text-align:center;font-size:20px;color:#7b6b60;font-weight:600", "Bront Devices is a demo manufacturer run by the BRONT team, not a third-party company.", r); demo.className = "abs";
+  const A1 = exCard(r, "approveM", "top", { x: 110, y: 450, w: 830, chip: "Maker approval", chipKind: "ok", chipSub: "v2.5.0" });
+  const A2 = exCard(r, "approveA", "top", { x: 980, y: 450, w: 830, chip: "Auditor approval", chipKind: "ok", chipSub: "2 of 3 → approved" });
+  const m = montage(r, [
+    { id: "noquorum", word: "classical", title: "Attacker with a classical key only", chip: "Refused · NoQuorum" },
+    { id: "rollback", word: "old", title: "Push an older version", chip: "Refused · VersionRollback" },
+    { id: "replay", word: "replayed", title: "Replay a real attestation copied from the chain", chip: "Refused · ChallengeUsed" },
+  ], "release");
+  const tC = wt("release", "classical") - .5;
+  return (lt) => {
+    const out = 1 - eo(pr(lt, tC - .3, tC));
+    roles.forEach((d, i) => { const a = back(pr(lt, .1 + i * .15, .7 + i * .15)); d.style.opacity = cl(a) * out; d.style.transform = `translateY(${(1 - cl(a)) * 30}px)`; const ok = d.querySelector(".ok"); const tt = [wt("release", "maker"), wt("release", "auditor"), 1e9][i]; ok.style.opacity = pr(lt, tt, tt + .2); ok.style.transform = `scale(${back(pr(lt, tt, tt + .35))})`; });
+    demo.style.opacity = eo(pr(lt, .8, 1.3)) * out;
+    A1.set(lt - wt("release", "maker") + .2); A2.set(lt - wt("release", "auditor") + .2); if (lt > tC - .3) { A1.hide(out); A2.hide(out); }
+    m(lt);
+  };
+});
+
+// 7. RECALL
+scene("recall", (r) => {
+  tagEl(r, "05", "Unapproved build · fleet recall").className = "tag";
+  const m = montage(r, [{ id: "unapproved", word: "ship", title: "A machine runs a build nobody approved", chip: "Refused · FirmwareNotApproved" }], "recall");
+  const tR = wt("recall", "find") - .2, tS = wt("recall", "stops"), tF = wt("recall", "fresh") - .5;
+  const head = $("div", "left:110px;top:120px;width:1700px", `<div class="h2">Two roles recall release v2.0.0</div>`, r); head.className = "abs";
+  const sigs = [["maker", "recallM"], ["auditor", "recallA"]].map(([n, id], i) => { const s = SH["tx-" + id]; const d = $("div", `left:${110 + i * 600}px;top:220px;width:560px;padding:16px 24px`, `<div style="font-weight:800;font-size:26px">${n} signs the recall (ML-DSA-87) <span style="color:${C.ok}">✓</span></div><div class="mono" style="font-size:15px;color:${C.muted};margin-top:6px">explorer ${shortH(s.cosmos)} · EVM ${shortH(s.evm)}</div>`, r); d.className = "abs card"; return d; });
+  const tiles = [["agent-1", "robot"], ["agent-2", "server"]].map(([n, ic], i) => { const t = $("div", `left:${110 + i * 290}px;top:420px;width:260px;height:290px`, `${ICON[ic]}<div class="nm">${n}</div><div class="st"></div>`, r); t.className = "tile"; return t; });
+  const R = exCard(r, "recalled", "events", { x: 700, y: 430, w: 1130, chip: "Refused · ReleaseRecalled", chipKind: "bad", chipSub: "even with a fresh attestation" });
+  return (lt) => {
+    m(lt < tR ? lt : -1);
+    const a = eo(pr(lt, tR, tR + .5)); head.style.opacity = a; head.style.transform = `translateY(${(1 - a) * 20}px)`;
+    sigs.forEach((d, i) => { const p = back(pr(lt, tR + .3 + i * .5, tR + .8 + i * .5)); d.style.opacity = cl(p); d.style.transform = `scale(${.8 + .2 * p})`; });
+    tiles.forEach((t, i) => { const p = back(pr(lt, tR + .4 + i * .15, tR + 1 + i * .15)); t.style.opacity = cl(p); t.style.transform = `translateY(${(1 - cl(p)) * 40}px)`; const st = t.querySelector(".st"); const red = lt > tS + i * .15;
+      st.textContent = red ? "Stopped by recall" : "paying"; st.style.background = red ? C.bad : "rgba(47,143,91,.15)"; st.style.color = red ? "#fff" : C.ok; st.style.fontSize = "18px"; t.style.boxShadow = red ? `0 0 0 5px ${C.bad},0 20px 50px rgba(60,20,0,.15)` : "0 20px 50px rgba(60,20,0,.15)"; });
+    seqCard(R, lt, tF);
+  };
+});
+
+// 8. SEALED FIX
+scene("fix", (r) => {
+  tagEl(r, "06", "Sealed fix · ML-KEM-1024").className = "tag";
+  const env = $("div", "left:110px;top:200px;width:440px;text-align:center", `${ICON.env}<div style="font-weight:800;font-size:30px;margin-top:8px">The fix, sealed</div><div class="sub" style="font-size:21px">ML-KEM-1024 to active, unrevoked machines only · envelope signed by the maker with ML-DSA-87</div>`, r); env.className = "abs";
+  const P = exCard(r, "publishFix", "events", { x: 620, y: 260, w: 1210, chip: "publishFix", chipKind: "ok", chipSub: "2-of-3 roles, recorded on-chain" });
+  const steps = ["opened with its own ML-KEM key", "bundle hash = approved manifest", "installed, symlink switched, restarted", "re-attested on-chain", "paying again"];
+  const rows = [["agent-1", "robot"], ["agent-2", "server"]].map(([n, ic], i) => { const d = $("div", `left:${620 + i * 0}px;top:${150 + i * 330}px;width:700px;height:300px;padding:22px 28px;display:flex;gap:26px`, `<div style="text-align:center">${ICON[ic]}<div style="font-weight:800;font-size:26px">${n}</div></div><div style="font-size:22px;font-weight:600;line-height:1.75">${steps.map((s) => `<div class="sp"><span style="color:${C.ok};font-weight:900">✓</span> ${s}</div>`).join("")}</div>`, r); d.className = "abs card"; return d; });
+  const ph = $("div", "left:1380px;top:150px;width:440px;height:630px;padding:24px;text-align:center", `${ICON.phone}<div style="font-weight:800;font-size:26px">phone</div><div class="pill bad" style="margin-top:10px">revoked</div><div style="margin-top:34px;font-family:'JetBrains Mono';font-size:24px;font-weight:700;color:${C.bad}" class="nr">NOT_A_RECIPIENT</div><div class="sub nr2" style="font-size:21px;margin-top:12px">not in the recipient list read from chain, so it cannot decrypt the fix</div>`, r); ph.className = "abs card";
+  const A = exCard(r, "ackFix", "events", { x: 300, y: 380, w: 1320, chip: "ackFix", chipKind: "ok", chipSub: "the installed manifest acknowledged on-chain" });
+  const ackT = $("div", "left:300px;top:270px;width:1320px", `<div class="h2">…then each machine resumes by itself</div>`, r); ackT.className = "abs";
+  const tO = wt("fix", "open") - .3, tR = wt("fix", "revoked") - .4, tA = wt("fix", "start") - .2;
+  return (lt) => {
+    const out2 = 1 - eo(pr(lt, tA - .3, tA));
+    const a = back(pr(lt, .1, .7)); env.style.opacity = cl(a) * out2; env.style.transform = `scale(${.6 + .4 * a})`;
+    seqCard(P, lt, .6, tO - .3);
+    rows.forEach((d, i) => { const p = eo(pr(lt, tO + i * .2, tO + .5 + i * .2)) * out2; d.style.opacity = p; d.style.transform = `translateX(${(1 - p) * -60}px)`;
+      d.querySelectorAll(".sp").forEach((e, j) => { const q = pr(lt, tO + .4 + j * .55 + i * .12, tO + .65 + j * .55 + i * .12); e.style.opacity = .2 + .8 * q; }); });
+    const q = eo(pr(lt, tO + .3, tO + .8)) * out2; ph.style.opacity = q; ph.style.transform = `translateX(${(1 - q) * 60}px)`;
+    const z = back(pr(lt, tR, tR + .4)); ph.querySelector(".nr").style.transform = `scale(${z})`; ph.querySelector(".nr").style.opacity = cl(z); ph.querySelector(".nr2").style.opacity = pr(lt, tR + .3, tR + .7);
+    ph.style.boxShadow = lt > tR ? `0 0 0 5px ${C.bad},0 30px 80px rgba(60,20,0,.18)` : "";
+    seqCard(A, lt, tA + .2); ackT.style.opacity = eo(pr(lt, tA, tA + .5));
+    if (lt > tA) { const k = 1 - out2; rows.forEach((d) => d.style.opacity = out2); ph.style.opacity = out2; }
+  };
+});
+
+// 9. TWO-SIDED
+scene("twoside", (r) => {
+  tagEl(r, "07", "Two-sided trust · escrow · caps").className = "tag";
+  return montage(r, [
+    { id: "provider", word: "revoked", title: "Pay a revoked provider", chip: "Refused · ProviderNotTrusted" },
+    { id: "reclaim", word: "silent", title: "Provider goes silent: the buyer reclaims its escrow", chip: "reclaim", kind: "ok", sub: "after the receipt window" },
+    { id: "overcap", word: "daily", title: "Spend over the daily cap", chip: "Refused · OverDailyCap" },
+  ], "twoside");
+});
+
+// 10. SCALE
+scene("scale", (r) => {
+  tagEl(r, "08", "Built to scale · bront-1 rollup and more").className = "tag";
+  const h = $("div", "left:110px;top:120px;width:1700px", `<div class="h2">bront-1 · a machine payments rollup on QoreChain</div>`, r); h.className = "abs";
+  const AN = exCard(r, "anchor", "sigsec", { x: 110, y: 300, w: 1100, chip: "Batch anchor · quantum-safe", chipKind: "ok", chipSub: "QoreChain explorer" });
+  const W = $("div", "left:1260px;top:300px;width:560px;padding:26px 30px", `<div style="display:flex;gap:16px;align-items:center">${ICON.shield(C.ok)}<div style="font-weight:800;font-size:30px">Watchtower</div></div><div class="sub" style="font-size:21px;margin-top:10px">re-executes every batch, re-checks the payment rules and signs a verdict. Its key is registered on-chain.</div>`, r); W.className = "abs card";
+  const S = exCard(r, "slash", "events", { x: 110, y: 300, w: 1100, chip: "Trust court · bond slashed", chipKind: "ok", chipSub: "a bad batch paid a recalled machine" });
+  const J = exCard(r, "journal", "events", { x: 110, y: 300, w: 1100, chip: "Cross-VM trust journal", chipKind: "ok", chipSub: "EVM + native lane in one tx" });
+  const jt = $("div", "left:110px;top:120px;width:1700px", `<div class="h2">Recalls and revocations, journaled on both lanes</div>`, r); jt.className = "abs";
+  const ph = $("div", "left:330px;top:150px;width:340px;height:735px;border-radius:46px;background:#111;padding:14px;box-shadow:0 40px 90px rgba(0,0,0,.35)", `<div style="width:100%;height:100%;border-radius:34px;overflow:hidden;background:#fff"><img src="shots/${SH["page-machine"].file}" style="width:100%"></div>`, r); ph.className = "abs";
+  const phl = $("div", "left:720px;top:300px;width:420px", `<div class="h3">Any phone becomes a machine</div><div class="sub" style="font-size:22px;margin-top:10px">ML-DSA-87 key made in the browser · a hardware passkey (WebAuthn P-256) as a second signature, verified by the contract</div>`, r); phl.className = "abs";
+  const ins = pageShot(r, "insurer", `bront.38-49-209-149.sslip.io/<b style="color:#1a7f4f">insurer</b>`, { x: 1200, y: 150, w: 640, h: 600, path: [{ t: 0, y: 0, z: .4 }] });
+  const insl = $("div", "left:1200px;top:800px;width:640px;font-weight:700;font-size:22px;text-align:center", "Insurer: 15 sealed incident reports on-chain (demo insurer)", r); insl.className = "abs";
+  const t2 = wt("scale", "recalls") - .4, tP = wt("scale", "phones") - .4, tI = wt("scale", "insurers") - .5, tW = wt("scale", "watchtower") - .3, tC = wt("scale", "court") - .6;
+  return (lt) => {
+    const o1 = 1 - eo(pr(lt, t2 - .3, t2));
+    h.style.opacity = eo(pr(lt, 0, .5)) * o1;
+    seqCard(AN, lt, .3, tC);
+    const w = back(pr(lt, tW, tW + .5)); W.style.opacity = cl(w) * o1; W.style.transform = `scale(${.85 + .15 * w})`;
+    seqCard(S, lt, tC, t2 - .2);
+    seqCard(J, lt, t2, tP - .1); jt.style.opacity = eo(pr(lt, t2, t2 + .4)) * (1 - eo(pr(lt, tP - .3, tP)));
+    const p = eo(pr(lt, tP, tP + .6)); ph.style.opacity = p; ph.style.transform = `translateY(${(1 - p) * 80}px) rotate(${(1 - p) * 6}deg)`; phl.style.opacity = eo(pr(lt, tP + .3, tP + .8));
+    ins.set(lt - tI); if (lt < tI) ins.el.style.opacity = 0; insl.style.opacity = eo(pr(lt, tI + .3, tI + .8));
+  };
+});
+
+// 11. PROOF
+scene("proof", (r) => {
+  tagEl(r, "09", "Proof · check it yourself").className = "tag";
+  const term = $("div", "left:90px;top:130px;width:900px;height:800px;padding:24px 28px", "", r); term.className = "term";
+  const head = $("div", "", `<span class="p">$</span> pnpm judge`, term);
+  const body = $("div", "margin-top:8px;height:640px;overflow:hidden;position:relative", "", term);
+  const inner = $("div", "position:absolute;left:0;right:0;top:0", window.JUDGE.map((l) => `<div style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis"><span class="pass">PASS</span>${l.slice(4)}</div>`).join(""), body);
+  const sum = $("div", `margin-top:10px;font-size:40px;font-weight:700;color:#5ed39a`, window.JUDGE_SUMMARY, term);
+  const big = $("div", `left:1020px;top:150px;width:820px`, `<div style="font-size:150px;font-weight:900;letter-spacing:-5px;line-height:1;color:${C.ok}">${window.JUDGE_SUMMARY.replace(" PASS", "")}</div><div class="h3">claims re-checked against the live chain</div>`, r); big.className = "abs";
+  const V = pageShot(r, "verifyRefusal", `bront.38-49-209-149.sslip.io/<b style="color:#1a7f4f">verify</b>`, { x: 1020, y: 470, w: 820, h: 420, path: [{ t: 0, y: 680, z: .72, x: 290 }, { t: 6, y: 690, z: .72, x: 290 }] });
+  const vl = $("div", "left:1020px;top:910px;width:820px;font-weight:700;font-size:21px", "your browser re-derives every signature and refusal from QoreChain · 27 verifier tests", r); vl.className = "abs";
+  const tV = wt("proof", "trust") - .4;
+  return (lt) => {
+    const a = eo(pr(lt, 0, .5)); term.style.opacity = a; term.style.transform = `translateY(${(1 - a) * 30}px)`;
+    const s = eio(pr(lt, .8, 6.5)); const H = inner.scrollHeight - 640; inner.style.top = (-s * H) + "px";
+    sum.style.opacity = pr(lt, 6.3, 6.6);
+    const b = back(pr(lt, wt("proof", "all", 1) - .2, wt("proof", "all", 1) + .4)); big.style.opacity = cl(b); big.style.transform = `scale(${.7 + .3 * b})`; big.style.transformOrigin = "left top";
+    V.set(lt - tV); if (lt < tV) V.el.style.opacity = 0; vl.style.opacity = eo(pr(lt, tV + .5, tV + 1));
+  };
+});
+
+// 12. CLOSE
+scene("close", (r) => {
+  r.style.background = C.ink; r.style.color = C.cream;
+  const logo = $("div", "left:870px;top:200px", ICON.logo(180), r); logo.className = "abs";
+  const nm = $("div", "left:0;width:1920px;top:410px;text-align:center;font-size:130px;font-weight:900;letter-spacing:-4px", "BRONT", r); nm.className = "abs";
+  const tg = $("div", `left:0;width:1920px;top:580px;text-align:center;font-size:42px;font-weight:700;color:${C.orange}`, "Machines that prove they deserve to be paid.", r); tg.className = "abs";
+  const url = $("div", "left:0;width:1920px;top:690px;text-align:center;font-size:30px;font-weight:600", "bront.38-49-209-149.sslip.io &nbsp;·&nbsp; /proof &nbsp;·&nbsp; /verify &nbsp;·&nbsp; pnpm judge", r); url.className = "abs mono";
+  const ft = $("div", `left:0;width:1920px;top:820px;text-align:center;font-size:22px;color:#bfae9c;font-weight:600`, "QoreChain Developer Fest · Post-Quantum dApp · live on Diana testnet · test tokens only · MIT<br>Bront Devices is a demo manufacturer run by the BRONT team. The VPS machines' TPM is emulated, not hardware.", r); ft.className = "abs";
+  return (lt) => {
+    const a = back(pr(lt, 0, .6)); logo.style.transform = `scale(${.5 + .5 * a})`; logo.style.opacity = cl(a);
+    const b = eo(pr(lt, .3, .8)); nm.style.opacity = b; nm.style.transform = `translateY(${(1 - b) * 30}px)`;
+    tg.style.opacity = eo(pr(lt, wt("close", "machines") - .1, wt("close", "machines") + .4));
+    url.style.opacity = eo(pr(lt, 2.2, 2.8)); ft.style.opacity = eo(pr(lt, 2.8, 3.4));
+    r.style.opacity = r.style.opacity * (1 - pr(lt, s0close.slot - 1.0, s0close.slot));
+  };
+});
+const s0close = SCENES[SCENES.length - 1];
+
+// ---------- captions (sentence of the current word, active word highlighted)
+const cap = $("div", "", "", stage); cap.className = "cap";
+function caption(t) {
+  for (const s of SCENES) {
+    const lt = t - s.start; if (lt < -0.05 || lt > s.dur + .3) continue;
+    const ws = s.words; let i = ws.findIndex((w, k) => lt >= w.t && (k === ws.length - 1 || lt < ws[k + 1].t)); if (i < 0) i = 0;
+    // group words into chunks of up to 9, breaking at punctuation
+    const chunks = []; let cur = [];
+    ws.forEach((w, k) => { cur.push(k); const end = /[.,:?!]$/.test(w.w) || /[.,:?!]/.test((s.text.split(/\s+/)[k] || "").slice(-1)); if (cur.length >= 9 || (end && cur.length >= 4)) { chunks.push(cur); cur = []; } });
+    if (cur.length) chunks.push(cur);
+    const ch = chunks.find((c) => c.includes(i)) || chunks[0];
+    const toks = s.text.split(/\s+/);
+    cap.innerHTML = ch.map((k) => `<span class="w${k <= i ? " on" : ""}">${(toks[k] ?? ws[k].w)}</span>`).join(" ");
+    cap.style.opacity = 1; return;
+  }
+  cap.style.opacity = 0;
+}
+
+// ---------- seek
+window.seek = (t) => {
+  for (let i = 0; i < SCENES.length; i++) {
+    const s = SCENES[i]; const lt = t - s.start; const end = s.slot;
+    const vis = lt > -0.35 && lt < end + 0.35;
+    if (!vis) { s.root.style.opacity = 0; s.root.style.visibility = "hidden"; continue; }
+    s.root.style.visibility = "visible";
+    const fin = eo(pr(lt, -0.35, 0.05)), fout = i === SCENES.length - 1 ? 1 : 1 - eo(pr(lt, end - 0.05, end + 0.3));
+    s.root.style.opacity = Math.min(fin, fout);
+    s.root.style.transform = `scale(${1 + (1 - fin) * 0.02})`;
+    s.root.style.zIndex = i;
+    s.update(Math.max(lt, 0));
+  }
+  caption(t);
+};
+window.ready = (async () => { await document.fonts.ready; await Promise.all([...document.images].map((im) => im.decode().catch(() => {}))); return { total: window.TOTAL, starts: window.AUDIO_STARTS }; })();
+seek(0);
+</script>
+</body></html>
