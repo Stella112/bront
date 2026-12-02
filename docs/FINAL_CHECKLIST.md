@@ -4,9 +4,9 @@
 
 ## Judge guide (5 minutes, no wallet needed)
 
-1. Open **https://bront-orpin.vercel.app/dashboard**. Close the *Connect QoreX* window ("Browse without a wallet") or connect QoreX.
-2. **Test BRONT in 3 clicks:** a healthy machine pays, hacked software is blocked, a stolen key empties a deliberately weak wallet but not BRONT's. Each answer appears under its button with a *see the proof* link.
-3. **Watch a real recall, fix and recovery:** the flagship lifecycle, replayed from transactions recorded on 1 Dec 2026. It runs: recall (2-of-3) → payments refused `ReleaseRecalled` → sealed fix → the machine installs it itself → health proof on the new version → payments resume → sealed insurer reports.
+1. Open **https://bront-orpin.vercel.app/dashboard**, the control centre: live machines, balances, payments and refusals per hour, releases, recalls and rollup settlement. The sidebar has Fleet, Services, Security, Rollup, Industries, Maker, Insurer, Proof, Verify and the Security Lab.
+2. **Security Lab (/lab), test BRONT in 3 clicks:** close the *Connect QoreX* window ("Browse without a wallet") or connect QoreX, then: a healthy machine pays, hacked software is blocked, a stolen key empties a deliberately weak wallet but not BRONT's. Each answer appears under its button with a *see the proof* link.
+3. **Watch a real recall, fix and recovery** (on /security and in the Lab): the flagship lifecycle, replayed from transactions recorded on 1 Dec 2026. It runs: recall (2-of-3) → payments refused `ReleaseRecalled` → sealed fix → the machine installs it itself → health proof on the new version → payments resume → sealed insurer reports.
 4. **The machines, right now:** two live machines on a VPS that pay each other every 15 minutes. Each card shows why it may or may not pay, and its evidence level (software measurement, no hardware root of trust).
 5. **Verify without trusting us:** open **/verify**, press *Verify* on any /proof row, or *Re-run all batches* on /rollup. Your browser checks the ML-DSA-87 signatures, registered keys, refusal reasons and rollup roots directly against QoreChain.
 6. Check everything yourself: `pnpm install && pnpm build && pnpm judge` re-checks every claimed transaction against the live chain. [EVIDENCE.md](../EVIDENCE.md) lists them; [docs/AUDIT.md](AUDIT.md) has the audit and the `pqcVerify` map; [LIMITS.md](../LIMITS.md) has the honest limits.
@@ -31,6 +31,7 @@ These are new runs, not historical results. The judge re-reads each recorded tra
 - [x] Q-Day drill: an attacker with only an account's classical ECDSA key tried 8 routes and got 0 (EVIDENCE.md, *Q-Day drill*).
 - [x] QCAI Stage 1 and Stage 2 reports in `docs/audit/`, mapped in `docs/AUDIT.md` (FAQ layout); extra rounds on v5 and on the live v6 (65/100, MEDIUM, 5 findings, none exploitable, each answered).
 - [x] Docs match the v6 build; the stale "QoreX can't sign EVM" line is corrected.
+- [x] App restructure: a sidebar control centre (/dashboard, /fleet, /services, /security, /industries) built from live chain data; the guided tests moved to the Security Lab (/lab); the industry workspaces label what is not built.
 - [x] Dashboard: guided test, recall replay, Connect QoreX, outcome labels that distinguish cancel / wallet refusal / chain refusal / BRONT revert.
 
 ## Needs Maris before 23:59 UTC

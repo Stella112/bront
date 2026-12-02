@@ -1,401 +1,276 @@
 "use client";
-// BRONT dashboard (public), as a guided test: three numbered steps with one button each, the answer shown right
-// under the button, then the live machines, more attacks, a glossary and every technical panel under
-// "For technical judges". Thin client: all signing happens server-side (control service) or on the machine itself.
-import { useCallback, useEffect, useRef, useState } from "react";
-import b from "../ui/bront.module.css";
-import o from "../page.module.css";
-import { figtree } from "../ui/font";
-import { Nav, Footer } from "../ui/chrome";
-import { C } from "../ui/shapes";
-import { api, age, CONTROL, short, type Run, type Step } from "@/lib/api";
-import WalletPanel from "../wallet";
-import { ConnectModal, WalletCard, type QorexAccount } from "../ui/qorex";
-import { RecallReplay } from "../ui/replay";
+// BRONT operational overview: the machine economy right now. Every number here is computed from BRONT's live feeds
+// (/api/control/state, /proof, /rollup/*), which the VPS reads from QoreChain Diana; a tile with no data shows "—".
+// Guided tests and attacks live in the Security Lab (/lab).
+import { useMemo, useState } from "react";
+import { Shell } from "../ui/shell";
+import s from "../ui/shell.module.css";
 import { VerifyLink } from "../ui/verify";
+import { useFeed, fusd, ago, isActive, type ProofRow } from "@/lib/live";
+import { short } from "@/lib/api";
 
-// Plain-language meaning of each on-chain refusal (error names from contracts/src/*.sol).
-const PLAIN: Record<string, string> = {
-  NoQuorum: "the update was not approved by 2 of the 3 required people (maker, auditor, operator)",
-  InvalidPQSignature: "the quantum-safe signature is fake or does not match",
-  WrongKeyHash: "the signature came from the wrong key",
-  VersionRollback: "you cannot go back to an older software version",
-  ChallengeUsed: "this health check answer was already used once (a replay)",
-  ChallengeExpired: "the health check answer came too late",
-  OverPerTxMax: "this single payment is bigger than the machine is allowed",
-  OverDailyCap: "the machine has hit its spending limit for today",
-  MachineFrozen: "the machine was frozen for paying too fast",
-  ReleaseRecalled: "the software the machine runs was recalled",
-  ProviderNotTrusted: "the machine selling the service is not trusted",
-  MachineRevoked: "the machine was switched off by its operator",
-  ProviderNotApproved: "the seller is not on this machine's approved list",
-  CategoryNotAllowed: "the machine is not allowed to buy this kind of service",
-  InsufficientBalance: "the machine does not have enough money",
-  FirmwareNotApproved: "the machine runs software nobody approved",
-  AttestationStale: "the machine has not proved its health recently",
-  HardwareKeyRequired: "the phone's hardware key (passkey) did not sign",
-  NonceUsed: "this signed request was already used once",
-  Expired: "the signed request expired",
+// Two-series palette validated with the dataviz validator against the panel surface #fffaf2 (all checks PASS).
+const PAY = "#2b7fb0";
+const REF = "#e2562f";
+
+const labelOf = (state: any, id?: string) => {
+  if (!id) return "—";
+  const m = [...(state?.machines ?? []), ...(state?.providers ?? [])].find((x: any) => x.machineId?.toLowerCase() === id.toLowerCase());
+  return m ? `${m.label}${m.revoked ? " (revoked)" : ""}` : short(id, 6);
 };
-const plain = (e?: string) => (e && PLAIN[e]) || (e ? `refused (${e})` : "refused");
-const nice = (label: string) => (/^agent-(\d+)$/.test(label) ? `Node ${label.slice(6)}` : label === "phone" ? "Phone" : label);
 
-type Demo = { id: string; title: string; story: string; expect: string; ok: boolean; good: string };
-// The three guided steps, in order.
-const STEPS: Demo[] = [
-  { id: "agent-pay-now", title: "Let a healthy machine pay", story: "Node 1 is a real computer. It pays Node 2 (another real computer) for a small computing job. Both are healthy, so this should be allowed.", expect: "The payment goes through", ok: true, good: "It worked: the healthy machine was allowed to pay." },
-  { id: "attacker-push", title: "Try to install hacked software", story: "Pretend you are a hacker who stole one ordinary password-style key. You try to push new software to all the machines.", expect: "BRONT blocks it", ok: false, good: "BRONT blocked the hacker, as it should." },
-  { id: "classical", title: "Steal a key and try to take the money", story: "The same stolen key attacks two wallets: a normal wallet (built weak on purpose, for comparison) and BRONT's wallet.", expect: "Normal wallet is emptied, BRONT's is not", ok: false, good: "The normal wallet lost its money; BRONT refused the same attack." },
-];
-const MORE: Demo[] = [
-  { id: "rollback", title: "Install an old version", story: "Going back to older software can bring old security holes back.", expect: "Blocked", ok: false, good: "Blocked, as it should be." },
-  { id: "replay", title: "Replay an old health check", story: "We copy a real machine's earlier proof of health and send it again.", expect: "Blocked", ok: false, good: "Blocked, as it should be." },
-  { id: "agent-overspend", title: "A machine overspends", story: "Node 1 tries to pay more than it is allowed in one payment.", expect: "Blocked", ok: false, good: "Blocked, as it should be." },
-  { id: "agent-override", title: "Operator allows one big payment", story: "For an emergency, the operator signs a one-time permission for one payment over the limit.", expect: "Goes through, once", ok: true, good: "It went through once, as it should." },
-];
-const ALL = [...STEPS, ...MORE];
-
-function Outcome({ d, run }: { d: Demo; run: Run }) {
+function HourChart({ rows, now }: { rows: ProofRow[]; now: number }) {
+  const [hover, setHover] = useState<number | null>(null);
+  const buckets = useMemo(() => {
+    const b = Array.from({ length: 24 }, (_, i) => ({ i, pay: 0, ref: 0, start: now - (24 - i) * 3600 }));
+    for (const r of rows) {
+      const age = now - r.at;
+      if (age < 0 || age >= 86400) continue;
+      const i = 23 - Math.floor(age / 3600);
+      if (r.result === "reverted") b[i].ref++;
+      else if (r.kind === "PaymentEscrowed") b[i].pay++;
+    }
+    return b;
+  }, [rows, now]);
+  const max = Math.max(1, ...buckets.map((b) => b.pay + b.ref));
+  const W = 720, H = 180, padL = 28, padB = 22, padT = 8;
+  const bw = (W - padL) / 24;
+  const y = (v: number) => H - padB - (v / max) * (H - padB - padT);
+  const ticks = [0, Math.ceil(max / 2), max].filter((v, i, a) => a.indexOf(v) === i);
+  const tot = buckets.reduce((a, b) => ({ pay: a.pay + b.pay, ref: a.ref + b.ref }), { pay: 0, ref: 0 });
+  const h = hover != null ? buckets[hover] : null;
+  const hh = (t: number) => new Date(t * 1000).toISOString().slice(11, 16);
   return (
-    <div className={b.outcome}>
-      <div className={run.allMatched ? b.verdictOk : b.verdictBad}>{run.allMatched ? `✓ ${d.good}` : "Something unexpected happened. Details below."}</div>
-      <ol>
-        {run.steps.map((x: Step, i) => (
-          <li key={i}>
-            {x.title}: {x.note ? x.note : x.status === "success" ? <b style={{ color: "var(--ink)" }}>went through</b> : <><b style={{ color: "var(--bad)" }}>blocked by the blockchain</b>, because {plain(x.error)}</>}
-            {x.explorerUrl && <> · <a href={x.explorerUrl} target="_blank" rel="noreferrer">see the proof ↗</a></>}
-            {x.evmHash && <> · <VerifyLink hash={x.evmHash}>check it yourself ↗</VerifyLink></>}
-          </li>
+    <div>
+      <div style={{ display: "flex", gap: 16, flexWrap: "wrap", fontSize: 13, marginBottom: 6 }} aria-hidden>
+        <span><span style={{ display: "inline-block", width: 10, height: 10, borderRadius: 3, background: PAY, marginRight: 6 }} />Payments into escrow ({tot.pay})</span>
+        <span><span style={{ display: "inline-block", width: 10, height: 10, borderRadius: 3, background: REF, marginRight: 6 }} />On-chain refusals ({tot.ref})</span>
+        <span className={s.small} style={{ marginLeft: "auto" }}>{h ? `${hh(h.start)}–${hh(h.start + 3600)} UTC · ${h.pay} payments · ${h.ref} refusals` : "hover a bar for the hour"}</span>
+      </div>
+      <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label={`Payments and refusals per hour, last 24 hours: ${tot.pay} payments, ${tot.ref} refusals`} style={{ display: "block" }} onMouseLeave={() => setHover(null)}>
+        {ticks.map((t) => (
+          <g key={t}>
+            <line x1={padL} x2={W} y1={y(t)} y2={y(t)} stroke="rgba(24,1,2,0.08)" />
+            <text x={padL - 6} y={y(t) + 4} textAnchor="end" fontSize="10" fill="rgba(24,1,2,0.55)">{t}</text>
+          </g>
         ))}
-      </ol>
+        {buckets.map((b) => {
+          const x = padL + b.i * bw + 2;
+          const w = Math.max(2, bw - 4);
+          const yPay = y(b.pay), yTop = y(b.pay + b.ref);
+          return (
+            <g key={b.i} onMouseEnter={() => setHover(b.i)} onFocus={() => setHover(b.i)} tabIndex={0} aria-label={`${hh(b.start)} UTC: ${b.pay} payments, ${b.ref} refusals`}>
+              <rect x={padL + b.i * bw} y={padT} width={bw} height={H - padB - padT} fill={hover === b.i ? "rgba(24,1,2,0.05)" : "transparent"} />
+              {b.pay > 0 && <rect x={x} y={yPay} width={w} height={H - padB - yPay} rx={3} fill={PAY} />}
+              {b.ref > 0 && <rect x={x} y={yTop} width={w} height={Math.max(2, yPay - yTop - 2)} rx={3} fill={REF} />}
+              {b.i % 4 === 3 && <text x={x + w / 2} y={H - 6} textAnchor="middle" fontSize="10" fill="rgba(24,1,2,0.55)">{hh(b.start + 3600)}</text>}
+            </g>
+          );
+        })}
+        <line x1={padL} x2={W} y1={H - padB} y2={H - padB} stroke="rgba(24,1,2,0.25)" />
+      </svg>
+      <details style={{ marginTop: 6 }}>
+        <summary className={s.small} style={{ cursor: "pointer" }}>Table view</summary>
+        <div className={s.scroll}>
+          <table className={s.table}>
+            <thead><tr><th>Hour (UTC)</th><th>Payments</th><th>Refusals</th></tr></thead>
+            <tbody>{buckets.filter((b) => b.pay + b.ref > 0).map((b) => <tr key={b.i}><td>{hh(b.start)}–{hh(b.start + 3600)}</td><td>{b.pay}</td><td>{b.ref}</td></tr>)}</tbody>
+          </table>
+        </div>
+      </details>
     </div>
   );
 }
 
-function Check({ ok, yes, no }: { ok: boolean; yes: string; no: string }) {
-  return <li><span className={b.tick} style={{ background: ok ? C.teal : C.orange }}>{ok ? "✓" : "✕"}</span><span style={{ color: ok ? undefined : "var(--bad)" }}>{ok ? yes : no}</span></li>;
+function Kpi({ label, value, sub, href }: { label: string; value: React.ReactNode; sub?: React.ReactNode; href?: string }) {
+  const body = (<><div className={s.kpiLabel}>{label}</div><div className={s.kpiValue}>{value}</div>{sub && <div className={s.kpiSub}>{sub}</div>}</>);
+  return href ? <a href={href} className={s.kpi} style={{ textDecoration: "none", color: "inherit" }}>{body}</a> : <div className={s.kpi}>{body}</div>;
 }
 
-export default function Dashboard() {
-  const [st, setSt] = useState<any>(null);
-  const [results, setResults] = useState<Record<string, Run>>({});
-  const [run, setRun] = useState<Run | null>(null);
-  const [running, setRunning] = useState<string | null>(null);
-  const [err, setErr] = useState<string | null>(null);
-  const [token, setToken] = useState("");
-  const [connectOpen, setConnectOpen] = useState(false);
-  const [account, setAccount] = useState<QorexAccount | null>(null);
-  const polling = useRef(false);
+const statusBadge = (m: any) =>
+  m.revoked ? <span className={`${s.badge} ${s.bBad}`}>revoked</span>
+  : m.status !== "registered" ? <span className={`${s.badge} ${s.bWarn}`}>waiting for maker</span>
+  : m.stoppedByRecall ? <span className={`${s.badge} ${s.bBad}`}>stopped by recall</span>
+  : m.attestationFresh ? <span className={`${s.badge} ${s.bOk}`}>trusted · may pay</span>
+  : <span className={`${s.badge} ${s.bWarn}`}>health proof stale</span>;
 
-  const refresh = useCallback(async () => {
-    if (polling.current) return;
-    polling.current = true;
-    try {
-      setSt(await api(`${CONTROL}/state`));
-      setErr(null);
-    } catch (e) {
-      setErr(`Cannot reach the BRONT service right now: ${(e as Error).message}`);
-    } finally {
-      polling.current = false;
-    }
-  }, []);
+export default function Overview() {
+  const { data: st, err } = useFeed<any>("/state", 20_000);
+  const { data: proof } = useFeed<{ rows: ProofRow[]; total: number }>("/proof?limit=1000", 60_000);
+  const { data: roll } = useFeed<any>("/rollup/state", 60_000);
+  const { data: watch } = useFeed<any>("/rollup/watch", 60_000);
+  const now = Math.floor(Date.now() / 1000);
+  const rows = proof?.rows ?? [];
+  const day = rows.filter((r) => now - r.at < 86400);
 
-  useEffect(() => {
-    try { setToken(localStorage.getItem("bront-admin-token") ?? ""); } catch { /* private mode */ }
-    // like other QoreChain dApps: offer QoreX once on the first visit; "Browse without a wallet" closes it
-    try { if (!localStorage.getItem("bront-connect-seen")) { setConnectOpen(true); localStorage.setItem("bront-connect-seen", "1"); } } catch { /* ignore */ }
-    refresh();
-    const t = setInterval(refresh, 10_000);
-    return () => clearInterval(t);
-  }, [refresh]);
-
-  async function act(name: string, path: string, body?: unknown, admin = false) {
-    setRunning(name);
-    setErr(null);
-    try {
-      const r = await api(`${CONTROL}${path}`, { method: "POST", body: JSON.stringify(body ?? {}), admin });
-      if (r?.steps) { setRun(r); setResults((m) => ({ ...m, [name]: r })); }
-    } catch (e) {
-      setErr((e as Error).message);
-    } finally {
-      setRunning(null);
-      refresh();
-    }
-  }
-
-  const saveToken = (v: string) => { setToken(v); try { localStorage.setItem("bront-admin-token", v); } catch { /* ignore */ } };
+  const machines: any[] = st?.machines ?? [];
+  const providers: any[] = (st?.providers ?? []);
+  const consumers = machines.filter((m) => m.role !== "provider" && !providers.some((p) => p.machineId === m.machineId));
+  const activeMachines = machines.filter((m) => isActive(m) && m.attestationFresh && !m.stoppedByRecall);
+  const trustedProviders = providers.filter((p) => isActive(p) && p.attestationFresh && !p.stoppedByRecall);
+  const live = machines.filter((m) => !m.revoked);
+  const held = st ? live.reduce((a, m) => a + (Number(m.balance) || 0), 0) : null;
+  const spent = st ? live.reduce((a, m) => a + (Number(m.spentToday) || 0), 0) : null;
+  const caps = st ? live.reduce((a, m) => a + (Number(m.dailyCap) || 0), 0) : null;
+  const pays24 = day.filter((r) => r.kind === "PaymentEscrowed").length;
+  const delivered24 = day.filter((r) => r.kind === "DeliveryConfirmed").length;
+  const refusals24 = day.filter((r) => r.result === "reverted");
+  const releases: any[] = st?.releases ?? [];
+  const recalled = releases.filter((r) => r.status === "recalled");
+  const pending = releases.filter((r) => r.status === "pending");
+  const batches: any[] = roll?.batches ?? [];
+  const batchCount = batches.length ? Math.max(...batches.map((b) => b.index)) + 1 : null;
+  const verdicts: any[] = watch?.verdicts ?? [];
+  const lastVerdict = verdicts.length ? verdicts.reduce((a, v) => (v.batchIndex > a.batchIndex ? v : a)) : null;
+  const verdictOk = lastVerdict ? lastVerdict.rootOk && lastVerdict.withdrawalsOk !== false && !(lastVerdict.violations?.length) : null;
   const w = st?.relayer?.window;
-  const busy = running !== null || !!st?.busy;
-  const agents: any[] = st?.agents ?? [];
-  const registered: any[] = (st?.machines ?? []).filter((m: any) => m.status === "registered");
-  const live = registered.filter((m) => !m.revoked);
-  const pending = (st?.machines ?? []).filter((m: any) => m.status === "pending");
-  const recalls = (st?.releases ?? []).filter((r: any) => r.recall?.done);
-  const stopped = live.filter((m: any) => m.stoppedByRecall);
-  const lastRun: Run | null = run ?? st?.runs?.[0] ?? null;
-
-  const runButton = (d: Demo, small = false) => (
-    <button className={`${b.runBtn} ${small ? b.runSmall : ""}`} disabled={busy} onClick={() => act(d.id, `/demo/${d.id}`)}>
-      {running === d.id ? <><span className={b.spinner} /> Running on the blockchain…</> : results[d.id] ? "Run again" : small ? "Try it" : "Run this step"}
-    </button>
-  );
-  const waitNote = (d: Demo) =>
-    running === d.id ? <span className={b.muted} style={{ fontSize: 14 }}>This takes 10 to 60 seconds. Keep this page open.</span>
-      : busy ? <span className={b.muted} style={{ fontSize: 14 }}>Wait for the running step to finish.</span> : null;
+  const jobAgent = (st?.agents ?? []).find((a: any) => a.lastJob);
+  const reasons = Object.entries(refusals24.reduce<Record<string, number>>((a, r) => { const k = r.reason || r.kind; a[k] = (a[k] || 0) + 1; return a; }, {})).sort((a, b) => b[1] - a[1]);
 
   return (
-    <div className={`${b.root} ${figtree.className}`}>
-      <Nav active="/dashboard" cta={account ? { label: "Wallet connected ✓", short: "Wallet ✓", onClick: () => document.getElementById("your-wallet")?.scrollIntoView({ behavior: "smooth" }) } : { label: "Connect QoreX", short: "Connect", onClick: () => setConnectOpen(true) }} />
-      <ConnectModal open={connectOpen} onClose={() => setConnectOpen(false)} onConnected={setAccount} />
-      <main className={b.container}>
-        <div className={b.dashHead}>
-          <span className={b.eyebrow} style={{ justifySelf: "start" }}><span className={`${b.dot} ${b.live}`} />Live on QoreChain testnet · test money only</span>
-          <h1 className={b.h1} style={{ fontSize: "clamp(36px, 5vw, 60px)" }}>Test BRONT in 3 clicks.</h1>
-          <p className={b.body} style={{ margin: 0, maxWidth: 720, fontSize: 18 }}>
-            BRONT lets a machine pay only while it can prove it is authorized: approved software, a fresh health proof, not recalled or switched off, and within its budget. Press the three buttons below,
-            in order. Each one does something real on the blockchain and tells you, right under the button, what happened.
-            Nothing to install and nothing to sign in to.
+    <Shell active="/dashboard" title="Overview">
+      <div className={s.pageHead}>
+        <div>
+          <h1 className={s.h1}>Machine trust network · live</h1>
+          <p className={s.lead}>
+            Machines on QoreChain Diana testnet that may only spend money while their maker credential, health proof, approved software, spending policy and revocation status all check out.
+            Two machines run unattended on a VPS and pay each other for compute; a phone can join as a third.
           </p>
         </div>
+        <a className={`${s.btn}`} href="/lab">Try to break it → Security Lab</a>
+      </div>
+      {err && !st && <p className={s.note} role="alert">Live data is unavailable right now ({err}). Every number below shows "—" until it loads.</p>}
 
-        {account ? (
-          <div id="your-wallet">
-            <WalletCard account={account} onDisconnect={() => setAccount(null)} providerNative={agents.find((x) => x.machine === "agent-2")?.kem?.account}
-              wallet={st?.contracts?.MachineWallet} agentMachineId={agents.find((x) => x.machine === "agent-1")?.machineId} />
+      <div className={s.kpis}>
+        <Kpi label="Machines trusted to pay" value={st ? `${activeMachines.length}/${live.length}` : "—"} sub="credential + fresh health proof + approved release" href="/fleet" />
+        <Kpi label="Trusted service providers" value={st ? trustedProviders.length : "—"} sub={st ? `${providers.length - trustedProviders.length} revoked or untrusted` : undefined} href="/services" />
+        <Kpi label="Held in machine wallets" value={held == null ? "—" : fusd(held)} sub="test tokens, MachineWallet v6" />
+        <Kpi label="Spent today" value={spent == null ? "—" : fusd(spent)} sub={caps ? `of ${fusd(caps)} combined daily caps` : undefined} />
+        <Kpi label="Payments · last 24 h" value={proof ? pays24 : "—"} sub={proof ? `${delivered24} receipts released escrow` : undefined} href="/services" />
+        <Kpi label="On-chain refusals · 24 h" value={proof ? refusals24.length : "—"} sub="real reverts, each with a tx" href="/security" />
+        <Kpi label="Recalled releases" value={st ? recalled.length : "—"} sub={st ? `${pending.length} proposals awaiting 2-of-3` : undefined} href="/security" />
+        <Kpi label="Rollup batches (bront-1)" value={batchCount ?? "—"} sub={lastVerdict ? `watchtower on #${lastVerdict.batchIndex}: ${verdictOk ? "roots match" : "violation"}` : undefined} href="/rollup" />
+      </div>
+
+      <div className={s.grid2}>
+        <section className={s.panel}>
+          <div className={s.panelHead}>
+            <h2 className={s.panelTitle}>Payments and refusals per hour</h2>
+            <span className={s.small}>EVM lane, last 24 h, from on-chain events</span>
           </div>
-        ) : (
-          <div className={b.step} style={{ marginTop: 28, gridTemplateColumns: "1fr auto", alignItems: "center" }}>
-            <div>
-              <h2 className={b.stepTitle} style={{ margin: 0 }}>Test with your own wallet</h2>
-              <p className={b.body} style={{ margin: "6px 0 0" }}>Connect QoreX to pay a BRONT machine and try to hack BRONT from your own wallet. No wallet? The 3 steps below need none.</p>
-            </div>
-            <button className={b.runBtn} onClick={() => setConnectOpen(true)}>Connect QoreX</button>
-          </div>
-        )}
+          {proof ? <HourChart rows={rows} now={now} /> : <p className={s.small}>Loading events…</p>}
+        </section>
 
-        {err && <p className={b.err}>{err}</p>}
+        <section className={s.panel}>
+          <div className={s.panelHead}><h2 className={s.panelTitle}>Security status</h2><a className={s.small} href="/security">details →</a></div>
+          <ul className={s.list} style={{ paddingLeft: 0, listStyle: "none" }}>
+            <li>{st ? (recalled.length ? <span className={`${s.badge} ${s.bBad}`}>{recalled.length} recalled</span> : <span className={`${s.badge} ${s.bOk}`}>no recalls</span>) : "—"} {recalled.map((r) => `${r.deviceClass} ${r.version}`).join(", ")}</li>
+            <li style={{ marginTop: 6 }}>{st ? <span className={`${s.badge} ${machines.some((m) => m.revoked) ? s.bWarn : s.bOk}`}>{machines.filter((m) => m.revoked).length} revoked machine(s)</span> : "—"}</li>
+            <li style={{ marginTop: 6 }}>{st ? <span className={`${s.badge} ${s.bMuted}`}>classical control wallet: {fusd(st.classicalWalletFusd)}</span> : "—"} <span className={s.small}>a deliberately weak wallet, for comparison</span></li>
+          </ul>
+          <h3 style={{ fontSize: 14, margin: "14px 0 4px" }}>Why payments were refused (24 h)</h3>
+          {proof ? (reasons.length ? (
+            <ul className={s.list}>{reasons.slice(0, 6).map(([k, n]) => <li key={k}><code>{k}</code> × {n}</li>)}</ul>
+          ) : <p className={s.small}>No refusals in the last 24 h.</p>) : <p className={s.small}>Loading…</p>}
+          <p className={s.note}>Every refusal is a real reverted transaction; press verify to have your browser re-derive the reason from QoreChain.</p>
+        </section>
+      </div>
 
-        <div className={b.steps}>
-          {STEPS.map((d, i) => (
-            <article key={d.id} className={b.step}>
-              <span className={`${b.stepNum} ${results[d.id]?.allMatched ? b.stepDone : ""}`}>{results[d.id]?.allMatched ? "✓" : i + 1}</span>
-              <div>
-                <h2 className={b.stepTitle}>{d.title}</h2>
-                <p className={b.body} style={{ margin: 0 }}>{d.story}</p>
-                <p style={{ margin: "10px 0 0", fontSize: 15 }}><b style={{ fontWeight: 600 }}>What should happen:</b> {d.expect}.</p>
-                <div className={b.stepActions}>{runButton(d)}{waitNote(d)}</div>
-                {results[d.id] && <Outcome d={d} run={results[d.id]} />}
-              </div>
-            </article>
-          ))}
+      <section className={s.panel} style={{ marginTop: 16 }}>
+        <div className={s.panelHead}>
+          <h2 className={s.panelTitle}>Machines on the network</h2>
+          <a className={s.small} href="/fleet">all machines →</a>
         </div>
-        {STEPS.every((d) => results[d.id]?.allMatched) && (
-          <p className={b.body} style={{ marginTop: 20, fontSize: 18 }}>
-            <b style={{ fontWeight: 600, color: "var(--ink)" }}>That&apos;s the whole idea:</b> authorized machines can pay, and a stolen classical key alone cannot move a machine&apos;s money or approve software.
-            Every &quot;see the proof&quot; link opens the real transaction on the QoreChain explorer. &quot;Check it yourself&quot; makes your own browser verify its post-quantum signatures and the chain&apos;s answer, without trusting BRONT&apos;s servers.
-          </p>
-        )}
-
-        <RecallReplay />
-
-        <div className={b.sectionHead}>
-          <div>
-            <h2 className={b.h2} style={{ fontSize: "clamp(30px, 4vw, 48px)" }}>The machines, right now</h2>
-            <p className={b.body} style={{ margin: "8px 0 0" }}>Two real computers run BRONT on a server and pay each other every 15 minutes, with nobody touching them. Green ticks mean the machine is trusted and may pay.</p>
-          </div>
-        </div>
-        {recalls.length > 0 && stopped.length > 0 && (
-          <div className={b.banner}>
-            <b>Software recall in effect.</b> {stopped.map((m: any) => nice(m.label)).join(", ")} {stopped.length === 1 ? "is" : "are"} stopped from paying until
-            {stopped.length === 1 ? " it installs" : " they install"} a newer approved version. <a href="/maker">Read the advisory →</a>
-          </div>
-        )}
-        <div className={b.dashGrid}>
-          {!st && !err && <div className={b.mCard}><span className={b.muted}>Loading the machines…</span></div>}
-          {live.map((m: any) => {
-            const a = agents.find((x) => x.machineId?.toLowerCase() === m.machineId.toLowerCase());
-            const isPhone = m.kind !== "agent";
-            const neverCheckedIn = m.lastAttestationAgeSec == null && !a;
-            if (isPhone && neverCheckedIn) {
+        {!st ? <p className={s.small}>Loading…</p> : (
+          <div className={s.mcards}>
+            {[...consumers, ...providers].filter((m, i, a) => a.findIndex((x) => x.machineId === m.machineId) === i).map((m) => {
+              const pct = m.dailyCap ? Math.min(100, (m.spentToday / m.dailyCap) * 100) : 0;
+              const role = providers.some((p) => p.machineId === m.machineId) ? `provider · ${m.category ?? "—"}` : m.kind === "phone" ? "phone machine · consumer" : "edge compute node · consumer";
               return (
-                <article key={m.machineId} className={b.mCard}>
-                  <div className={b.mTop}>
-                    <div>
-                      <div className={b.mName}>Phone</div>
-                      <div className={b.muted} style={{ fontSize: 14 }}>A phone that joined as a machine</div>
-                    </div>
-                    <span className={b.badge} style={{ background: "rgba(24,1,2,.06)" }}>Waiting</span>
+                <article key={m.machineId} className={s.mcard} style={m.revoked ? { opacity: 0.7 } : undefined}>
+                  <div style={{ display: "flex", justifyContent: "space-between", gap: 8, alignItems: "baseline" }}>
+                    <strong>{m.label}</strong>{statusBadge(m)}
                   </div>
-                  <p className={b.body} style={{ fontSize: 15 }}>This phone was registered but has not checked in yet, so it cannot pay. That is normal. You can turn your own phone into a machine too.</p>
-                  <div className={b.mFoot}><span /><a href="/machine">Use your phone →</a></div>
+                  <div className={s.small}>{role} · {m.deviceClass}</div>
+                  <div className={s.small} style={{ marginTop: 6 }}>software {m.attestedFirmware ?? "—"} · health proof {m.lastAttestationAgeSec != null ? ago(now - m.lastAttestationAgeSec) : "—"}</div>
+                  <div style={{ marginTop: 8, display: "flex", justifyContent: "space-between", fontSize: 14 }}>
+                    <span>balance <strong>{fusd(m.balance)}</strong></span>
+                    <span className={s.small}>{fusd(m.spentToday)} / {fusd(m.dailyCap)} today</span>
+                  </div>
+                  <div className={s.bar} role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(pct)} aria-label="spent today vs daily cap"><div className={s.barFill} style={{ width: `${pct}%` }} /></div>
+                  <div style={{ marginTop: 8 }}><a href={`/m/${m.machineId}`}>passport →</a></div>
                 </article>
               );
-            }
-            const approved = a ? !!a.running.approvedOnChain : !!m.attestedFirmware;
-            const withinCap = Number(m.spentToday) < Number(m.dailyCap);
-            const canPay = approved && m.attestationFresh && !m.revoked && !m.stoppedByRecall && withinCap;
-            return (
-              <article key={m.machineId} className={b.mCard}>
-                <div className={b.mTop}>
-                  <div>
-                    <div className={b.mName}>{nice(m.label)}</div>
-                    <div className={b.muted} style={{ fontSize: 14 }}>{isPhone ? "Phone" : "Server computer"} · {m.role === "provider" ? `sells ${String(m.category ?? "compute").toLowerCase()} jobs` : "buys services"}</div>
-                  </div>
-                  <span className={`${b.badge} ${canPay ? b.badgeOk : b.badgeBad}`}>{canPay ? "Allowed to pay now" : "Not allowed to pay now"}</span>
-                </div>
-                <ul className={b.checks}>
-                  <Check ok={approved} yes="Runs approved software" no="Runs software nobody approved" />
-                  <Check ok={!!m.attestationFresh} yes={`Proved it is healthy ${age(m.lastAttestationAgeSec)}`} no={m.lastAttestationAgeSec == null ? "Has not proved it is healthy yet" : `Last health proof is too old (${age(m.lastAttestationAgeSec)})`} />
-                  <Check ok={!m.stoppedByRecall} yes="Its software is not recalled" no="Its software was recalled" />
-                  <Check ok={withinCap} yes={`Spent ${m.spentToday} of its ${m.dailyCap} daily limit`} no={`Used its whole daily limit (${m.dailyCap})`} />
-                </ul>
-                <div className={b.mFoot}>
-                  <span>Balance <b style={{ color: "var(--ink)", fontWeight: 500 }}>{m.balance}</b> test dollars · evidence: software measurement, no hardware root of trust</span>
-                  <a href={`/m/${m.machineId}`}>History →</a>
-                </div>
-              </article>
-            );
-          })}
-        </div>
-
-        <div className={b.sectionHead}>
-          <div>
-            <h2 className={b.h2} style={{ fontSize: "clamp(30px, 4vw, 48px)" }}>More attacks to try</h2>
-            <p className={b.body} style={{ margin: "8px 0 0" }}>Optional. Same idea: press &quot;Try it&quot; and the answer appears in the card.</p>
+            })}
           </div>
-        </div>
-        <div className={b.tries}>
-          {MORE.map((d) => (
-            <div key={d.id} className={`${b.try} ${b.tryCard}`}>
-              <span className={b.tryTitle}>{d.title}</span>
-              <p>{d.story}</p>
-              <span className={b.expect} style={{ background: d.ok ? "rgba(58,166,138,.16)" : "rgba(241,107,70,.16)", color: d.ok ? C.teal : C.orange }}>Should: {d.expect}</span>
-              <div>{runButton(d, true)}</div>
-              {running === d.id && <span className={b.muted} style={{ fontSize: 14 }}>Takes 10 to 60 seconds…</span>}
-              {results[d.id] && <Outcome d={d} run={results[d.id]} />}
-            </div>
-          ))}
-        </div>
+        )}
+        {jobAgent?.lastJob && (
+          <p className={s.note}>
+            Latest compute job ({ago(Date.parse(jobAgent.lastJob.at) / 1000)}): {jobAgent.machine} paid the COMPUTE provider into escrow to SHA-256 a payload over HTTP.
+            Result <code className={s.mono}>{short(jobAgent.lastJob.result, 10)}</code> {jobAgent.lastJob.resultOk ? "matches the payer's own hash" : "did not match the payer's own hash"}
+            {jobAgent.lastJob.receiptOk ? "; the provider's ML-DSA-87 receipt released escrow" : ""}.{" "}
+            <VerifyLink hash={jobAgent.lastJob.receiptTx}>verify the receipt ↗</VerifyLink>
+          </p>
+        )}
+      </section>
 
-        <div className={b.sectionHead}><h2 className={b.h2} style={{ fontSize: "clamp(30px, 4vw, 48px)" }}>Words used here</h2></div>
-        <div className={b.gloss}>
-          <div><b>Blocked by the blockchain</b><span>The blockchain itself refused the action. It is still recorded, so anyone can check it with the &quot;see the proof&quot; link.</span></div>
-          <div><b>Quantum-safe signature</b><span>A digital signature (ML-DSA-87, a NIST post-quantum standard) designed to resist forgery even by quantum computers. Ordinary crypto keys (ECDSA) could be broken by a large enough quantum computer.</span></div>
-          <div><b>Health proof</b><span>The machine measures the software it runs and signs the answer to a fresh question from the blockchain.</span></div>
-          <div><b>Approved software</b><span>2 of 3 people (maker, auditor, operator) must sign a software version before machines may run it and pay.</span></div>
-          <div><b>Recall</b><span>2 of 3 people mark a version unsafe. Every machine running it stops paying at once.</span></div>
-          <div><b>Test dollars</b><span>A test token on the testnet. No real money is used anywhere.</span></div>
-        </div>
+      <div className={s.grid2}>
+        <section className={s.panel}>
+          <div className={s.panelHead}><h2 className={s.panelTitle}>Network activity</h2><a className={s.small} href="/proof">every transaction →</a></div>
+          {!proof ? <p className={s.small}>Loading…</p> : (
+            <ul className={s.feed}>
+              {rows.slice(0, 15).map((r, i) => (
+                <li key={`${r.evmHash ?? ""}-${i}`}>
+                  <span className={`${s.badge} ${r.result === "reverted" ? s.bBad : s.bOk}`}>{r.result === "reverted" ? "refused" : r.feature}</span>
+                  <span style={{ minWidth: 0 }}>
+                    <strong>{r.result === "reverted" ? (r.reason ?? r.kind) : r.kind}</strong>{r.machineId ? ` · ${labelOf(st, r.machineId)}` : ""}
+                    <div className={s.small} style={{ overflowWrap: "anywhere" }}>{r.detail}</div>
+                  </span>
+                  <span className={s.small} style={{ textAlign: "right", whiteSpace: "nowrap" }}>
+                    {ago(r.at)}<br />
+                    {r.explorerUrl && <a href={r.explorerUrl} target="_blank" rel="noreferrer">tx ↗</a>} <VerifyLink hash={r.evmHash}>verify</VerifyLink>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
 
-        <details className={b.tech}>
-          <summary>For technical judges: contracts, releases, relayer, wallets, admin</summary>
-          <div className={o.meta} style={{ textAlign: "left", margin: "4px 0 12px" }}>
-            {st?.relayer ? (
-              <>
-                Relayer <span className="mono">{short(st.relayer.relayer.evm, 8)}</span> · {st.relayer.balanceQOR.toFixed(2)} QOR · EVM window{" "}
-                <span className={`${o.badge} ${w?.live && Number(w.remainingTxs) >= 40 ? o.ok : o.warn}`}>{w?.live ? `${w.remainingTxs} txs · ${w.remainingBlocks} blocks left` : "closed"}</span>
-              </>
-            ) : st ? "relayer offline" : "loading live data…"}
-            {" "}· MachineWallet <span className="mono">{short(st?.contracts?.MachineWallet, 8)}</span> (v6) · Diana EVM chain id 9800 · ML-DSA-87 checked by the <code>pqcVerify</code> precompile (0x0A01) · Live agent JSON:{" "}
-            <a href="/agents/1/status" target="_blank" rel="noreferrer">/agents/1/status</a>, <a href="/agents/2/status" target="_blank" rel="noreferrer">/agents/2/status</a>
-          </div>
-
-          <WalletPanel wallet={st?.contracts?.MachineWallet} agentMachineId={agents.find((x) => x.machine === "agent-1")?.machineId} providerNative={agents.find((x) => x.machine === "agent-2")?.kem?.account} />
-
-          <section className={o.card} style={{ marginTop: 16 }}>
-            <h2>Machines (raw)</h2>
-            <table className={o.table}>
-              <thead><tr><th>Machine</th><th>Running / attested</th><th>Attestation</th><th>Status</th><th>Spent today</th><th>Balance</th><th></th></tr></thead>
-              <tbody>
-                {registered.map((m: any) => {
-                  const a = agents.find((x) => x.machineId?.toLowerCase() === m.machineId.toLowerCase());
-                  return (
-                    <tr key={m.machineId}>
-                      <td>{m.label} <span className={o.chip}>{m.kind === "agent" ? "VPS edge node" : "phone"}</span> <span className={`${o.chip} ${m.role === "provider" ? o.chipOn : ""}`}>{m.role === "provider" ? `${m.category ?? "COMPUTE"} provider` : "consumer"}</span>{m.kemKeyBound && <span className={o.chip} title="ML-KEM-1024 key bound (sealed fixes)">KEM</span>}<div className={`${o.hash} mono`}><a href={`/m/${m.machineId}`}>{short(m.machineId)}</a></div></td>
-                      <td>{a ? <>v{a.running.version} <span className={`${o.badge} ${a.running.approvedOnChain ? o.ok : o.bad}`}>{a.running.approvedOnChain ? "approved" : "UNAPPROVED"}</span><div className={`${o.hash} mono`}>{short(a.running.manifestHash)}</div></> : m.attestedFirmware ?? "—"}</td>
-                      <td><span className={`${o.badge} ${m.attestationFresh ? o.ok : o.warn}`}>{m.attestationFresh ? "fresh" : "stale"}</span><div className={o.hash}>{age(m.lastAttestationAgeSec)}</div></td>
-                      <td>{m.revoked ? <span className={`${o.badge} ${o.bad}`}>revoked</span> : m.stoppedByRecall ? <span className={`${o.badge} ${o.bad}`}>stopped by recall</span> : <span className={`${o.badge} ${o.ok}`}>active</span>}</td>
-                      <td>{m.spentToday} / {m.dailyCap} fUSD</td>
-                      <td>{m.balance} fUSD</td>
-                      <td>{!m.revoked && <button className={o.small} disabled={busy} onClick={() => act("revoke", "/machines/revoke", { machineId: m.machineId }, true)}>revoke (admin)</button>}</td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-            {pending.length > 0 && (
-              <>
-                <h2 style={{ marginTop: 14 }}>Waiting for the maker</h2>
-                {pending.map((m: any) => (
-                  <div key={m.machineId} className={o.pending}>
-                    <span><b className="mono">{m.shortCode}</b> · {m.kind} · {short(m.machineId)}</span>
-                    <button className={o.small} disabled={busy} onClick={() => act("approve", "/approve-registration", { machineId: m.machineId }, true)}>maker approves (ML-DSA-87, admin)</button>
-                  </div>
+        <div style={{ display: "grid", gap: 16, alignContent: "start" }}>
+          <section className={s.panel}>
+            <div className={s.panelHead}><h2 className={s.panelTitle}>Software releases</h2><a className={s.small} href="/maker">maker →</a></div>
+            {!st ? <p className={s.small}>Loading…</p> : (
+              <ul className={s.list} style={{ paddingLeft: 0, listStyle: "none" }}>
+                {Object.entries(st.lastApproved ?? {}).map(([cls, v]) => (
+                  <li key={cls} style={{ marginBottom: 4 }}><code>{cls}</code>: {v ? <span className={`${s.badge} ${s.bOk}`}>{String(v)} approved</span> : <span className={`${s.badge} ${s.bMuted}`}>none approved</span>}</li>
                 ))}
+                {pending.length > 0 && <li className={s.small} style={{ marginTop: 6 }}>{pending.length} proposal(s) without a 2-of-3 quorum: {pending.map((r) => `${r.version} (#${r.id})`).join(", ")}. Proposals are open; only approval counts.</li>}
+              </ul>
+            )}
+          </section>
+          <section className={s.panel}>
+            <div className={s.panelHead}><h2 className={s.panelTitle}>Rollup settlement</h2><a className={s.small} href="/rollup">bront-1 →</a></div>
+            {!roll ? <p className={s.small}>Loading…</p> : (
+              <>
+                <div className={s.small}>{roll.settlementMode} · {roll.executionVm} · {roll.status}</div>
+                <div style={{ marginTop: 6 }}>{batchCount ?? "—"} batches anchored · {roll.pending?.posts?.length ?? 0} posts waiting · {roll.pending?.rejected?.length ?? 0} rejected pending</div>
+                {batches[0] && <div className={s.small} style={{ marginTop: 4 }}>latest #{batches[0].index}, {ago(Date.parse(batches[0].at) / 1000)}, {batches[0].entries} entries · <a href={batches[0].explorerUrl} target="_blank" rel="noreferrer">anchor ↗</a></div>}
+                {lastVerdict && <div style={{ marginTop: 6 }}><span className={`${s.badge} ${verdictOk ? s.bOk : s.bBad}`}>watchtower #{lastVerdict.batchIndex}: {verdictOk ? "roots match" : "violation"}</span> <span className={s.small}>signed ML-DSA-87; re-run it on /rollup</span></div>}
               </>
             )}
           </section>
-
-          <div className={o.grid} style={{ marginTop: 16 }}>
-            <section className={o.card}>
-              <h2>Releases (2-of-3 ML-DSA-87)</h2>
-              <table className={o.table}>
-                <thead><tr><th>#</th><th>Class</th><th>Version</th><th>Approvals</th><th>Status</th></tr></thead>
-                <tbody>
-                  {(st?.releases ?? []).slice(0, 10).map((r: any) => (
-                    <tr key={r.id}>
-                      <td>{r.id}</td>
-                      <td className={o.hash}>{r.deviceClass}</td>
-                      <td>{r.version}<div className={`${o.hash} mono`}>{short(r.manifestHash)}</div></td>
-                      <td>{["maker", "auditor", "operator"].map((role) => <span key={role} className={`${o.chip} ${r.approvals.includes(role) ? o.chipOn : ""}`}>{role}</span>)}</td>
-                      <td><span className={`${o.badge} ${r.status === "approved" ? o.ok : r.status === "revoked" || r.status.startsWith("recalled") ? o.bad : o.dim}`}>{r.status}</span></td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </section>
-
-            <section className={o.card}>
-              <h2>Stolen classical key: control vs BRONT</h2>
-              <table className={o.table}>
-                <tbody>
-                  <tr><td><b>ClassicalMachineWallet</b><div className={o.hash}>DELIBERATELY WEAK control · trusts msg.sender</div></td><td>{st?.classicalWalletFusd ?? "…"} fUSD left</td></tr>
-                  <tr><td><b>BRONT MachineWallet v6</b><div className={o.hash}>ML-DSA-87 + category policy + trust checks + escrow + dispute window + velocity freeze + operator co-signed withdrawals</div></td><td>{st ? `${registered.reduce((acc: number, m: any) => acc + (m.balance ?? 0), 0).toFixed(2)} fUSD held for machines` : "…"}</td></tr>
-                </tbody>
-              </table>
-              <p className={o.note}>The same classical key (the relayer&apos;s EVM key, imagine it stolen) owns the weak wallet. Step 3 drains the weak wallet and is refused by BRONT.</p>
-              {recalls.length > 0 && <p className={o.note}>Recalls: {recalls.slice(0, 3).map((r: any) => `${r.deviceClass} ${r.version} (#${r.id}, severity ${r.recall.severity}, by ${r.recall.votes.join(" + ")})`).join(" · ")}</p>}
-            </section>
-          </div>
-
-          {lastRun && (
-            <section className={o.card} style={{ marginTop: 16 }}>
-              <h2>Last run (raw EVM receipts): {ALL.find((d) => d.id === lastRun.name)?.title ?? lastRun.name}</h2>
-              <table className={o.table}>
-                <thead><tr><th>Step</th><th>Result</th><th>Expected</th><th>Tx</th></tr></thead>
-                <tbody>
-                  {lastRun.steps.map((x, i) => (
-                    <tr key={i}>
-                      <td>{x.title}</td>
-                      <td>{x.note ?? (x.status === "success" ? "success" : `reverted: ${x.error}${x.errorArgs?.length ? `(${x.errorArgs.join(", ")})` : ""}`)}</td>
-                      <td>{x.expected ? `${x.ok ? "✓" : "✗"} ${x.expected.status}${x.expected.error ? ` ${x.expected.error}` : ""}` : ""}</td>
-                      <td>{x.explorerUrl ? <a href={x.explorerUrl} target="_blank" rel="noreferrer" className="mono">{short(x.cosmosHash, 8)}</a> : "—"}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-              <p className={o.note}>{new Date(lastRun.finishedAt).toLocaleString()}. On the explorer, switch the network to Testnet; a refusal shows as &quot;execution reverted&quot;.</p>
-            </section>
-          )}
-
-          <section className={o.card} style={{ marginTop: 16 }}>
-            <h2>Maker / operator (admin)</h2>
-            <p className={o.note}>Approving and revoking machines needs the admin token (on the VPS: /opt/bront/apps/control/control.env). Stored only in this browser.</p>
-            <input className={o.input} type="password" placeholder="admin token" value={token} onChange={(e) => saveToken(e.target.value)} />
+          <section className={s.panel}>
+            <div className={s.panelHead}><h2 className={s.panelTitle}>Relayer window</h2></div>
+            {!w ? <p className={s.small}>{st ? "No window data" : "Loading…"}</p> : (
+              <>
+                <div>{w.live ? <span className={`${s.badge} ${s.bOk}`}>open</span> : <span className={`${s.badge} ${s.bBad}`}>closed</span>} {w.remainingTxs} of {w.maxTxs} txs left · {w.remainingBlocks} blocks</div>
+                <div className={s.bar}><div className={s.barFill} style={{ width: `${Math.min(100, (Number(w.usedTxs) / Math.max(1, Number(w.maxTxs))) * 100)}%` }} /></div>
+                <p className={s.note}>The relayer submits machines' ML-DSA-87-signed actions through a scoped window limited to {w.allowedTargets?.length ?? "—"} BRONT contracts. Relayer gas balance {st.relayer.balanceQOR?.toFixed?.(2) ?? "—"} QOR.</p>
+              </>
+            )}
           </section>
-        </details>
-      </main>
-      <Footer />
-    </div>
+        </div>
+      </div>
+    </Shell>
   );
 }

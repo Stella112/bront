@@ -213,7 +213,8 @@ export default function Landing() {
           <h2 className={s.h2}>Try it yourself</h2>
           <div className={s.ctaRow}>
             <span className={s.ctaNote}>Attack the machines, watch BRONT refuse</span>
-            <a href="/dashboard" className={s.cta}>Open dashboard</a>
+            <a href="/lab" className={s.cta}>Open the Security Lab</a>
+            <a href="/dashboard" className={s.cta}>Open the control centre</a>
           </div>
           <div style={{ marginTop: 96 }}><ShapeRow /></div>
         </section>

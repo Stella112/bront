@@ -344,6 +344,7 @@ export default function MachinePage() {
   const registered = reg?.registered && !reg?.revoked;
   return (
     <main className={s.wrap}>
+      <p style={{ margin: "0 0 8px", fontSize: 14 }}><a href="/dashboard">← BRONT control centre</a> · <a href="/fleet">fleet</a></p>
       <h1 className={s.title}>BRONT machine</h1>
       <p className={s.sub}>This phone is a machine on QoreChain Diana testnet. Its ML-DSA-87 key was generated in this browser (testnet only).</p>
 

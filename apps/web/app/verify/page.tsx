@@ -5,6 +5,7 @@
 import { useEffect, useState } from "react";
 import s from "../page.module.css";
 import { CantCheck, VerifyPanel } from "../ui/verify";
+import { Shell } from "../ui/shell";
 
 const EXAMPLES: [string, string][] = [
   ["a machine pays for a service", "0xaa4c3c4a213e8cdb98bd8768e338aa81102faf1073f920016b47d9340f0c7db7"],
@@ -31,7 +32,8 @@ export default function Verify() {
     try { window.history.replaceState(null, "", `/verify?tx=${h}`); } catch { /* ignore */ }
   };
   return (
-    <main className={s.wrap}>
+    <Shell active="/verify" title="Verify a transaction">
+    <main className={s.wrap} style={{ maxWidth: "none", margin: 0, padding: 0 }}>
       <header className={s.header}>
         <div>
           <h1 className={s.title}>Verify it yourself</h1>
@@ -60,5 +62,6 @@ export default function Verify() {
         <p className={s.meta} style={{ textAlign: "left" }}>Code: <code>packages/verify</code> (tests: <code>pnpm -C packages/verify test</code>, real transactions pass and tampered ones fail).</p>
       </section>
     </main>
+    </Shell>
   );
 }

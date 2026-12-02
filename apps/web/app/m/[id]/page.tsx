@@ -9,6 +9,7 @@ import QRCode from "qrcode";
 import s from "../../page.module.css";
 import { api, age, CONTROL, short } from "@/lib/api";
 import { VerifyLink } from "../../ui/verify";
+import { Shell } from "../../ui/shell";
 
 const Yes = ({ ok, yes = "yes", no = "no" }: { ok: boolean; yes?: string; no?: string }) => <span className={`${s.badge} ${ok ? s.ok : s.bad}`}>{ok ? yes : no}</span>;
 
@@ -24,7 +25,8 @@ export default function Passport() {
   }, [id]);
 
   return (
-    <main className={s.wrap}>
+    <Shell active="/fleet" title="Machine passport">
+    <main className={s.wrap} style={{ maxWidth: "none", margin: 0, padding: 0 }}>
       <header className={s.header}>
         <div>
           <h1 className={s.title}>Machine passport</h1>
@@ -76,5 +78,6 @@ export default function Passport() {
         </>
       )}
     </main>
+    </Shell>
   );
 }

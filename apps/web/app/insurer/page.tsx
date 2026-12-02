@@ -10,6 +10,7 @@ import { open as openSealed, sealKeysFromSeed, isQoreSealError, type SealKeyPair
 import { INCIDENT_SEAL } from "@bront/pq";
 import s from "../page.module.css";
 import { api, CONTROL, short } from "@/lib/api";
+import { Shell } from "../ui/shell";
 
 interface Inc { refTxHash: Hex; kind: string; machineId: string; envelopeHash: Hex; uri: string; postedAt: number; postExplorerUrl: string | null }
 interface Opened { inc: Inc; ok: boolean; report?: any; error?: string }
@@ -57,7 +58,8 @@ export default function Insurer() {
   }, [opened]);
 
   return (
-    <main className={s.wrap}>
+    <Shell active="/insurer" title="Insurer">
+    <main className={s.wrap} style={{ maxWidth: "none", margin: 0, padding: 0 }}>
       <header className={s.header}>
         <div>
           <h1 className={s.title}>Insurer view (demo)</h1>
@@ -111,5 +113,6 @@ export default function Insurer() {
         </table>
       </section>
     </main>
+    </Shell>
   );
 }

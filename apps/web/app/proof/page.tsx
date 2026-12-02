@@ -5,6 +5,7 @@ import { Fragment, useEffect, useMemo, useState } from "react";
 import s from "../page.module.css";
 import { api, CONTROL, short } from "@/lib/api";
 import { CantCheck, VerifyPanel } from "../ui/verify";
+import { Shell } from "../ui/shell";
 
 interface Row {
   block: number; at: number; evmHash: string; explorerUrl?: string; feature: string; kind: string;
@@ -34,7 +35,8 @@ export default function Proof() {
   const refusals = (data?.rows ?? []).filter((r) => r.result === "reverted").length;
 
   return (
-    <main className={s.wrap}>
+    <Shell active="/proof" title="Proof">
+    <main className={s.wrap} style={{ maxWidth: "none", margin: 0, padding: 0 }}>
       <header className={s.header}>
         <div>
           <h1 className={s.title}>BRONT proof</h1>
@@ -98,5 +100,6 @@ export default function Proof() {
         </table>
       </section>
     </main>
+    </Shell>
   );
 }

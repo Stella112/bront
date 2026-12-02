@@ -6,9 +6,10 @@ import { Logo } from "./shapes";
 
 const LINKS = [
   { href: "/", label: "Home" },
-  { href: "/dashboard", label: "Dashboard" },
+  { href: "/dashboard", label: "Control centre" },
+  { href: "/industries", label: "Industries" },
+  { href: "/lab", label: "Security Lab" },
   { href: "/proof", label: "Proof" },
-  { href: "/maker", label: "Maker" },
   { href: "/machine", label: "Use your phone" },
 ];
 
@@ -57,7 +58,9 @@ export function Footer() {
         <div className={s.footCols}>
           <div>
             <h4>Explore</h4>
-            <a href="/dashboard">Dashboard</a>
+            <a href="/dashboard">Control centre</a>
+            <a href="/lab">Security Lab (try to break it)</a>
+            <a href="/industries">Industry workspaces</a>
             <a href="/proof">Proof (every transaction)</a>
             <a href="/maker">Bront Devices</a>
             <a href="/machine">Turn your phone into a machine</a>

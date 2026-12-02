@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import s from "../page.module.css";
 import { api, CONTROL, short } from "@/lib/api";
 import { RollupVerify } from "../ui/verify";
+import { Shell } from "../ui/shell";
 
 const qor = (u: string | number) => `${(Number(u) / 1e6).toLocaleString("en-US", { maximumFractionDigits: 6 })} QOR`;
 const Tx = ({ h, u }: { h?: string; u?: string }) => (h ? <a href={u ?? `https://explore.qore.network/tx/${h}`} target="_blank" rel="noreferrer" className="mono">{short(h, 8)}</a> : <>—</>);
@@ -27,7 +28,8 @@ export default function Rollup() {
   const name = (id: string) => g?.bindings?.find((b: any) => b.machineId.toLowerCase() === String(id).toLowerCase())?.kind === 1 ? "provider" : "consumer";
 
   return (
-    <main className={s.wrap}>
+    <Shell active="/rollup" title="Rollup settlement">
+    <main className={s.wrap} style={{ maxWidth: "none", margin: 0, padding: 0 }}>
       <header className={s.header}>
         <div>
           <h1 className={s.title}>bront-1 — machine payments rollup</h1>
@@ -84,5 +86,6 @@ export default function Rollup() {
         );
       })}
     </main>
+    </Shell>
   );
 }

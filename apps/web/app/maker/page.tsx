@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import s from "../page.module.css";
 import { api, CONTROL, short } from "@/lib/api";
 import { VerifyLink } from "../ui/verify";
+import { Shell } from "../ui/shell";
 
 type Tx = { detail: string; evmHash: string; explorerUrl?: string; at: number };
 const Txs = ({ txs }: { txs: Tx[] }) => (
@@ -22,7 +23,8 @@ export default function Maker() {
   useEffect(() => { api(`${CONTROL}/maker`).then(setD).catch((e) => setErr((e as Error).message)); }, []);
 
   return (
-    <main className={s.wrap}>
+    <Shell active="/maker" title="Maker & releases">
+    <main className={s.wrap} style={{ maxWidth: "none", margin: 0, padding: 0 }}>
       <header className={s.header}>
         <div>
           <h1 className={s.title}>Bront Devices</h1>
@@ -97,5 +99,6 @@ export default function Maker() {
         </>
       )}
     </main>
+    </Shell>
   );
 }
