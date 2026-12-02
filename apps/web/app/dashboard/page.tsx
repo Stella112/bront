@@ -10,6 +10,7 @@ import { Nav, Footer } from "../ui/chrome";
 import { C } from "../ui/shapes";
 import { api, age, CONTROL, short, type Run, type Step } from "@/lib/api";
 import WalletPanel from "../wallet";
+import { ConnectModal, WalletCard, type QorexAccount } from "../ui/qorex";
 
 // Plain-language meaning of each on-chain refusal (error names from contracts/src/*.sol).
 const PLAIN: Record<string, string> = {
@@ -79,6 +80,8 @@ export default function Dashboard() {
   const [running, setRunning] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [token, setToken] = useState("");
+  const [connectOpen, setConnectOpen] = useState(false);
+  const [account, setAccount] = useState<QorexAccount | null>(null);
   const polling = useRef(false);
 
   const refresh = useCallback(async () => {
@@ -96,6 +99,8 @@ export default function Dashboard() {
 
   useEffect(() => {
     try { setToken(localStorage.getItem("bront-admin-token") ?? ""); } catch { /* private mode */ }
+    // like other QoreChain dApps: offer QoreX once on the first visit; "Browse without a wallet" closes it
+    try { if (!localStorage.getItem("bront-connect-seen")) { setConnectOpen(true); localStorage.setItem("bront-connect-seen", "1"); } } catch { /* ignore */ }
     refresh();
     const t = setInterval(refresh, 10_000);
     return () => clearInterval(t);
@@ -137,7 +142,8 @@ export default function Dashboard() {
 
   return (
     <div className={`${b.root} ${figtree.className}`}>
-      <Nav active="/dashboard" />
+      <Nav active="/dashboard" cta={account ? { label: "Wallet connected ✓", short: "Wallet ✓", onClick: () => document.getElementById("your-wallet")?.scrollIntoView({ behavior: "smooth" }) } : { label: "Connect QoreX", short: "Connect", onClick: () => setConnectOpen(true) }} />
+      <ConnectModal open={connectOpen} onClose={() => setConnectOpen(false)} onConnected={setAccount} />
       <main className={b.container}>
         <div className={b.dashHead}>
           <span className={b.eyebrow} style={{ justifySelf: "start" }}><span className={`${b.dot} ${b.live}`} />Live on QoreChain testnet · test money only</span>
@@ -148,6 +154,21 @@ export default function Dashboard() {
             Nothing to install and nothing to sign in to.
           </p>
         </div>
+
+        {account ? (
+          <div id="your-wallet">
+            <WalletCard account={account} onDisconnect={() => setAccount(null)} providerNative={agents.find((x) => x.machine === "agent-2")?.kem?.account}
+              wallet={st?.contracts?.MachineWallet} agentMachineId={agents.find((x) => x.machine === "agent-1")?.machineId} />
+          </div>
+        ) : (
+          <div className={b.step} style={{ marginTop: 28, gridTemplateColumns: "1fr auto", alignItems: "center" }}>
+            <div>
+              <h2 className={b.stepTitle} style={{ margin: 0 }}>Test with your own wallet</h2>
+              <p className={b.body} style={{ margin: "6px 0 0" }}>Connect QoreX to pay a BRONT machine and try to hack BRONT from your own wallet. No wallet? The 3 steps below need none.</p>
+            </div>
+            <button className={b.runBtn} onClick={() => setConnectOpen(true)}>Connect QoreX</button>
+          </div>
+        )}
 
         {err && <p className={b.err}>{err}</p>}
 

@@ -12,7 +12,7 @@ const LINKS = [
   { href: "/machine", label: "Use your phone" },
 ];
 
-export function Nav({ active }: { active: string }) {
+export function Nav({ active, cta }: { active: string; cta?: { label: string; short: string; onClick: () => void } }) {
   const [open, setOpen] = useState(false);
   return (
     <header className={s.nav}>
@@ -26,7 +26,11 @@ export function Nav({ active }: { active: string }) {
             <button className={s.menuBtn} aria-label="Menu" aria-expanded={open} onClick={() => setOpen(!open)}>
               <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden><path d="M2 6h16M2 14h16" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>
             </button>
-            <a href={active === "/dashboard" ? "/machine" : "/dashboard"} className={s.cta}><span className={s.ctaLong}>{active === "/dashboard" ? "Join with your phone" : "Open dashboard"}</span><span className={s.ctaShort}>{active === "/dashboard" ? "Join" : "Dashboard"}</span></a>
+            {cta ? (
+              <button type="button" className={s.cta} onClick={cta.onClick}><span className={s.ctaLong}>{cta.label}</span><span className={s.ctaShort}>{cta.short}</span></button>
+            ) : (
+              <a href={active === "/dashboard" ? "/machine" : "/dashboard"} className={s.cta}><span className={s.ctaLong}>{active === "/dashboard" ? "Join with your phone" : "Open dashboard"}</span><span className={s.ctaShort}>{active === "/dashboard" ? "Join" : "Dashboard"}</span></a>
+            )}
           </div>
         </div>
         {open && (
