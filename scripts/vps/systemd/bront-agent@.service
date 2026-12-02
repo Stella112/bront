@@ -1,11 +1,12 @@
 [Unit]
 Description=BRONT machine agent %i (edge compute node: attests to its own build, pays for a service)
-After=bront-control.service
+After=bront-control.service bront-swtpm@%i.service
+Wants=bront-swtpm@%i.service
 
 [Service]
 WorkingDirectory=/opt/bront
 EnvironmentFile=/opt/bront/apps/agent/env/%i.env
-Environment=RELAYER_URL=http://127.0.0.1:8790 CONTROL_URL=http://127.0.0.1:8791 FORCE_REFUSALS=1 NODE_ENV=production
+Environment=RELAYER_URL=http://127.0.0.1:8790 CONTROL_URL=http://127.0.0.1:8791 FORCE_REFUSALS=1 NODE_ENV=production TPM_WORK_DIR=/var/lib/bront/tpm-work/%i
 ExecStart=/usr/bin/node apps/agent/dist/src/agent.js run
 Restart=always
 RestartSec=10

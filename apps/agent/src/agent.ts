@@ -29,6 +29,7 @@ import {
 import { ABI, loadDeployment, publicClient } from "@bront/scripts";
 import { RELEASE_NOTE } from "./release.js";
 import { checkFixes, ensureKem, fixState, kemState, type FixCtx } from "./fix.js";
+import { tpmInit, tpmQuote, tpmState } from "./tpm.js";
 import { checkin as rollupCheckin, ensureBound, payProvider, rollupState, withdrawEarnings, type RollupCtx } from "./rollup.js";
 
 const ROOT = fileURLToPath(new URL("../../", import.meta.url)); // the build we run: apps/agent/ or apps/agent/releases/<v>/
@@ -228,6 +229,7 @@ async function attest() {
   const r = await intent("submitAttestation", [MACHINE_ID, VERSION, MANIFEST, challenge, pubHex(KEY), sign(KEY, msg)]);
   const ok = r.status === "success";
   state.lastAttestation = { at: new Date().toISOString(), ok, error: r.error?.name ?? r.error, evmHash: r.evmHash };
+  if (ok && r.evmHash) tpmQuote(MANIFEST, r.evmHash); // EMULATED TPM quote, bound to this on-chain attestation
   return ok;
 }
 
@@ -406,7 +408,7 @@ async function statusJson() {
       spentToday: Number(spent) / 1e6, dailyCap: Number(dep.params.dailyCap) / 1e6, balance: Number(bal) / 1e6,
     },
     lastAttestation: state.lastAttestation, lastPayment: state.lastPayment, lastJob: state.lastJob,
-    kem: kemState, fixes: fixState, rollup: rollupState,
+    kem: kemState, fixes: fixState, rollup: rollupState, tpm: tpmState,
     provider: ROLE === "consumer" ? { url: PROVIDER_URL, machineId: providerId } : undefined,
     escrows: ROLE === "consumer" ? escrows.slice(0, 10) : undefined,
     served: ROLE === "provider" ? served.slice(0, 10) : undefined,
@@ -439,6 +441,8 @@ createServer(async (req, res) => {
     if (req.method === "POST" && url === "/demo/reclaim-due") return send(200, await reclaimDue());
     if (req.method === "POST" && url === "/demo/rollup-now") { await rollupCycle(); return send(200, rollupState); }
     if (req.method === "POST" && url === "/demo/rollup-withdraw") return send(200, await withdrawEarnings(rollupCtx(), kemState.account || ""));
+    // consumer exit: withdraw PART of the unused rollup balance to the machine's own QoreChain account (description 12.6)
+    if (req.method === "POST" && url === "/demo/rollup-exit") return send(200, await withdrawEarnings(rollupCtx(), kemState.account || "", BigInt(process.env.ROLLUP_EXIT_UQOR ?? "500000")));
     if (req.method === "POST" && url === "/demo/check-fixes") { await checkFixes(fixCtx()); return send(200, { fixes: fixState, kem: kemState }); }
     if (req.method === "POST" && url === "/demo/attest-now") return send(200, { ok: await attest(), lastAttestation: state.lastAttestation });
     if (req.method === "POST" && url === "/demo/overspend") {
@@ -473,6 +477,8 @@ createServer(async (req, res) => {
     send(500, { error: String((e as Error).message).split("\n")[0] });
   }
 }).listen(PORT, "127.0.0.1", () => log({ action: "start", port: PORT, machineId: MACHINE_ID, version: pkg.version, manifestHash: MANIFEST }));
+tpmInit();
+log({ action: "tpm", available: tpmState.available, label: tpmState.label, error: tpmState.error });
 
 await ensureRegistered();
 log({ action: "registered", machineId: MACHINE_ID });

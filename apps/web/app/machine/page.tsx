@@ -6,7 +6,7 @@
 // (honest label: a web build hash, not hardware).
 import { useCallback, useEffect, useMemo, useState } from "react";
 import QRCode from "qrcode";
-import { keccak256, toBytes, toHex, type Address, type Hex } from "viem";
+import { hexToBytes, keccak256, toBytes, toHex, type Address, type Hex } from "viem";
 import { category, encodeAttest, encodeBindHardwareKey, encodeBindKemKey, encodeMachinePoP, encodePayService, FIX_SEAL, keyFromSeed, keyHash, pubHex, sign, type PQKey } from "@bront/pq";
 import { open as openSealed, sealKeysFromSeed, isQoreSealError, type SealKeyPair } from "@qorechain/qoreseal";
 import { api, CONTROL, RELAYER, short } from "@/lib/api";
@@ -15,6 +15,27 @@ import s from "./machine.module.css";
 const SEED_KEY = "bront-phone-seed-v2";
 const COMPUTE = category("COMPUTE");
 type Result = { label: string; status: string; error?: string; explorerUrl?: string; evmHash?: string };
+
+const REST = "https://api-testnet.qore.host";
+const EXPLORER = "https://explore.qore.network";
+const NATIVE_KEY = "bront-phone-native-mnemonic-v1"; // testnet-only native account for MsgRegisterKEMKey; stays in this browser
+/** Broadcast a signed TxRaw through QoreChain's public REST API (CORS open) and wait for inclusion. */
+const restBroadcaster = {
+  async broadcastTx(tx: Uint8Array) {
+    let bin = "";
+    for (const b of tx) bin += String.fromCharCode(b);
+    const r: any = await (await fetch(`${REST}/cosmos/tx/v1beta1/txs`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ tx_bytes: btoa(bin), mode: "BROADCAST_MODE_SYNC" }) })).json();
+    const tr = r.tx_response;
+    if (!tr) throw new Error("broadcast failed: " + JSON.stringify(r).slice(0, 200));
+    if (tr.code !== 0) return { code: tr.code, transactionHash: tr.txhash, rawLog: tr.raw_log };
+    for (let i = 0; i < 20; i++) {
+      await new Promise((res) => setTimeout(res, 2000));
+      const q: any = await (await fetch(`${REST}/cosmos/tx/v1beta1/txs/${tr.txhash}`)).json().catch(() => ({}));
+      if (q.tx_response) return { code: q.tx_response.code, transactionHash: tr.txhash, height: Number(q.tx_response.height), rawLog: q.tx_response.raw_log };
+    }
+    return { code: 0, transactionHash: tr.txhash, rawLog: "accepted to mempool; not yet seen in a block" };
+  },
+};
 
 function loadOrCreateSeed(): Hex {
   let seed = localStorage.getItem(SEED_KEY) as Hex | null;
@@ -167,6 +188,60 @@ export default function MachinePage() {
     }
   }
 
+  /** Register this phone's ML-KEM-1024 key in QoreChain's native KEM registry (MsgRegisterKEMKey, @qorechain/qoreseal 0.1.0),
+   *  from the phone's OWN native account (generated here, mnemonic kept only in this browser). Same steps as the VPS agents
+   *  (apps/agent/src/fix.ts ensureKem): one-time funding by the operator (control /fund-native, registered phones only),
+   *  hybrid PQC key registration with proof of possession, then MsgRegisterKEMKey; broadcast through the public REST API. */
+  async function registerKemNative() {
+    if (!kem || !machineId) return;
+    setBusy("kemnative");
+    try {
+      const sdk = await import("@qorechain/sdk");
+      const { buildRegisterKemKeyMessage, MSG_REGISTER_KEM_KEY_TYPE_URL } = await import("@qorechain/qoreseal");
+      const { fetchKemKey } = await import("@qorechain/qoreseal/network");
+      let mn = localStorage.getItem(NATIVE_KEY);
+      if (!mn) { mn = sdk.generateMnemonic(256); localStorage.setItem(NATIVE_KEY, mn); }
+      const acct = await sdk.deriveUnifiedAccount(mn, 0);
+      const st: any = await fetchKemKey({ rest: REST, address: acct.cosmos }).catch(() => ({ registered: false }));
+      if (st.registered && st.publicKey && toHex(st.publicKey) === toHex(kem.mlkemPublicKey)) {
+        push({ label: `ML-KEM-1024 key already in the native KEM registry (${short(acct.cosmos, 10)})`, status: "success" });
+        return;
+      }
+      const bal = BigInt((await (await fetch(`${REST}/cosmos/bank/v1beta1/balances/${acct.cosmos}/by_denom?denom=uqor`)).json()).balance?.amount ?? 0);
+      if (bal < 300_000n) {
+        const f: any = await api(`${CONTROL}/fund-native`, { method: "POST", body: JSON.stringify({ machineId, address: acct.cosmos }) }).catch((e) => ({ error: (e as Error).message }));
+        push({ label: `operator funds this phone's native account ${short(acct.cosmos, 10)} (1 test QOR, once)`, status: f.error ? "failed" : "success", error: f.error, explorerUrl: f.explorerUrl });
+        if (f.error) return;
+        await new Promise((r) => setTimeout(r, 7000));
+      }
+      const send = async (messages: any[], gas: number, fee: number, opts: Record<string, unknown>) => {
+        const a: any = (await (await fetch(`${REST}/cosmos/auth/v1beta1/accounts/${acct.cosmos}`)).json()).account;
+        const base = a?.base_account ?? a;
+        const signer = new sdk.EthNativeSigner(acct, { rest: REST, ...opts } as any);
+        return signer.signAndBroadcast(restBroadcaster, {
+          chainId: "qorechain-diana", accountNumber: BigInt(base.account_number), sequence: BigInt(base.sequence ?? 0), messages,
+          fee: { amount: [{ denom: "uqor", amount: String(fee) }], gas: String(gas) },
+        } as any);
+      };
+      if (!(await sdk.fetchPqcStatus({ rest: REST, address: acct.cosmos })).registered) {
+        const proofOfPossession = sdk.signProofOfPossession({ chainId: "qorechain-diana", account: acct.cosmos, algorithmId: 1, keypair: acct.pqc });
+        const m = sdk.buildRegisterPqcKeyMsg(acct.cosmos, { pqcKeypair: acct.pqc, ecdsaPubkey: hexToBytes(acct.publicKey as Hex), keyType: "hybrid", proofOfPossession });
+        const t: any = await send([m], 600000, 60000, { signMode: "classical" });
+        push({ label: "register the native account's ML-DSA key (proof of possession)", status: t.code === 0 ? "success" : "failed", error: t.code ? t.rawLog : undefined, explorerUrl: `${EXPLORER}/tx/${t.transactionHash}` });
+        if (t.code !== 0) return;
+        await new Promise((r) => setTimeout(r, 6000));
+      }
+      const km = buildRegisterKemKeyMessage({ sender: acct.cosmos, mlkemPublicKey: kem.mlkemPublicKey });
+      const passthrough = { encode: (v: Uint8Array) => ({ finish: () => v }), decode: (b: Uint8Array) => b, fromPartial: (v: Uint8Array) => v };
+      const t: any = await send([{ typeUrl: km.typeUrl, value: km.value }], 400000, 80000, { signMode: "hybrid", registry: sdk.qorechainRegistry([[MSG_REGISTER_KEM_KEY_TYPE_URL, passthrough as any]]) });
+      push({ label: "MsgRegisterKEMKey: phone's ML-KEM-1024 key into QoreChain's native KEM registry (hybrid-signed)", status: t.code === 0 ? "success" : "failed", error: t.code ? t.rawLog : undefined, explorerUrl: `${EXPLORER}/tx/${t.transactionHash}` });
+    } catch (e) {
+      push({ label: "native KEM registration", status: "failed", error: (e as Error).message.slice(0, 200) });
+    } finally {
+      setBusy(null);
+    }
+  }
+
   /** Try to open the newest sealed fix with this phone's KEM key. Only listed recipients can (QoreSeal ML-KEM-1024). */
   async function tryOpenFix() {
     if (!kem) return;
@@ -303,6 +378,7 @@ export default function MachinePage() {
           <button className={s.btn} disabled={!!busy || reg?.revoked} onClick={bindPasskey}>{busy === "passkey" ? "Creating passkey…" : "5 · Create + bind hardware passkey"}</button>
           <button className={`${s.btn} ${s.pay}`} disabled={!!busy} onClick={payWithPasskey}>{busy === "paypk" ? "Paying…" : "6 · Pay with BOTH signatures (ML-DSA-87 + passkey)"}</button>
           <button className={s.btn} disabled={!!busy || reg?.revoked} onClick={bindKem}>{busy === "kem" ? "Binding…" : "3 · Bind ML-KEM-1024 key (sealed fixes)"}</button>
+          <button className={s.btn} disabled={!!busy || reg?.revoked} onClick={registerKemNative}>{busy === "kemnative" ? "Registering…" : "3b · Register ML-KEM key in QoreChain's KEM registry"}</button>
           <button className={s.btn} disabled={!!busy} onClick={tryOpenFix}>{busy === "open" ? "Opening…" : "4 · Try to open the latest sealed fix"}</button>
         </section>
       )}

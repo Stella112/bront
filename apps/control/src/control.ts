@@ -358,10 +358,15 @@ createServer(async (req, res) => {
       return send(res, 200, await operatorOverride(b.machineId as Hex, b.paymentHash as Hex));
     }
     if (url === "/fund-native") {
-      if (pub) return send(res, 403, { error: "local only" });
       const b = await body(req);
       const rec = findMachine(String(b.machineId));
       if (!rec || rec.status !== "registered") return send(res, 404, { error: "unknown or unregistered machine" });
+      // public only for maker-approved PHONE machines (native KEM registry from the browser), capped in total
+      if (pub && (rec as any).kind !== "phone") return send(res, 403, { error: "public funding is for registered phone machines only" });
+      if (pub) {
+        const f0 = existsSync(FUNDED) ? JSON.parse(readFileSync(FUNDED, "utf8")) : {};
+        if (Object.keys(f0).length >= Number(process.env.FUND_NATIVE_MAX ?? 30)) return send(res, 429, { error: "funding cap reached" });
+      }
       if (!/^qor1[0-9a-z]{38,60}$/.test(String(b.address))) return send(res, 400, { error: "address must be qor1…" });
       const funded = existsSync(FUNDED) ? JSON.parse(readFileSync(FUNDED, "utf8")) : {};
       if (funded[rec.machineId]) return send(res, 409, { error: "already funded", ...funded[rec.machineId] });

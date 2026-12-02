@@ -12,6 +12,7 @@
     "@bront/pq": "workspace:*",
     "@qorechain/evm": "0.14.0",
     "@qorechain/qoreseal": "0.1.0",
+    "@qorechain/sdk": "0.14.0",
     "next": "16.4.6",
     "qrcode": "1.5.4",
     "react": "19.3.1",

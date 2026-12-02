@@ -1,0 +1,14 @@
+[Unit]
+Description=EMULATED TPM 2.0 (swtpm, software - not hardware) for BRONT machine %i
+Before=bront-agent@%i.service
+
+[Service]
+EnvironmentFile=/opt/bront/apps/agent/env/%i.env
+ExecStartPre=/bin/mkdir -p /var/lib/swtpm/bront-%i
+# state path allowed by Ubuntu's AppArmor profile usr.bin.swtpm (owner /var/lib/swtpm/** rwk)
+ExecStart=/usr/bin/swtpm socket --tpmstate dir=/var/lib/swtpm/bront-%i --tpm2 --server type=tcp,port=${TPM_PORT},bindaddr=127.0.0.1 --ctrl type=tcp,port=${TPM_CTRL_PORT},bindaddr=127.0.0.1 --flags not-need-init,startup-clear
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

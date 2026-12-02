@@ -72,15 +72,16 @@ export async function payProvider(c: RollupCtx, providerId: Hex) {
 }
 
 /** Provider: withdraw rollup earnings to its own QoreChain account (paid after the batch is final). */
-export async function withdrawEarnings(c: RollupCtx, recipient: string) {
+export async function withdrawEarnings(c: RollupCtx, recipient: string, max?: bigint) {
   const a = account(c);
   const g = await j(`${GATEWAY}/state`);
   const bal = BigInt((g.ledger ?? []).find((x: any) => x.id === bytesToHex(a.accountId))?.balance ?? "0");
   if (bal === 0n) return { withdrawn: false, reason: "no settled balance yet" };
+  const amount = max !== undefined && max < bal ? max : bal;
   const { nonce } = await j(`${GATEWAY}/nonce/${bytesToHex(a.accountId)}`);
-  const q = signQledgerTx({ chainId: CHAIN, rollupId: ROLLUP_ID, secretKey: a.secretKey, publicKey: a.publicKey, nonce: BigInt(nonce), recipient, amount: bal });
+  const q = signQledgerTx({ chainId: CHAIN, rollupId: ROLLUP_ID, secretKey: a.secretKey, publicKey: a.publicKey, nonce: BigInt(nonce), recipient, amount });
   const p = await j(`${GATEWAY}/withdraw`, { machineId: c.MACHINE_ID, qtx: toHex(encodeQledgerTx(q)) });
-  rollupState.lastWithdraw = { at: new Date().toISOString(), amount: bal.toString(), recipient, cosmosHash: p.cosmosHash, explorerUrl: p.explorerUrl, note: "paid on QoreChain once the batch is final (challenge window)" };
-  c.log({ action: "rollup-withdraw", amount: bal.toString(), recipient, cosmosHash: p.cosmosHash });
+  rollupState.lastWithdraw = { at: new Date().toISOString(), amount: amount.toString(), recipient, cosmosHash: p.cosmosHash, explorerUrl: p.explorerUrl, note: "paid on QoreChain once the batch is final (challenge window)" };
+  c.log({ action: "rollup-withdraw", amount: amount.toString(), recipient, cosmosHash: p.cosmosHash });
   return rollupState.lastWithdraw;
 }

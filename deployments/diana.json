@@ -235,6 +235,22 @@
     {
       "step": "Bront Devices: activate Bront Node 2.3.0 (2-of-3)",
       "hash": "0xd9a499bf26364d8e7a2d566e132f8b9b62bc30dd2cbc608ca18dd0389b6f5c95"
+    },
+    {
+      "step": "Bront Devices: propose Bront Node 2.4.0",
+      "hash": "0xe21779a0d1de108b9f430c96f4e4e0cf6dd2255b408b6b1579d2738e45dd4fdd"
+    },
+    {
+      "step": "Bront Devices: maker approves Bront Node 2.4.0 (ML-DSA-87)",
+      "hash": "0xcad864ac0b6a57e91915aef8c4a8e9c4baa264f183519e9a8ecd9994cdaa59f4"
+    },
+    {
+      "step": "Bront Devices: auditor approves Bront Node 2.4.0 (ML-DSA-87)",
+      "hash": "0x09e927ace85e2e17dafb2f4b0274433d1bf4b3adb8aacef7bff3a522ad4ad5d4"
+    },
+    {
+      "step": "Bront Devices: activate Bront Node 2.4.0 (2-of-3)",
+      "hash": "0x6e0f01354c3797720a2edd81bb4405d3a927d3566f7fc88475365195affd9029"
     }
   ],
   "maker": {

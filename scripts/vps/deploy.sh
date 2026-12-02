@@ -61,7 +61,7 @@ echo "==> systemd"
 ssh $SSHO "$HOST" "cp $DEST/scripts/vps/systemd/* /etc/systemd/system/ && systemctl daemon-reload \
   && systemctl enable --now bront-relayer bront-control bront-window-renew.timer bront-rollup-gateway bront-rollup-watchtower \
   && systemctl restart bront-relayer bront-control bront-rollup-gateway bront-rollup-watchtower \
-  && systemctl enable bront-agent@agent-1 bront-agent@agent-2 $( [ $AGENTS = 1 ] && echo '&& systemctl restart bront-agent@agent-1 bront-agent@agent-2' ) \
+  && systemctl enable --now bront-swtpm@agent-1 bront-swtpm@agent-2 && systemctl enable bront-agent@agent-1 bront-agent@agent-2 $( [ $AGENTS = 1 ] && echo '&& systemctl restart bront-agent@agent-1 bront-agent@agent-2' ) \
   $( [ $WEB = 1 ] && echo '&& systemctl enable bront-web && systemctl restart bront-web' )"
 
 echo "==> caddy (one site block, validated)"
