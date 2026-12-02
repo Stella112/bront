@@ -62,13 +62,17 @@ export default function WalletPanel({ wallet, agentMachineId }: { wallet?: strin
   const [res, setRes] = useState<Result | null>(null);
   const [err, setErr] = useState<string | null>(null);
 
-  useEffect(() => { discoverEvmProviders(400).then(setProviders).catch(() => setProviders([])); }, []);
+  // QoreX first (EIP-6963 rdns network.qore.qorex), then other wallets
+  useEffect(() => { discoverEvmProviders(400).then((ps) => setProviders([...ps].sort((x, y) => Number(y.info.rdns === "network.qore.qorex") - Number(x.info.rdns === "network.qore.qorex")))).catch(() => setProviders([])); }, []);
 
   async function connect(p?: Eip6963ProviderDetail) {
     setErr(null);
     try {
-      const provider = p?.provider ?? (typeof window !== "undefined" ? (window as any).ethereum : undefined);
-      if (!provider) throw new Error("No EVM wallet found in this browser. Open this page in the QoreX dApp browser or install an EVM wallet.");
+      // QoreX injects window.qorex (.native / .evm / .svm) and announces EIP-6963 rdns "network.qore.qorex"; it never
+      // writes window.ethereum (docs.qorechain.io/qorex/dapp-integration). Prefer QoreX, then any other EVM wallet.
+      const w: any = typeof window !== "undefined" ? window : {};
+      const provider = p?.provider ?? w.qorex?.evm ?? w.ethereum;
+      if (!provider) throw new Error("No wallet found. Open this page in the QoreX app's dApp browser or a browser with the QoreX extension.");
       try { await switchChain(provider, CHAIN_ID); }
       catch { await addQoreChainNetwork(provider, { endpoints: { evmRpc: EVM_RPC }, coin: { display: "QOR" } }, { chainId: CHAIN_ID, blockExplorerUrl: EXPLORER }); }
       const c = await getEvmWalletClient({ provider, chainId: CHAIN_ID });
@@ -127,7 +131,7 @@ export default function WalletPanel({ wallet, agentMachineId }: { wallet?: strin
       {!conn ? (
         <div className={s.btns}>
           {providers.map((p) => <button key={p.info.uuid} className={s.btn} onClick={() => connect(p)}>Connect {p.info.name}</button>)}
-          <button className={s.btn} onClick={() => connect()}>{providers.length ? "Other injected wallet" : "Connect wallet (QoreX / EVM)"}</button>
+          {!providers.length && <button className={s.btn} onClick={() => connect()}>Connect QoreX</button>}
         </div>
       ) : (
         <>
