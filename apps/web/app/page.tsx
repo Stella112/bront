@@ -77,7 +77,7 @@ export default function Landing() {
         <section className={s.container}>
           <div className={s.heroHead}>
             <span className={s.eyebrow}><span className={s.dot} />Machine Trust Network</span>
-            <h1 className={s.h1}>Trusted, paid, quantum-safe.<br />Machines for everyone.</h1>
+            <h1 className={s.h1}>Trust is built into<br />every machine.</h1>
           </div>
           <HeroScene machines={live.length} paying={paying} />
           <div className={s.trusted}>
@@ -119,7 +119,7 @@ export default function Landing() {
                   <div style={{ display: "grid", justifyItems: "center", gap: 6 }}><Circle size={36} color={C.sand} style={{ border: `2px dashed ${C.olive}` }} /><span className={s.muted} style={{ fontSize: 12 }}>operator</span></div>
                 </div>
               </div>
-              <p className={`${s.body} ${s.center}`} style={{ margin: 0 }}>No single stolen key can push software to your machines. Older versions can never come back.</p>
+              <p className={`${s.body} ${s.center}`} style={{ margin: 0 }}>One stolen key is not enough to push software to your machines, and an older version cannot be approved again.</p>
             </div>
             <div className={s.tile}>
               <div className={s.tileTitle}><Gate size={22} /><h3 className={s.h3}>Live health checks</h3></div>
@@ -150,7 +150,7 @@ export default function Landing() {
               <p className={s.body} style={{ maxWidth: 640 }}>
                 Robots, cars and chargers run for 10 to 20 years. The keys protecting them today could be broken by quantum computers in that time.
                 Every approval, health check and payment in BRONT carries an ML-DSA-87 signature that the blockchain checks itself, so a stolen or
-                broken classical key cannot fake any of it.
+                broken classical key alone cannot fake any of it. ML-DSA-87 is a NIST post-quantum standard; no signature scheme is proven unbreakable forever.
               </p>
             </div>
           </div>

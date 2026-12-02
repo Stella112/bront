@@ -11,6 +11,7 @@ import { C } from "../ui/shapes";
 import { api, age, CONTROL, short, type Run, type Step } from "@/lib/api";
 import WalletPanel from "../wallet";
 import { ConnectModal, WalletCard, type QorexAccount } from "../ui/qorex";
+import { RecallReplay } from "../ui/replay";
 
 // Plain-language meaning of each on-chain refusal (error names from contracts/src/*.sol).
 const PLAIN: Record<string, string> = {
@@ -149,7 +150,7 @@ export default function Dashboard() {
           <span className={b.eyebrow} style={{ justifySelf: "start" }}><span className={`${b.dot} ${b.live}`} />Live on QoreChain testnet · test money only</span>
           <h1 className={b.h1} style={{ fontSize: "clamp(36px, 5vw, 60px)" }}>Test BRONT in 3 clicks.</h1>
           <p className={b.body} style={{ margin: 0, maxWidth: 720, fontSize: 18 }}>
-            BRONT is a wallet for machines that refuses to pay when a machine might be hacked. Press the three buttons below,
+            BRONT lets a machine pay only while it can prove it is authorized: approved software, a fresh health proof, not recalled or switched off, and within its budget. Press the three buttons below,
             in order. Each one does something real on the blockchain and tells you, right under the button, what happened.
             Nothing to install and nothing to sign in to.
           </p>
@@ -188,10 +189,12 @@ export default function Dashboard() {
         </div>
         {STEPS.every((d) => results[d.id]?.allMatched) && (
           <p className={b.body} style={{ marginTop: 20, fontSize: 18 }}>
-            <b style={{ fontWeight: 600, color: "var(--ink)" }}>That&apos;s the whole idea:</b> healthy machines can pay, and hacked or stolen keys cannot move money or push software.
+            <b style={{ fontWeight: 600, color: "var(--ink)" }}>That&apos;s the whole idea:</b> authorized machines can pay, and a stolen classical key alone cannot move a machine&apos;s money or approve software.
             Every &quot;see the proof&quot; link opens the real transaction on the QoreChain explorer.
           </p>
         )}
+
+        <RecallReplay />
 
         <div className={b.sectionHead}>
           <div>
@@ -236,7 +239,7 @@ export default function Dashboard() {
                     <div className={b.mName}>{nice(m.label)}</div>
                     <div className={b.muted} style={{ fontSize: 14 }}>{isPhone ? "Phone" : "Server computer"} · {m.role === "provider" ? `sells ${String(m.category ?? "compute").toLowerCase()} jobs` : "buys services"}</div>
                   </div>
-                  <span className={`${b.badge} ${canPay ? b.badgeOk : b.badgeBad}`}>{canPay ? "Trusted" : "Not trusted"}</span>
+                  <span className={`${b.badge} ${canPay ? b.badgeOk : b.badgeBad}`}>{canPay ? "Allowed to pay now" : "Not allowed to pay now"}</span>
                 </div>
                 <ul className={b.checks}>
                   <Check ok={approved} yes="Runs approved software" no="Runs software nobody approved" />
@@ -245,7 +248,7 @@ export default function Dashboard() {
                   <Check ok={withinCap} yes={`Spent ${m.spentToday} of its ${m.dailyCap} daily limit`} no={`Used its whole daily limit (${m.dailyCap})`} />
                 </ul>
                 <div className={b.mFoot}>
-                  <span>Balance <b style={{ color: "var(--ink)", fontWeight: 500 }}>{m.balance}</b> test dollars</span>
+                  <span>Balance <b style={{ color: "var(--ink)", fontWeight: 500 }}>{m.balance}</b> test dollars · evidence: software measurement, no hardware root of trust</span>
                   <a href={`/m/${m.machineId}`}>History →</a>
                 </div>
               </article>
@@ -275,7 +278,7 @@ export default function Dashboard() {
         <div className={b.sectionHead}><h2 className={b.h2} style={{ fontSize: "clamp(30px, 4vw, 48px)" }}>Words used here</h2></div>
         <div className={b.gloss}>
           <div><b>Blocked by the blockchain</b><span>The blockchain itself refused the action. It is still recorded, so anyone can check it with the &quot;see the proof&quot; link.</span></div>
-          <div><b>Quantum-safe signature</b><span>A digital signature (ML-DSA-87) that future quantum computers cannot forge. Normal crypto keys could be forged.</span></div>
+          <div><b>Quantum-safe signature</b><span>A digital signature (ML-DSA-87, a NIST post-quantum standard) designed to resist forgery even by quantum computers. Ordinary crypto keys (ECDSA) could be broken by a large enough quantum computer.</span></div>
           <div><b>Health proof</b><span>The machine measures the software it runs and signs the answer to a fresh question from the blockchain.</span></div>
           <div><b>Approved software</b><span>2 of 3 people (maker, auditor, operator) must sign a software version before machines may run it and pay.</span></div>
           <div><b>Recall</b><span>2 of 3 people mark a version unsafe. Every machine running it stops paying at once.</span></div>
@@ -290,7 +293,7 @@ export default function Dashboard() {
                 Relayer <span className="mono">{short(st.relayer.relayer.evm, 8)}</span> · {st.relayer.balanceQOR.toFixed(2)} QOR · EVM window{" "}
                 <span className={`${o.badge} ${w?.live && Number(w.remainingTxs) >= 40 ? o.ok : o.warn}`}>{w?.live ? `${w.remainingTxs} txs · ${w.remainingBlocks} blocks left` : "closed"}</span>
               </>
-            ) : "relayer offline"}
+            ) : st ? "relayer offline" : "loading live data…"}
             {" "}· MachineWallet <span className="mono">{short(st?.contracts?.MachineWallet, 8)}</span> (v6) · Diana EVM chain id 9800 · ML-DSA-87 checked by the <code>pqcVerify</code> precompile (0x0A01) · Live agent JSON:{" "}
             <a href="/agents/1/status" target="_blank" rel="noreferrer">/agents/1/status</a>, <a href="/agents/2/status" target="_blank" rel="noreferrer">/agents/2/status</a>
           </div>
@@ -355,7 +358,7 @@ export default function Dashboard() {
               <table className={o.table}>
                 <tbody>
                   <tr><td><b>ClassicalMachineWallet</b><div className={o.hash}>DELIBERATELY WEAK control · trusts msg.sender</div></td><td>{st?.classicalWalletFusd ?? "…"} fUSD left</td></tr>
-                  <tr><td><b>BRONT MachineWallet v6</b><div className={o.hash}>ML-DSA-87 + category policy + trust checks + escrow + dispute window + velocity freeze + operator co-signed withdrawals</div></td><td>{registered.reduce((acc: number, m: any) => acc + (m.balance ?? 0), 0).toFixed(2)} fUSD held for machines</td></tr>
+                  <tr><td><b>BRONT MachineWallet v6</b><div className={o.hash}>ML-DSA-87 + category policy + trust checks + escrow + dispute window + velocity freeze + operator co-signed withdrawals</div></td><td>{st ? `${registered.reduce((acc: number, m: any) => acc + (m.balance ?? 0), 0).toFixed(2)} fUSD held for machines` : "…"}</td></tr>
                 </tbody>
               </table>
               <p className={o.note}>The same classical key (the relayer&apos;s EVM key, imagine it stolen) owns the weak wallet. Step 3 drains the weak wallet and is refused by BRONT.</p>

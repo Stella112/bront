@@ -57,7 +57,7 @@ The exact signed bytes for every action are in [MESSAGE_FORMAT.md](MESSAGE_FORMA
 
 - **The EVM transaction itself is classically signed** (secp256k1); QoreChain's EVM lane is classical by design.
 - **Each sensitive BRONT action carries its own ML-DSA-87 signature**, checked on-chain. Without the role keys and machine keys (all ML-DSA-87), a stolen classical key can't approve firmware, register or revoke machines, attest, change policies, or move funds. See [THREAT_MODEL.md](THREAT_MODEL.md).
-- QoreX can't sign EVM transactions yet, so a **relayer** submits signed intents. It holds **no ML-DSA keys**. Its classical key works only inside a **scoped EVM authorisation window**, opened by a **hybrid ML-DSA-87 native transaction** and limited to the BRONT contracts and fUSD. The explorer labels each BRONT tx *"Signed with a classical key. Its use was limited in advance by a window opened with a post-quantum signature."*
+- BRONT's machines are headless servers (and a phone page) that sign ML-DSA-87 intents, so a **relayer** submits them. (QoreX itself now signs `eth_sendTransaction` on the EVM lane and opens a per-transaction window when the user approves, per docs.qorechain.io/qorex/dapp-integration; the dashboard's *Connect QoreX* uses it. Those EVM transactions are still classically signed; QoreX's hybrid ML-DSA-87 signature applies to native-lane transactions.) It holds **no ML-DSA keys**. Its classical key works only inside a **scoped EVM authorisation window**, opened by a **hybrid ML-DSA-87 native transaction** and limited to the BRONT contracts and fUSD. The explorer labels each BRONT tx *"Signed with a classical key. Its use was limited in advance by a window opened with a post-quantum signature."*
 - Native QoreChain PQ transactions are used too: relayer key registration with proof of possession, and window opening and renewal, are hybrid ML-DSA-87 Cosmos transactions via `@qorechain/sdk`.
 
 ## Architecture
@@ -135,7 +135,7 @@ v1/v2 (earlier contracts, still on-chain):
 - **MachineWallet v6 (2 Dec)**: a withdrawal needs **two** ML-DSA-87 signatures over the same message, the machine's and the operator's. A stolen machine key can no longer move the machine's balance to the thief: on Diana the same theft succeeded on v5 (`0xb447d4ff…`) and was refused on v6 (`InvalidPQSignature` `0xba1fb977…`, `WrongKeyHash` `0x368dd031…`); with both signatures it goes through (`0x107f2397…`). 7 new Foundry tests ([WalletV6.t.sol](contracts/test/WalletV6.t.sol)); the VPS machines now run on v6.
 - **MachineWallet v5 (2 Dec)**: provider receipts are held for a **dispute window** (the payer disputes with its own ML-DSA-87 key, the operator decides, otherwise anyone finalizes), and a **velocity freeze** stops a machine that pays faster than its hourly limit until the operator unfreezes it. 24 Foundry tests; the full demo ran on Diana with the real VPS machines (Bront Node 2.5.0, approved 2-of-3 as release 7).
 - **relay-self**: anyone can submit a BRONT intent from their own account (own PQC key + own EVM window), because the contracts trust ML-DSA-87 signatures, not the sender. Proven on Diana.
-- **Hardware passkey on the phone** (WebAuthn P-256 + ML-DSA-87 dual signature, verified on-chain; 10 Foundry tests with real P-256 signatures). Live phone test on a real device: pending (it is in the video).
+- **Hardware passkey on the phone** (WebAuthn P-256 + ML-DSA-87 dual signature, verified on-chain; note that platform passkeys can sync across the owner's devices, and BRONT does not yet check the authenticator's backup flags, so this is a second factor, not proof of one specific chip; 10 Foundry tests with real P-256 signatures). Live phone test on a real device: pending (it is in the video).
 - **Insurer feed**: 15 sealed incident reports on-chain (recalls, revocations, refused payments, fixes), each re-checked by `pnpm judge` ([evidence/insurer-incidents.json](evidence/insurer-incidents.json)); opened in the browser with the insurer key; an outsider key gets `NOT_A_RECIPIENT`.
 - **Cross-VM trust journal**: all three journaled actions are on-chain, each written to the EVM lane and the Native lane in one transaction: a revocation, a **2-of-3 recall** and a **2-of-3 sealed-fix publication** (Native journal entries 115 and 116, sender = TrustJournal's qor1 account; [evidence/journal-recall-fix.json](evidence/journal-recall-fix.json)), plus a forced Native failure that reverted the EVM revocation. The recall and fix use a demo device class, `bront-journal-demo`, that no machine runs, so the live fleet was not recalled.
 - **Native spending rules as a second cap**: machine funding moves through an x/abstractaccount rule-bound key (fUSD only, ≤ 2 per execution, ≤ 10 per day, two allowed calls); the chain itself refused an over-limit and an off-list call.
@@ -162,7 +162,7 @@ An attacker holding only the classical ECDSA key of BRONT's drill account (`0xCA
 
 - **Hardware root of trust for the VPS machines** (a real TPM / secure element with measured boot and a manufacturer certificate). Today: software self-hashing plus an *emulated* TPM. See [LIMITS.md](LIMITS.md).
 - **Role keys held by three people / HSMs** instead of one person (today: Maris holds all three Bront Devices key files).
-- **QoreX signing EVM transactions directly**, removing the relayer (anyone can already bypass it with `relay-self`).
+- **Machines submitting through their own wallets** instead of the relayer. QoreX now signs EVM transactions for people; headless machines would need their own window-opening account (anyone can already bypass the relayer with `relay-self`).
 - **An independent auditor key**: the auditor role key is locked on-chain and held by Maris; a real independent auditor needs a new ReleaseRegistry with their own key.
 - **A neutral dispute arbiter**: v5 disputes are decided by the operator role.
 - **Machine names via the Handles kit**: spiked — `@qorechain/handles` 0.1.0 resolves handles but cannot register them for machines (OPEN_QUESTIONS); not built.
@@ -171,7 +171,7 @@ An attacker holding only the classical ECDSA key of BRONT's drill account (`0xCA
 - Maker key rotation; bug-bounty escrow; a per-release on-chain CBOM.
 - Mainnet once QoreChain activates the PQ precompiles there (testnet only today).
 
-## Addresses (Diana testnet, v4 + MachineWallet v5 — current)
+## Addresses (Diana testnet, v4 + MachineWallet v6 — current)
 
 | | Address |
 |---|---|
@@ -235,6 +235,8 @@ To run your own deployment, use a **new demo mnemonic, never a personal wallet**
 | Hashing | Keccak-256, SHA-256 | ✅ |
 
 ## Security audits (QoreChain QCAI)
+
+Audit summary for judges: **[docs/AUDIT.md](docs/AUDIT.md)** (reports in [docs/audit/](docs/audit/), each Stage 1 finding mapped to what we did, and every `pqcVerify` call with what it protects and its tests). MachineWallet v6 has not been through QCAI yet.
 
 | Stage | Report |
 |---|---|

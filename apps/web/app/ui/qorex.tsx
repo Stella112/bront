@@ -12,6 +12,7 @@
 // Install links: docs.qorechain.io/qorex/browser-extension ("How to access") and docs.qorechain.io/qorex/getting-started.
 // The page never sees a key or seed phrase: it only reads the public qor1 address.
 import { useEffect, useState } from "react";
+import { classifyEvmWindowRejection } from "@qorechain/evm/window";
 import { createPublicClient, decodeErrorResult, encodeFunctionData, http, keccak256, toBytes, toHex, type Address, type Hex } from "viem";
 import s from "./bront.module.css";
 
@@ -141,7 +142,8 @@ export function ConnectModal({ open, onClose, onConnected }: { open: boolean; on
   );
 }
 
-type Out = { ok: boolean; text: string; link?: string };
+// kind: "ok" = it worked / BRONT blocked on-chain (the outcome we want to show); "info" = nothing reached the contract.
+type Out = { ok: boolean; text: string; link?: string; label?: string };
 
 /** After connecting: the visitor's wallet and the two things they can do with it. */
 export function WalletCard({ account, onDisconnect, providerNative, wallet, agentMachineId }: {
@@ -172,7 +174,7 @@ export function WalletCard({ account, onDisconnect, providerNative, wallet, agen
         ? { ok: true, text: r.shield === "shielded" ? "Paid. Your payment carries QoreX's quantum-safe ML-DSA-87 signature." : `Paid (QoreX reports "${r.shield}").`, link: `${EXPLORER}/tx/${r.txHash}` }
         : { ok: false, text: `The chain refused the payment (code ${r.code}).`, link: `${EXPLORER}/tx/${r.txHash}` });
     } catch (e: any) {
-      setPay({ ok: false, text: declined(e) ? "You declined in QoreX." : /insufficient|funds/i.test(String(e?.message)) ? "Your wallet needs a little test QOR first: get it free from the QoreChain testnet faucet (docs.qorechain.io/dashboard/faucet)." : String(e?.message ?? e).slice(0, 200) });
+      setPay({ ok: false, label: declined(e) ? "Cancelled by you" : undefined, text: declined(e) ? "Nothing was sent." : /insufficient|funds/i.test(String(e?.message)) ? "Your wallet needs a little test QOR first: get it free from the QoreChain testnet faucet (docs.qorechain.io/dashboard/faucet)." : String(e?.message ?? e).slice(0, 200) });
     } finally { setPayBusy(false); }
   }
 
@@ -196,8 +198,13 @@ export function WalletCard({ account, onDisconnect, providerNative, wallet, agen
       try {
         hash = await provider.request({ method: "eth_sendTransaction", params: [{ from, to: wallet, data, gas: toHex(3_000_000) }] });
       } catch (e: any) {
-        if (declined(e)) { setHack({ ok: false, text: "You declined in QoreX." }); return; }
-        setHack({ ok: true, text: `Blocked before it even ran. QoreChain refused to accept the transaction: ${String(e?.message ?? e).split("\n")[0].slice(0, 160)}. An ordinary classical signature is not enough to touch BRONT.` });
+        // 1. the visitor said no in QoreX
+        if (declined(e)) { setHack({ ok: false, label: "Cancelled by you", text: "Nothing was sent." }); return; }
+        // 2. QoreX cannot do it for this account (EIP-1193 4100 unauthorized / 4200 unsupported, e.g. not an EVM-eligible account)
+        if (e?.code === 4100 || e?.code === 4200) { setHack({ ok: false, label: "Wallet authorization required", text: `QoreX did not send it: ${String(e?.message ?? e).split("\n")[0].slice(0, 160)}. Nothing reached the chain.` }); return; }
+        // 3. QoreChain refused to admit the transaction before execution (EVM window / PQC key rules), so BRONT's contract never ran
+        const why = classifyEvmWindowRejection(e);
+        setHack({ ok: false, label: "Transaction not accepted by QoreChain", text: `QoreChain refused it before execution${why ? ` (${why})` : ""}: ${String(e?.message ?? e).split("\n")[0].slice(0, 160)}. This is the chain's admission rule, not BRONT's contract; the 3-step test above shows BRONT's own on-chain refusals.` });
         return;
       }
       const rc = await pub.waitForTransactionReceipt({ hash, timeout: 120_000 });
@@ -209,7 +216,8 @@ export function WalletCard({ account, onDisconnect, providerNative, wallet, agen
         const raw: Hex | undefined = e?.data ?? e?.cause?.data;
         if (raw) { try { reason = decodeErrorResult({ abi: SET_POLICY_ABI, data: raw }).errorName; } catch { /* generic */ } }
       }
-      setHack({ ok: true, text: `Blocked by the blockchain (${reason}): your wallet could not fake the operator's quantum-safe signature. The attempt is recorded on-chain.`, link: c ? `${EXPLORER}/tx/${c}` : undefined });
+      // 4. the contract ran and reverted: BRONT itself refused the state change
+      setHack({ ok: true, label: "BRONT blocked the action on-chain", text: `MachineWallet reverted with ${reason}: your wallet could not fake the operator's quantum-safe signature. The attempt is recorded on-chain.`, link: c ? `${EXPLORER}/tx/${c}` : undefined });
     } catch (e: any) {
       setHack({ ok: false, text: String(e?.message ?? e).slice(0, 200) });
     } finally { setHackBusy(false); }
@@ -217,7 +225,8 @@ export function WalletCard({ account, onDisconnect, providerNative, wallet, agen
 
   const Res = ({ o }: { o: Out }) => (
     <div className={s.wOut}>
-      <b style={{ color: o.ok ? "#9fe0c9" : "#ffb39d" }}>{o.ok ? "✓ " : ""}</b>{o.text}
+      {o.label && <b style={{ color: o.ok ? "#9fe0c9" : "#ffd9a8", display: "block", marginBottom: 4 }}>{o.ok ? "✓ " : ""}{o.label}</b>}
+      {!o.label && o.ok && <b style={{ color: "#9fe0c9" }}>✓ </b>}{o.text}
       {o.link && <> · <a href={o.link} target="_blank" rel="noreferrer">see the proof ↗</a></>}
     </div>
   );
