@@ -54,7 +54,88 @@ async function cosmosHashOf(evmHash: string): Promise<string | undefined> {
 
 type Result = { kind: "reverted" | "success" | "refused" | "error"; text: string; evmHash?: string; cosmosHash?: string };
 
-export default function WalletPanel({ wallet, agentMachineId }: { wallet?: string; agentMachineId?: string }) {
+/** QoreX native lane (window.qorex.native), docs.qorechain.io/qorex/dapp-integration: enable(chainId) once per site,
+ *  getKey(chainId) -> { bech32Address, algo }, signAndBroadcast({ chainId, messages:[{typeUrl, value: protobuf bytes}],
+ *  memo, gasLimit }) -> { txHash, code, height?, shield }. QoreX itself adds the hybrid secp256k1 + ML-DSA-87 signature
+ *  ("shielded"); a page cannot. User rejection: code 4001. */
+const DIANA = "qorechain-diana";
+type NativeRes = { txHash: string; code: number; height?: number; shield: string };
+
+function NativeQorex({ providerNative }: { providerNative?: string }) {
+  const [key, setKey] = useState<{ address: string; algo: string } | null>(null);
+  const [pqc, setPqc] = useState<{ registered: boolean; possessionProven?: boolean } | null>(null);
+  const [res, setRes] = useState<NativeRes | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const qx = () => (typeof window !== "undefined" ? (window as any).qorex?.native : undefined);
+
+  async function connect() {
+    setErr(null);
+    try {
+      const n = qx();
+      if (!n) throw new Error("QoreX not found. Open this page in the QoreX app's dApp browser, or a browser with the QoreX extension.");
+      await n.enable(DIANA);
+      const k = await n.getKey(DIANA);
+      setKey({ address: k.bech32Address, algo: k.algo });
+      const sdk = await import("@qorechain/sdk");
+      setPqc(await sdk.fetchPqcStatus({ rest: REST, address: k.bech32Address }));
+    } catch (e: any) {
+      setErr(e?.code === 4001 ? "You declined in QoreX." : String(e?.message ?? e).slice(0, 240) + (/chain/i.test(String(e?.message)) ? " (switch QoreX to Testnet / Diana)" : ""));
+    }
+  }
+
+  async function payMachine() {
+    if (!key || !providerNative) return;
+    setBusy(true); setErr(null); setRes(null);
+    try {
+      const n = qx();
+      if (!(n.capabilities?.includes?.("signAndBroadcast") || typeof n.signAndBroadcast === "function")) throw new Error("Please update QoreX (signAndBroadcast needs app 1.2.1 / extension 0.3.5 or newer).");
+      const sdk = await import("@qorechain/sdk");
+      const value = sdk.qorechainRegistry().encode({
+        typeUrl: "/cosmos.bank.v1beta1.MsgSend",
+        value: { fromAddress: key.address, toAddress: providerNative, amount: [{ denom: "uqor", amount: "1000" }] },
+      });
+      const r: NativeRes = await n.signAndBroadcast({
+        chainId: DIANA, gasLimit: 200000, memo: "BRONT: QoreX pays machine agent-2 on the native lane (hybrid ML-DSA-87)",
+        messages: [{ typeUrl: "/cosmos.bank.v1beta1.MsgSend", value }],
+      });
+      setRes(r);
+    } catch (e: any) {
+      setErr(e?.code === 4001 ? "You declined in QoreX." : String(e?.message ?? e).slice(0, 240));
+    } finally { setBusy(false); }
+  }
+
+  return (
+    <div style={{ marginTop: 14 }}>
+      <h3>QoreX native lane (post-quantum signed by your wallet)</h3>
+      <p className={s.note}>
+        QoreChain&apos;s native lane signs every transaction with a classical key <b>and</b> ML-DSA-87. QoreX adds the post-quantum layer itself.
+        Connect, see your account&apos;s post-quantum key status read from the chain, and pay a BRONT machine (agent-2, the compute provider) 0.001 test QOR from your wallet.
+      </p>
+      {!key ? (
+        <div className={s.btns}><button className={s.btn} onClick={connect}>Connect QoreX (native, {DIANA})</button></div>
+      ) : (
+        <>
+          <p className={s.meta}>
+            <span className={s.hash}>{key.address}</span> · {key.algo} ·{" "}
+            {pqc ? (pqc.registered ? <span className={`${s.badge} ${s.ok}`}>ML-DSA key registered{pqc.possessionProven ? " · possession proven" : ""}</span> : <span className={`${s.badge} ${s.bad}`}>no post-quantum key registered yet</span>) : "reading key status…"}
+          </p>
+          <div className={s.btns}><button className={s.btn} disabled={busy || !providerNative} onClick={payMachine}>{busy ? "Waiting for QoreX…" : "Pay agent-2 0.001 QOR from QoreX (native, hybrid-signed)"}</button></div>
+        </>
+      )}
+      {res && (
+        <p>
+          <span className={`${s.badge} ${res.code === 0 ? s.ok : s.bad}`}>{res.code === 0 ? "paid" : `failed (code ${res.code})`}</span>{" "}
+          shield: <b>{res.shield}</b>{res.shield === "shielded" ? " (carries the hybrid ML-DSA-87 layer)" : res.shield === "downgraded" ? " (committed WITHOUT the post-quantum layer)" : ""} ·{" "}
+          <a href={`${EXPLORER}/tx/${res.txHash}`} target="_blank" rel="noreferrer">{short(res.txHash, 10)}</a> (explorer: switch to Testnet)
+        </p>
+      )}
+      {err && <p className={s.err}>{err}</p>}
+    </div>
+  );
+}
+
+export default function WalletPanel({ wallet, agentMachineId, providerNative }: { wallet?: string; agentMachineId?: string; providerNative?: string }) {
   const [providers, setProviders] = useState<Eip6963ProviderDetail[]>([]);
   const [conn, setConn] = useState<{ address: Address; walletClient: any; name: string } | null>(null);
   const [balance, setBalance] = useState<string>("");
@@ -148,6 +229,7 @@ export default function WalletPanel({ wallet, agentMachineId }: { wallet?: strin
         </p>
       )}
       {err && <p className={s.err}>{err}</p>}
+      <NativeQorex providerNative={providerNative} />
     </section>
   );
 }

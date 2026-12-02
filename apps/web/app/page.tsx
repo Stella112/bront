@@ -100,7 +100,7 @@ export default function Page() {
         Every refusal below is a mined, reverted transaction — not a UI message.
       </div>
 
-      <WalletPanel wallet={st?.contracts?.MachineWallet} agentMachineId={agents.find((x) => x.machine === "agent-1")?.machineId} />
+      <WalletPanel wallet={st?.contracts?.MachineWallet} agentMachineId={agents.find((x) => x.machine === "agent-1")?.machineId} providerNative={agents.find((x) => x.machine === "agent-2")?.kem?.account} />
 
       {err && <p className={s.err}>{err}</p>}
 
