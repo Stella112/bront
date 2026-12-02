@@ -16,7 +16,8 @@
     "FixChannel": "0x53723a248c30dec69d53f996bd167bda02d719f9",
     "HardwareKeyRegistry": "0x88e13d444274273f89b8faa749cbc01b86f38658",
     "IncidentFeed": "0xac69b213e9e948509dda70f71a9be7aaf09d2881",
-    "TrustJournal": "0x14bd04fe313a17a237d72b09fd808e26f9478d5d"
+    "TrustJournal": "0x14bd04fe313a17a237d72b09fd808e26f9478d5d",
+    "RollupTrustCourt": "0xA8b52D788fCc22E23fd6b37a2B0048259dC5437C"
   },
   "deviceClasses": {
     "bront-edge-node": "0xdaa9d789aa3933dea2f8980b64e88c16ca66824a1c643b5724edaf7a8056476d",
@@ -251,6 +252,58 @@
     {
       "step": "Bront Devices: activate Bront Node 2.4.0 (2-of-3)",
       "hash": "0x6e0f01354c3797720a2edd81bb4405d3a927d3566f7fc88475365195affd9029"
+    },
+    {
+      "step": "deploy RollupTrustCourt (change order 11.4, bond fUSD, min 5)",
+      "hash": "0x4bda4a2bde9f42344c820d983f9b6f94eb30a18435b5b9f2c1083b9319d0bc9b"
+    },
+    {
+      "step": "trust court: bront-1 gateway submitter registers its ML-DSA-87 key (proof of possession)",
+      "hash": "0xcbebb9b8eda8983d9fe1a5560b3a40009602ace0f81229e1f7a3ecd9045721f8"
+    },
+    {
+      "step": "trust court: approve fUSD for bront-1 gateway submitter's bond",
+      "hash": "0xf2331252caf079fccb82f72ff12edb1159adba2371b290b309eb8841c41f9bf2"
+    },
+    {
+      "step": "trust court: bront-1 gateway submitter posts a 5 fUSD bond",
+      "hash": "0x7793d74b9ddc8ee8105f1b84d82f04a40dee4a83a7dbe9625dbf967259b5c07d"
+    },
+    {
+      "step": "trust court: TEST submitter (will commit a deliberately bad batch) registers its ML-DSA-87 key (proof of possession)",
+      "hash": "0x0efcc6a3c7629591eb3e2b7b9eff29a893f7ea20705d02b5e63a47524182c594"
+    },
+    {
+      "step": "trust court: approve fUSD for TEST submitter (will commit a deliberately bad batch)'s bond",
+      "hash": "0x4e0ba86971b900e925b8e47fb3375febfcb4c984c59614a857410d9accffba1c"
+    },
+    {
+      "step": "trust court: TEST submitter (will commit a deliberately bad batch) posts a 5 fUSD bond",
+      "hash": "0x5f69d97dc96085e230790aaa731a951c36cebd4654d3d8eabb02ca4e996f195d"
+    },
+    {
+      "step": "trust court: bront-1 gateway submitter commits batch 1 (PAY root 0x5e945dfd…, ML-DSA-87 signed)",
+      "hash": "0xd3f6d2621972f8ae1f3d3adc7ce4eb24eae7ea93bca1cf5dd6b24f6f7a6c0d28"
+    },
+    {
+      "step": "trust court: challenge a CLEAN payment of real bront-1 batch 1 (payer on release 5, not recalled) -> reverts RuleNotBroken",
+      "hash": "0xa7d287ead4b8c6a293f3ab0796399f0ffadc161a272075840db018efad9a6501"
+    },
+    {
+      "step": "trust court: TEST submitter commits batch 1085150 (PAY root 0x58064a29…, ML-DSA-87 signed)",
+      "hash": "0xc13b2dbc37515c561f921ced6cab639b1d6134606cc768f2689a84e5f5243a58"
+    },
+    {
+      "step": "trust court: anyone proves the TEST batch included a PAY from a machine on recalled release 0 -> bond slashed",
+      "hash": "0x6c7ddea307a5b476ac59963602f14599c5f4a1f01e24eeda0a599a515a600e92"
+    },
+    {
+      "step": "trust court: double slash of the same payment -> reverts AlreadySlashed",
+      "hash": "0xb4688279991c7d552947a340061f407c2b3d230471557f73a3063bac8e208dbd"
+    },
+    {
+      "step": "trust court: the bad payment's proof moved to a different (real) batch -> reverts InvalidProof",
+      "hash": "0xc56dcd8b393fffa5923967224d0fd3f590858cd983c3bc7563161db3368b030a"
     }
   ],
   "maker": {

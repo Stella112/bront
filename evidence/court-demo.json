@@ -1,0 +1,193 @@
+{
+  "at": "2026-12-02T04:19:31.867Z",
+  "court": "0xA8b52D788fCc22E23fd6b37a2B0048259dC5437C",
+  "steps": [
+    {
+      "step": "bront-1 gateway submitter registers its ML-DSA-87 key (proof of possession)",
+      "status": "success",
+      "expected": {
+        "status": "success"
+      },
+      "matched": true,
+      "evmHash": "0xcbebb9b8eda8983d9fe1a5560b3a40009602ace0f81229e1f7a3ecd9045721f8",
+      "cosmosHash": "6FD663E0B1F8BC132C1204C9A9035255E8FD521DA332D6F6606EFDD7A922140B",
+      "explorerUrl": "https://explore.qore.network/tx/6FD663E0B1F8BC132C1204C9A9035255E8FD521DA332D6F6606EFDD7A922140B",
+      "block": "11126345"
+    },
+    {
+      "step": "approve fUSD for bront-1 gateway submitter's bond",
+      "status": "success",
+      "expected": {
+        "status": "success"
+      },
+      "matched": true,
+      "evmHash": "0xf2331252caf079fccb82f72ff12edb1159adba2371b290b309eb8841c41f9bf2",
+      "cosmosHash": "94BCE6BC5FE49E54CAEB162481F92D58C59C669FFDC299EA026962A4CC9FA8B9",
+      "explorerUrl": "https://explore.qore.network/tx/94BCE6BC5FE49E54CAEB162481F92D58C59C669FFDC299EA026962A4CC9FA8B9",
+      "block": "11126349"
+    },
+    {
+      "step": "bront-1 gateway submitter posts a 5 fUSD bond",
+      "status": "success",
+      "expected": {
+        "status": "success"
+      },
+      "matched": true,
+      "evmHash": "0x7793d74b9ddc8ee8105f1b84d82f04a40dee4a83a7dbe9625dbf967259b5c07d",
+      "cosmosHash": "73DFD6B4B37969C16A9DFE833BDA7D90D33BF3326ABC53B2E70422CDBA702F23",
+      "explorerUrl": "https://explore.qore.network/tx/73DFD6B4B37969C16A9DFE833BDA7D90D33BF3326ABC53B2E70422CDBA702F23",
+      "block": "11126351"
+    },
+    {
+      "step": "TEST submitter (will commit a deliberately bad batch) registers its ML-DSA-87 key (proof of possession)",
+      "status": "success",
+      "expected": {
+        "status": "success"
+      },
+      "matched": true,
+      "evmHash": "0x0efcc6a3c7629591eb3e2b7b9eff29a893f7ea20705d02b5e63a47524182c594",
+      "cosmosHash": "D1A311879920ECC0B27B2967E0BCF696BC5B40BBF766B58362639BB4C5F003B4",
+      "explorerUrl": "https://explore.qore.network/tx/D1A311879920ECC0B27B2967E0BCF696BC5B40BBF766B58362639BB4C5F003B4",
+      "block": "11126353"
+    },
+    {
+      "step": "approve fUSD for TEST submitter (will commit a deliberately bad batch)'s bond",
+      "status": "success",
+      "expected": {
+        "status": "success"
+      },
+      "matched": true,
+      "evmHash": "0x4e0ba86971b900e925b8e47fb3375febfcb4c984c59614a857410d9accffba1c",
+      "cosmosHash": "B5449B1FD8F7868C933A87A566EAD4D3383E4EF29F5E064EB1EE30012464ED0D",
+      "explorerUrl": "https://explore.qore.network/tx/B5449B1FD8F7868C933A87A566EAD4D3383E4EF29F5E064EB1EE30012464ED0D",
+      "block": "11126356"
+    },
+    {
+      "step": "TEST submitter (will commit a deliberately bad batch) posts a 5 fUSD bond",
+      "status": "success",
+      "expected": {
+        "status": "success"
+      },
+      "matched": true,
+      "evmHash": "0x5f69d97dc96085e230790aaa731a951c36cebd4654d3d8eabb02ca4e996f195d",
+      "cosmosHash": "E954497E1C962CD656F00AC75444883C79CD0EE0FA7C597E4744339BCB9615BA",
+      "explorerUrl": "https://explore.qore.network/tx/E954497E1C962CD656F00AC75444883C79CD0EE0FA7C597E4744339BCB9615BA",
+      "block": "11126359"
+    },
+    {
+      "step": "bront-1 gateway submitter commits batch 1 (PAY root 0x5e945dfd…, ML-DSA-87 signed)",
+      "status": "success",
+      "expected": {
+        "status": "success"
+      },
+      "matched": true,
+      "evmHash": "0xd3f6d2621972f8ae1f3d3adc7ce4eb24eae7ea93bca1cf5dd6b24f6f7a6c0d28",
+      "cosmosHash": "FD3485A934C716529238C4E3CD90DAFC5C70AE687ABC16F1114E924906255744",
+      "explorerUrl": "https://explore.qore.network/tx/FD3485A934C716529238C4E3CD90DAFC5C70AE687ABC16F1114E924906255744",
+      "block": "11126368"
+    },
+    {
+      "step": "challenge a CLEAN payment of real bront-1 batch 1 (payer on release 5, not recalled)",
+      "status": "reverted",
+      "error": "RuleNotBroken",
+      "errorArgs": [
+        "1"
+      ],
+      "expected": {
+        "status": "reverted",
+        "error": "RuleNotBroken"
+      },
+      "matched": true,
+      "evmHash": "0xa7d287ead4b8c6a293f3ab0796399f0ffadc161a272075840db018efad9a6501",
+      "cosmosHash": "42599DD4E87930E310C9AD723BB087385B354F972246656F4363428639E0A282",
+      "explorerUrl": "https://explore.qore.network/tx/42599DD4E87930E310C9AD723BB087385B354F972246656F4363428639E0A282",
+      "block": "11126372"
+    },
+    {
+      "realBatch": 1,
+      "anchorTx": "82B2C4D64B766647799C3C0FDFAD01FC66080A390312365902DB72F35C782C57",
+      "leaves": [
+        {
+          "batchIndex": "1",
+          "payerId": "0x7578665780e5d13b66fe94b0a60f163390d7ee732b133e3b596ba2a48a228f9d",
+          "providerId": "0x480b94c157b6ce062998e5842d7420fcc02259c4a4e230e53fc6efc53981c920",
+          "payerReleaseId": "5",
+          "providerReleaseId": "5",
+          "amount": "1000",
+          "payIndex": "0"
+        },
+        {
+          "batchIndex": "1",
+          "payerId": "0x7578665780e5d13b66fe94b0a60f163390d7ee732b133e3b596ba2a48a228f9d",
+          "providerId": "0x480b94c157b6ce062998e5842d7420fcc02259c4a4e230e53fc6efc53981c920",
+          "payerReleaseId": "5",
+          "providerReleaseId": "5",
+          "amount": "1000",
+          "payIndex": "1"
+        },
+        {
+          "batchIndex": "1",
+          "payerId": "0x7578665780e5d13b66fe94b0a60f163390d7ee732b133e3b596ba2a48a228f9d",
+          "providerId": "0x480b94c157b6ce062998e5842d7420fcc02259c4a4e230e53fc6efc53981c920",
+          "payerReleaseId": "5",
+          "providerReleaseId": "5",
+          "amount": "1000",
+          "payIndex": "2"
+        }
+      ],
+      "root": "0x5e945dfd56efc4bdfedf38e894bbb5e06b86f30e38480aa5e22a1657876fafe3"
+    },
+    {
+      "step": "TEST submitter commits batch 1085150 (PAY root 0x58064a29…, ML-DSA-87 signed)",
+      "status": "success",
+      "expected": {
+        "status": "success"
+      },
+      "matched": true,
+      "evmHash": "0xc13b2dbc37515c561f921ced6cab639b1d6134606cc768f2689a84e5f5243a58",
+      "cosmosHash": "762B3059CE16D5848EF144CAFB28903E6D5D6C351B8CB618A987F52193721953",
+      "explorerUrl": "https://explore.qore.network/tx/762B3059CE16D5848EF144CAFB28903E6D5D6C351B8CB618A987F52193721953",
+      "block": "11126378"
+    },
+    {
+      "step": "anyone proves the TEST batch included a PAY from a machine on recalled release 0 -> bond slashed",
+      "status": "success",
+      "expected": {
+        "status": "success"
+      },
+      "matched": true,
+      "evmHash": "0x6c7ddea307a5b476ac59963602f14599c5f4a1f01e24eeda0a599a515a600e92",
+      "cosmosHash": "F3DC5C0512EDAC3953B77C8A7632AFCC7B5CD8DCCCE9C819C86894A756C99F77",
+      "explorerUrl": "https://explore.qore.network/tx/F3DC5C0512EDAC3953B77C8A7632AFCC7B5CD8DCCCE9C819C86894A756C99F77",
+      "block": "11126382"
+    },
+    {
+      "step": "double slash of the same payment",
+      "status": "reverted",
+      "error": "AlreadySlashed",
+      "expected": {
+        "status": "reverted",
+        "error": "AlreadySlashed"
+      },
+      "matched": true,
+      "evmHash": "0xb4688279991c7d552947a340061f407c2b3d230471557f73a3063bac8e208dbd",
+      "cosmosHash": "3D6D8621B34BA5FB01EF5210A97054CD2AAE2103647E42C1DD90CDA0FBC496DA",
+      "explorerUrl": "https://explore.qore.network/tx/3D6D8621B34BA5FB01EF5210A97054CD2AAE2103647E42C1DD90CDA0FBC496DA",
+      "block": "11126384"
+    },
+    {
+      "step": "the bad payment's proof moved to a different (real) batch",
+      "status": "reverted",
+      "error": "InvalidProof",
+      "expected": {
+        "status": "reverted",
+        "error": "InvalidProof"
+      },
+      "matched": true,
+      "evmHash": "0xc56dcd8b393fffa5923967224d0fd3f590858cd983c3bc7563161db3368b030a",
+      "cosmosHash": "DD2162D93FAF82D709468C06E0F0DD0A268BA740E0FFB8E8AB3FFD420A177E00",
+      "explorerUrl": "https://explore.qore.network/tx/DD2162D93FAF82D709468C06E0F0DD0A268BA740E0FFB8E8AB3FFD420A177E00",
+      "block": "11126387"
+    }
+  ]
+}

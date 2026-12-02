@@ -21,6 +21,9 @@ export const TYPES = {
   Override: "Override(bytes32 machineId,bytes32 paymentHash,uint256 expiresAt)",
   BindHardwareKey: "BindHardwareKey(bytes32 machineId,bytes32 qx,bytes32 qy,uint256 nonce,uint256 deadline)",
   RegisterInsurer: "RegisterInsurer(bytes32 insurerKeyHash,bytes32 insurerKemKeyHash)",
+  RegisterSubmitter: "RegisterSubmitter(bytes32 submitterKeyHash)",
+  CommitBatch: "CommitBatch(bytes32 submitterKeyHash,uint256 batchIndex,bytes32 payRoot,uint64 batchTime,bytes32 anchorRef,uint256 nonce,uint256 deadline)",
+  PayLeaf: "PayLeaf(uint256 batchIndex,bytes32 payerId,bytes32 providerId,uint256 payerReleaseId,uint256 providerReleaseId,uint256 amount,uint256 payIndex)",
   PostIncident:
     "PostIncident(bytes32 machineId,uint8 kind,bytes32 envelopeHash,bytes32 refTxHash,string uri,uint256 nonce,uint256 deadline)",
   PayService:
@@ -270,3 +273,52 @@ export const encodeWatchVerdict = (p: { batchIndex: bigint; stateRoot: Hex; root
     [...head, { type: "uint256" }, { type: "bytes32" }, { type: "bool" }, { type: "uint32" }, { type: "uint32" }],
     [...h(ROLLUP_DOMAIN, "WatchVerdict"), p.batchIndex, p.stateRoot, p.rootOk, p.checkedPays, p.violations],
   );
+
+
+// ------------------------------------------------------------------ RollupTrustCourt (change order 11.4)
+/** A batch submitter's proof of possession of its ML-DSA-87 key. */
+export const encodeRegisterSubmitter = (d: Domain, p: { submitterKeyHash: Hex }): Hex =>
+  encodeAbiParameters([...head, { type: "bytes32" }], [...h(d, "RegisterSubmitter"), p.submitterKeyHash]);
+
+/** The submitter's signed statement of the PAYs a bront-1 batch included (Merkle root of PayLeaf hashes). */
+export const encodeCommitBatch = (
+  d: Domain,
+  p: { submitterKeyHash: Hex; batchIndex: bigint; payRoot: Hex; batchTime: bigint; anchorRef: Hex; nonce: bigint; deadline: bigint },
+): Hex =>
+  encodeAbiParameters(
+    [...head, { type: "bytes32" }, { type: "uint256" }, { type: "bytes32" }, { type: "uint64" }, { type: "bytes32" }, { type: "uint256" }, { type: "uint256" }],
+    [...h(d, "CommitBatch"), p.submitterKeyHash, p.batchIndex, p.payRoot, p.batchTime, p.anchorRef, p.nonce, p.deadline],
+  );
+
+export interface PayLeaf { batchIndex: bigint; payerId: Hex; providerId: Hex; payerReleaseId: bigint; providerReleaseId: bigint; amount: bigint; payIndex: bigint }
+
+/** keccak256(abi.encode(PAY_LEAF_TYPEHASH, ...)) — same as RollupTrustCourt.leafHash. */
+export const payLeafHash = (l: PayLeaf): Hex =>
+  keccak256(encodeAbiParameters(
+    [{ type: "bytes32" }, { type: "uint256" }, { type: "bytes32" }, { type: "bytes32" }, { type: "uint256" }, { type: "uint256" }, { type: "uint256" }, { type: "uint256" }],
+    [typehash("PayLeaf"), l.batchIndex, l.payerId, l.providerId, l.payerReleaseId, l.providerReleaseId, l.amount, l.payIndex],
+  ));
+
+/** Sorted-pair keccak Merkle tree, compatible with OpenZeppelin MerkleProof (commutative hashing). */
+export function merkle(leaves: Hex[]): { root: Hex; proof: (i: number) => Hex[] } {
+  const pair = (a: Hex, b: Hex): Hex => (BigInt(a) < BigInt(b) ? keccak256(`0x${a.slice(2)}${b.slice(2)}`) : keccak256(`0x${b.slice(2)}${a.slice(2)}`));
+  const levels: Hex[][] = [leaves.length ? leaves : [keccak256("0x")]];
+  while (levels[levels.length - 1].length > 1) {
+    const cur = levels[levels.length - 1];
+    const next: Hex[] = [];
+    for (let i = 0; i < cur.length; i += 2) next.push(i + 1 < cur.length ? pair(cur[i], cur[i + 1]) : cur[i]);
+    levels.push(next);
+  }
+  return {
+    root: levels[levels.length - 1][0],
+    proof: (i: number) => {
+      const out: Hex[] = [];
+      for (let l = 0; l < levels.length - 1; l++) {
+        const sib = i ^ 1;
+        if (sib < levels[l].length) out.push(levels[l][sib]);
+        i >>= 1;
+      }
+      return out;
+    },
+  };
+}

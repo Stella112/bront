@@ -13,7 +13,7 @@ export interface Deployment {
   deployBlock?: number; // first block of this deployment (proof feed scans from here)
   contracts: {
     ReleaseRegistry: Address; FleetRegistry: Address; Attestation: Address; MachineWallet: Address; fUSD: Address;
-    ClassicalMachineWallet?: Address; FixChannel?: Address; HardwareKeyRegistry?: Address; IncidentFeed?: Address; TrustJournal?: Address;
+    ClassicalMachineWallet?: Address; FixChannel?: Address; HardwareKeyRegistry?: Address; IncidentFeed?: Address; TrustJournal?: Address; RollupTrustCourt?: Address;
   };
   maker?: { name: string; label: string; custody: string; roles: Record<string, { keyHash: string; registerTx?: string }> };
   deviceClasses?: Record<string, string>; // label -> keccak256(label)

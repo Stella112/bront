@@ -18,6 +18,7 @@ export const ABI = {
   HardwareKeyRegistry: abiOf("HardwareKeyRegistry"),
   IncidentFeed: abiOf("IncidentFeed"),
   TrustJournal: abiOf("TrustJournal"),
+  RollupTrustCourt: abiOf("RollupTrustCourt"),
 };
 
 export type ContractName = keyof typeof ABI;
