@@ -1,63 +1,97 @@
 <!doctype html>
-<html>
-<head>
-<meta charset="utf-8">
+<html><head><meta charset="utf-8"><title>BRONT cover</title>
+<!-- Cover image for the fest submission, in the web app's brand (apps/web/app/ui/bront.module.css, shapes.tsx). Our own artwork. -->
 <style>
-  html, body { margin: 0; width: 1600px; height: 900px; overflow: hidden; background: #0b0d12; font-family: "Segoe UI", system-ui, sans-serif; color: #e6e9f0; }
-  .bg { position: absolute; inset: 0; background:
-      radial-gradient(900px 500px at 82% 30%, rgba(124,92,255,0.35), transparent 60%),
-      radial-gradient(700px 400px at 10% 95%, rgba(47,191,113,0.12), transparent 60%); }
-  .grid { position: absolute; inset: 0; background-image: linear-gradient(rgba(255,255,255,0.035) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.035) 1px, transparent 1px); background-size: 48px 48px; }
-  .text { position: absolute; left: 110px; top: 210px; width: 820px; }
-  .tag { font-size: 22px; letter-spacing: 0.22em; color: #2fbf71; font-weight: 600; }
-  h1 { font-size: 112px; line-height: 1; margin: 22px 0 10px; letter-spacing: -0.03em; font-weight: 800; }
-  h2 { font-size: 46px; margin: 0 0 34px; font-weight: 600; color: #c9c2ff; }
-  p { font-size: 28px; line-height: 1.45; color: #a7afc0; margin: 0; }
-  .chips { margin-top: 40px; display: flex; gap: 14px; }
-  .chip { border: 1px solid #3a3360; background: rgba(124,92,255,0.14); color: #e6e9f0; padding: 10px 18px; border-radius: 999px; font-size: 22px; }
-  svg { position: absolute; right: 90px; top: 150px; }
-  .foot { position: absolute; left: 110px; bottom: 60px; font-size: 20px; color: #6f788a; }
-</style>
-</head>
+  :root { --cream:#f8f0e3; --sand:#ece3d5; --sand2:#e4d9c7; --ink:#180102; --ink60:rgba(24,1,2,.6); --line:rgba(24,1,2,.12);
+          --orange:#f16b46; --teal:#3aa68a; --mustard:#e1b04b; --pink:#e3a6d4; --olive:#8c8462; --blue:#6aa3c2; --brick:#a65e53; }
+  * { box-sizing:border-box; margin:0; }
+  html,body { width:1920px; height:1080px; overflow:hidden; }
+  body { background:var(--cream); color:var(--ink); font-family:"Segoe UI Variable Display","Segoe UI",system-ui,sans-serif; font-weight:500; -webkit-font-smoothing:antialiased; position:relative; }
+  .left { position:absolute; left:120px; top:165px; width:930px; }
+  .logo { display:flex; align-items:center; gap:18px; font-size:40px; font-weight:600; letter-spacing:-.03em; }
+  .eyebrow { margin-top:20px; display:inline-flex; gap:14px; align-items:center; font-size:22px; letter-spacing:.02em; color:var(--ink60); }
+  .dot { width:10px; height:10px; border-radius:50%; background:var(--orange); display:inline-block; }
+  h1 { margin-top:40px; font-size:168px; line-height:.92; letter-spacing:-.055em; font-weight:600; }
+  h2 { margin-top:18px; font-size:64px; line-height:1.02; letter-spacing:-.035em; font-weight:500; }
+  h2 em { font-style:normal; color:var(--orange); }
+  p.lead { margin-top:34px; font-size:30px; line-height:1.35; letter-spacing:-.01em; color:var(--ink60); max-width:860px; }
+  .chips { margin-top:40px; display:flex; flex-wrap:wrap; gap:14px; }
+  .chip { display:inline-flex; align-items:center; gap:12px; padding:14px 22px; border-radius:999px; background:var(--sand); font-size:24px; letter-spacing:-.01em; }
+  .chip i { width:16px; height:16px; display:inline-block; }
+  .foot { position:absolute; left:0; right:0; bottom:0; height:110px; background:var(--ink); color:var(--cream); display:flex; align-items:center; padding:0 120px; gap:56px; font-size:24px; }
+  .foot b { color:var(--orange); font-weight:600; font-size:30px; margin-right:10px; letter-spacing:-.02em; }
+  .foot .sp { flex:1; }
+  .foot .url { color:rgba(248,240,227,.7); font-size:22px; }
+  .art { position:absolute; right:110px; top:96px; width:760px; height:780px; }
+</style></head>
 <body>
-<div class="bg"></div><div class="grid"></div>
-<div class="text">
-  <div class="tag">POST-QUANTUM dAPP · QORECHAIN DIANA TESTNET</div>
-  <h1>BRONT</h1>
-  <h2>Machine Trust Network</h2>
-  <p>Trust is built into every machine. Firmware approved 2-of-3 with ML-DSA-87, attestation on-chain, and machines that can only pay while they stay trusted.</p>
-  <div class="chips"><span class="chip">ML-DSA-87</span><span class="chip">pqcVerify on-chain</span><span class="chip">2-of-3 release quorum</span></div>
-</div>
-<svg width="600" height="600" viewBox="0 0 600 600" xmlns="http://www.w3.org/2000/svg">
-  <defs>
-    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#9b84ff"/><stop offset="1" stop-color="#5b3fe0"/></linearGradient>
-  </defs>
-  <!-- links -->
-  <g stroke="#3a3360" stroke-width="3" fill="none">
-    <path d="M300 300 L120 470"/><path d="M300 300 L300 520"/><path d="M300 300 L480 470"/>
-    <path d="M300 300 L140 110"/><path d="M300 300 L300 70"/><path d="M300 300 L460 110"/>
-  </g>
-  <!-- shield -->
-  <path d="M300 170 L405 210 L405 300 C405 370 360 415 300 440 C240 415 195 370 195 300 L195 210 Z" fill="url(#g)" opacity="0.95"/>
-  <path d="M300 205 L380 235 L380 300 C380 352 348 388 300 408 C252 388 220 352 220 300 L220 235 Z" fill="#0b0d12" opacity="0.35"/>
-  <rect x="268" y="290" width="64" height="52" rx="8" fill="#e6e9f0"/>
-  <path d="M280 290 V270 a20 20 0 0 1 40 0 V290" stroke="#e6e9f0" stroke-width="10" fill="none"/>
-  <!-- keys: 2 of 3 lit -->
-  <g font-family="Segoe UI" font-size="18" text-anchor="middle">
-    <circle cx="140" cy="110" r="34" fill="#7c5cff"/><text x="140" y="116" fill="#fff">maker</text>
-    <circle cx="300" cy="70" r="34" fill="#7c5cff"/><text x="300" y="76" fill="#fff">auditor</text>
-    <circle cx="460" cy="110" r="34" fill="#181d29" stroke="#3a3360" stroke-width="2"/><text x="460" y="115" fill="#8d96a8" font-size="14">operator</text>
-  </g>
-  <!-- robots -->
-  <g fill="#12161f" stroke="#2fbf71" stroke-width="3">
-    <rect x="85" y="450" width="70" height="60" rx="12"/><rect x="265" y="500" width="70" height="60" rx="12"/><rect x="445" y="450" width="70" height="60" rx="12"/>
-  </g>
-  <g fill="#2fbf71">
-    <circle cx="105" cy="475" r="6"/><circle cx="135" cy="475" r="6"/>
-    <circle cx="285" cy="525" r="6"/><circle cx="315" cy="525" r="6"/>
-    <circle cx="465" cy="475" r="6"/><circle cx="495" cy="475" r="6"/>
-  </g>
-</svg>
-<div class="foot">QoreChain Developer Fest · Build Before Q-Day · github.com/Stella112/bront</div>
-</body>
-</html>
+  <div class="left">
+    <div class="eyebrow"><span class="dot"></span>Post-Quantum dApp · live on QoreChain Diana testnet</div>
+    <h1><svg width="150" height="150" viewBox="0 0 40 40" style="vertical-align:-6px;margin-right:26px"><rect width="40" height="40" rx="10" fill="#f16b46"/><path d="M10 32V19a10 10 0 0 1 20 0v13h-6V19a4 4 0 1 0-8 0v13Z" fill="#f8f0e3"/></svg>BRONT</h1>
+    <h2>Machine Trust Network.<br><em>Trust is built into every machine.</em></h2>
+    <p class="lead">Machines pay only while they prove, with ML-DSA-87 checked on-chain, that they run firmware approved 2-of-3 and nobody revoked or recalled.</p>
+    <div class="chips">
+      <span class="chip"><i style="background:var(--orange);border-radius:3px"></i>ML-DSA-87 on-chain</span>
+      <span class="chip"><i style="background:var(--teal);border-radius:8px 8px 2px 2px"></i>2-of-3 firmware approval</span>
+      <span class="chip"><i style="background:var(--mustard);border-radius:50%"></i>Recall + sealed fix</span>
+    </div>
+  </div>
+
+  <!-- Illustration: the gate in the middle; approving roles above, machines below; a classical key refused. -->
+  <svg class="art" viewBox="0 0 760 780">
+    <!-- links -->
+    <g stroke="#180102" stroke-opacity=".22" stroke-width="3" fill="none" stroke-dasharray="2 10" stroke-linecap="round">
+      <path d="M150 140 C 220 250, 300 260, 380 320"/>
+      <path d="M380 120 L 380 300"/>
+      <path d="M610 140 C 540 250, 460 260, 380 320"/>
+      <path d="M380 470 C 300 540, 190 560, 150 620"/>
+      <path d="M380 470 L 380 620"/>
+      <path d="M380 470 C 460 540, 570 560, 610 620"/>
+    </g>
+    <!-- roles: maker / auditor / operator -->
+    <g font-size="22" font-family="Segoe UI, system-ui" fill="#180102" text-anchor="middle">
+      <rect x="100" y="40" width="100" height="100" rx="8" fill="#8c8462"/>
+      <text x="150" y="172">maker</text>
+      <circle cx="380" cy="70" r="52" fill="#e3a6d4"/>
+      <text x="380" y="160">auditor</text>
+      <path d="M560 140V90a50 50 0 0 1 100 0v50Z" fill="#6aa3c2"/>
+      <text x="610" y="172">operator</text>
+    </g>
+    <!-- the gate -->
+    <rect x="250" y="270" width="260" height="260" rx="48" fill="#f16b46"/>
+    <path d="M315 470V378a65 65 0 0 1 130 0v92h-38V378a27 27 0 1 0-54 0v92Z" fill="#f8f0e3"/>
+    <g font-size="20" font-family="Segoe UI, system-ui" text-anchor="middle">
+      <rect x="296" y="236" width="168" height="40" rx="20" fill="#180102"/>
+      <text x="380" y="263" fill="#f8f0e3">pqcVerify ✓</text>
+    </g>
+    <!-- machines -->
+    <g>
+      <path d="M95 720V660a55 55 0 0 1 110 0v60Z" fill="#3aa68a"/>
+      <circle cx="132" cy="672" r="7" fill="#f8f0e3"/><circle cx="168" cy="672" r="7" fill="#f8f0e3"/>
+      <rect x="325" y="625" width="110" height="95" rx="10" fill="#e1b04b"/>
+      <circle cx="362" cy="668" r="7" fill="#180102"/><circle cx="398" cy="668" r="7" fill="#180102"/>
+      <circle cx="610" cy="672" r="52" fill="#3aa68a"/>
+      <circle cx="592" cy="668" r="7" fill="#f8f0e3"/><circle cx="628" cy="668" r="7" fill="#f8f0e3"/>
+    </g>
+    <g font-size="20" font-family="Segoe UI, system-ui" fill="#180102" fill-opacity=".6" text-anchor="middle">
+      <text x="150" y="752">agent-1</text><text x="380" y="752">agent-2 · COMPUTE</text><text x="610" y="752">phone</text>
+    </g>
+    <!-- refused classical key -->
+    <g transform="translate(586 330)">
+      <rect x="0" y="0" width="170" height="118" rx="16" fill="#ece3d5"/>
+      <path d="M26 30 50 54 74 30l10 10-24 24 24 24-10 10-24-24-24 24-10-10 24-24-24-24Z" fill="#a65e53" transform="translate(4 -8) scale(.62)"/>
+      <text x="64" y="44" font-size="20" font-family="Segoe UI, system-ui" fill="#180102">classical</text>
+      <text x="64" y="68" font-size="20" font-family="Segoe UI, system-ui" fill="#180102">key only</text>
+      <text x="20" y="100" font-size="17" font-family="Consolas, monospace" fill="#a65e53">NoQuorum</text>
+    </g>
+    <g stroke="#a65e53" stroke-width="3" stroke-linecap="round"><path d="M586 390 L 530 390"/></g>
+  </svg>
+
+  <div class="foot">
+    <span><b>271/271</b>claims re-checked on-chain</span>
+    <span><b>192/192</b>Foundry tests</span>
+    <span><b>2</b>live machines on a VPS</span>
+    <span class="sp"></span>
+    <span class="url">bront-orpin.vercel.app · github.com/Stella112/bront</span>
+  </div>
+</body></html>

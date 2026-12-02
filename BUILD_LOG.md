@@ -385,3 +385,6 @@ Helpers: spikes/chain.mjs (EthNativeSigner + cosmjs StargateClient 0.39.0 as bro
 
 ## 2 Dec 2026 — full project description
 - Wrote docs/DESCRIPTION.md (every contract, address, feature, proof, limit) from README/EVIDENCE/FINAL_CHECKLIST; marked docs/SUBMISSION.md as superseded; README test count 161 -> 192 (matches FINAL_CHECKLIST forge run). Docs only, no code or chain changes.
+
+## 2 Dec 2026: cover image in the web brand
+- docs/cover/cover.html redrawn in the cream and orange web palette and shapes (gate mark, maker/auditor/operator, agents, phone, refused classical key); rendered to docs/cover.png (1920x1080) with video/shot-cover.mjs. Stats on it: judge 271/271, forge 192/192, 2 VPS machines.
