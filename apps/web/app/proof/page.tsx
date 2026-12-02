@@ -1,9 +1,10 @@
 "use client";
 // /proof — every BRONT claim as a row with a testnet transaction (change order 10.1). Built by the control service
 // from chain events of the v3 contracts plus the relayer's on-chain refusals (decoded revert reason). Public, no login.
-import { useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import s from "../page.module.css";
 import { api, CONTROL, short } from "@/lib/api";
+import { CantCheck, VerifyPanel } from "../ui/verify";
 
 interface Row {
   block: number; at: number; evmHash: string; explorerUrl?: string; feature: string; kind: string;
@@ -17,6 +18,7 @@ export default function Proof() {
   const [feature, setFeature] = useState("all");
   const [result, setResult] = useState("all");
   const [machine, setMachine] = useState("");
+  const [open, setOpen] = useState<string | null>(null);
 
   useEffect(() => {
     const load = () => api(`${CONTROL}/proof?limit=1000`).then((d) => { setData(d); setErr(null); }).catch((e) => setErr((e as Error).message));
@@ -39,10 +41,11 @@ export default function Proof() {
           <p className={s.meta}>
             Every claim BRONT makes, as a transaction on QoreChain Diana testnet, newest first. {data ? `${data.total} rows · ${refusals} on-chain refusals · ` : ""}
             Refusals are real reverted transactions; on the explorer switch the network to Testnet (a refusal shows <code>ethereumTxFailed</code>).
-            Re-check everything yourself: <code>pnpm judge</code>.
+            Press <b>Verify</b> on any row: your browser checks its ML-DSA-87 signatures and the chain's answer itself, without trusting this list.
+            Or re-check everything: <code>pnpm judge</code>.
           </p>
         </div>
-        <nav className={s.btns}><a href="/">dashboard</a> · <a href="/maker">Bront Devices</a> · <a href="/machine">phone machine</a></nav>
+        <nav className={s.btns}><a href="/verify">verify a tx</a> · <a href="/dashboard">dashboard</a> · <a href="/maker">Bront Devices</a> · <a href="/machine">phone machine</a></nav>
       </header>
 
       <section className={s.card}>
@@ -62,6 +65,7 @@ export default function Proof() {
         </div>
       </section>
 
+      <section className={s.card}><CantCheck /></section>
       {err && <p className={s.err}>{err}</p>}
       {!data && !err && <p className={s.meta}>Reading the chain… (the first load scans every block since the v3 deployment)</p>}
 
@@ -70,14 +74,25 @@ export default function Proof() {
           <thead><tr><th>time (UTC)</th><th>feature</th><th>what it proves</th><th>result</th><th>machine</th><th>tx</th></tr></thead>
           <tbody>
             {rows.map((r) => (
-              <tr key={(r.evmHash || (r as any).cosmosHash || "") + r.kind + r.detail + r.at}>
+              <Fragment key={(r.evmHash || (r as any).cosmosHash || "") + r.kind + r.detail + r.at}>
+              <tr>
                 <td className={s.small}>{r.at ? new Date(r.at * 1000).toISOString().replace("T", " ").slice(0, 19) : `block ${r.block}`}</td>
                 <td><span className={s.tag}>{r.feature}</span></td>
                 <td>{r.detail}</td>
                 <td>{r.result === "success" ? <span className={`${s.badge} ${s.ok}`}>success</span> : <span className={`${s.badge} ${s.bad}`}>reverted: {r.reason}</span>}</td>
                 <td className={s.hash}>{r.machineId ? short(r.machineId, 8) : "—"}</td>
-                <td className={s.hash}>{r.explorerUrl ? <a href={r.explorerUrl} target="_blank" rel="noreferrer">{short(r.evmHash || (r as any).cosmosHash, 8)}</a> : short(r.evmHash, 8) || "—"}</td>
+                <td className={s.hash}>{r.explorerUrl ? <a href={r.explorerUrl} target="_blank" rel="noreferrer">{short(r.evmHash || (r as any).cosmosHash, 8)}</a> : short(r.evmHash, 8) || "—"}
+                  {/^0x[0-9a-fA-F]{64}$/.test(r.evmHash ?? "") && (
+                    <button type="button" className={s.chip} style={{ marginLeft: 6 }} aria-expanded={open === r.evmHash + r.kind}
+                      onClick={() => setOpen(open === r.evmHash + r.kind ? null : r.evmHash + r.kind)}>{open === r.evmHash + r.kind ? "Hide" : "Verify"}</button>
+                  )}</td>
               </tr>
+              {open === r.evmHash + r.kind && (
+                <tr><td colSpan={6}>
+                  <VerifyPanel hash={r.evmHash} reported={[{ label: "BRONT's label for this row", value: `${r.feature}: ${r.detail}` }, { label: "BRONT's stated result", value: r.result === "success" ? "success" : `reverted ${r.reason ?? ""}` }]} />
+                </td></tr>
+              )}
+              </Fragment>
             ))}
           </tbody>
         </table>

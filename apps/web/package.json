@@ -10,6 +10,7 @@
   },
   "dependencies": {
     "@bront/pq": "workspace:*",
+    "@bront/verify": "workspace:*",
     "@qorechain/evm": "0.14.0",
     "@qorechain/qoreseal": "0.1.0",
     "@qorechain/sdk": "0.14.0",

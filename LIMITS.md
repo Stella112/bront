@@ -43,3 +43,15 @@
 - **Passkeys are a second factor, not proof of one specific chip.** Platform passkeys can sync between the owner's devices, and BRONT does not yet check the authenticator's backup-eligibility flags or attestation.
 - **Evidence levels.** VPS machines prove the software they run (signed hash of their own build). The swtpm demo shows the measured-attestation flow on an emulated TPM. Neither is hardware-verified evidence; that remains future work.
 - **QoreX and the EVM lane.** QoreX now signs `eth_sendTransaction` (docs.qorechain.io/qorex/dapp-integration); those EVM transactions are classically signed, and QoreX's hybrid ML-DSA-87 signature applies to native-lane transactions. The dashboard's *Try the hack* tells apart a user cancel, a wallet refusal, a chain refusal before execution, and an on-chain revert by BRONT's contract; only the last is BRONT's own refusal.
+
+## In-browser verification: what it does not check (2 Dec 2026)
+
+`/verify`, the *Verify* buttons and the `/rollup` checks (`packages/verify`) run in the visitor's browser against QoreChain's public endpoints (`https://evm-testnet.qore.host`, `https://api-testnet.qore.host`). They do not use a "verified" flag from BRONT's servers. Not covered:
+- **Watchtower key.** The verdict key is pinned in source (`packages/verify/src/rollup.ts`, `WATCHTOWER_KEY_HASH`) and is not registered on-chain, so the pin is the trust anchor.
+- **Native-lane signatures.** For Cosmos transactions (rollup posts, deposits, window renewals) the browser checks inclusion and content via REST, and the rollup records' ML-DSA-87 signatures. It does not re-verify the transaction's own hybrid secp256k1 + ML-DSA-87 signature; the chain enforces that.
+- **Sealed envelopes.** Fix and insurer envelopes can only be opened by their recipients; only their hashes and the signatures over them are checked.
+- **Passkeys.** The WebAuthn P-256 part of `payServiceWithPasskey` is checked on-chain by the contract, not re-checked in the browser.
+- **Rollup trust rules.** The replay re-executes the ledger (state and withdrawals roots), the inbox accumulator and the BIND/CHECKIN signatures. It does not re-apply BRONT's payment rules (machine active, release approved, within cap); the gateway and watchtower do that.
+- **Older contract versions.** If a transaction's calldata does not match the current ABIs (some v1–v5 calls), only inclusion and status are shown, never "verified".
+- **Refusal replay.** A refused transaction is replayed against the state at the end of the previous block. Earlier transactions in the same block are not applied, which is the same method `pnpm judge` uses.
+- **Server-reported data.** Row labels, server timestamps and the agents' `/status` are shown as reported, not verified.

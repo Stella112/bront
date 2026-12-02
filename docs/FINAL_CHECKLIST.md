@@ -8,7 +8,8 @@
 2. **Test BRONT in 3 clicks:** a healthy machine pays, hacked software is blocked, a stolen key empties a deliberately weak wallet but not BRONT's. Each answer appears under its button with a *see the proof* link.
 3. **Watch a real recall, fix and recovery:** the flagship lifecycle, replayed from transactions recorded on 1 Dec 2026. It runs: recall (2-of-3) → payments refused `ReleaseRecalled` → sealed fix → the machine installs it itself → health proof on the new version → payments resume → sealed insurer reports.
 4. **The machines, right now:** two live machines on a VPS that pay each other every 15 minutes. Each card shows why it may or may not pay, and its evidence level (software measurement, no hardware root of trust).
-5. Check everything yourself: `pnpm install && pnpm build && pnpm judge` re-checks every claimed transaction against the live chain. [EVIDENCE.md](../EVIDENCE.md) lists them; [docs/AUDIT.md](AUDIT.md) has the audit and the `pqcVerify` map; [LIMITS.md](../LIMITS.md) has the honest limits.
+5. **Verify without trusting us:** open **/verify**, press *Verify* on any /proof row, or *Re-run all batches* on /rollup. Your browser checks the ML-DSA-87 signatures, registered keys, refusal reasons and rollup roots directly against QoreChain.
+6. Check everything yourself: `pnpm install && pnpm build && pnpm judge` re-checks every claimed transaction against the live chain. [EVIDENCE.md](../EVIDENCE.md) lists them; [docs/AUDIT.md](AUDIT.md) has the audit and the `pqcVerify` map; [LIMITS.md](../LIMITS.md) has the honest limits.
 
 ## Test results (run 2 Dec 2026, on the deployed v6 contracts)
 
@@ -19,6 +20,7 @@
 | Rollup | `pnpm -C apps/rollup test` | 3/3 pass |
 | Agent | `pnpm -C apps/agent test` | 5/5 pass |
 | Web (type check + build) | `pnpm -C apps/web build` | clean |
+| In-browser verifier (live Diana, incl. tamper cases) | `pnpm -C packages/verify build && pnpm -C packages/verify test` | **19/19 pass** |
 | Live chain judge | `pnpm judge` | **270/270 PASS** (251 claims, every feature) |
 
 These are new runs, not historical results. The judge re-reads each recorded transaction from Diana; it does not send new ones.

@@ -8,6 +8,7 @@ import { useParams } from "next/navigation";
 import QRCode from "qrcode";
 import s from "../../page.module.css";
 import { api, age, CONTROL, short } from "@/lib/api";
+import { VerifyLink } from "../../ui/verify";
 
 const Yes = ({ ok, yes = "yes", no = "no" }: { ok: boolean; yes?: string; no?: string }) => <span className={`${s.badge} ${ok ? s.ok : s.bad}`}>{ok ? yes : no}</span>;
 
@@ -66,7 +67,7 @@ export default function Passport() {
                   <td><span className={s.tag}>{t.feature}</span></td>
                   <td>{t.detail}</td>
                   <td>{t.result === "success" ? <span className={`${s.badge} ${s.ok}`}>success</span> : <span className={`${s.badge} ${s.bad}`}>reverted: {t.reason}</span>}</td>
-                  <td className={s.hash}>{t.explorerUrl ? <a href={t.explorerUrl} target="_blank" rel="noreferrer">{short(t.evmHash, 8)}</a> : short(t.evmHash, 8)}</td>
+                  <td className={s.hash}>{t.explorerUrl ? <a href={t.explorerUrl} target="_blank" rel="noreferrer">{short(t.evmHash, 8)}</a> : short(t.evmHash, 8)} <VerifyLink hash={t.evmHash} /></td>
                 </tr>
               ))}
             </tbody></table>

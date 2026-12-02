@@ -5,6 +5,7 @@
 import { useEffect, useState } from "react";
 import s from "../page.module.css";
 import { api, CONTROL, short } from "@/lib/api";
+import { RollupVerify } from "../ui/verify";
 
 const qor = (u: string | number) => `${(Number(u) / 1e6).toLocaleString("en-US", { maximumFractionDigits: 6 })} QOR`;
 const Tx = ({ h, u }: { h?: string; u?: string }) => (h ? <a href={u ?? `https://explore.qore.network/tx/${h}`} target="_blank" rel="noreferrer" className="mono">{short(h, 8)}</a> : <>—</>);
@@ -36,8 +37,13 @@ export default function Rollup() {
             signature; an independent watchtower re-executes every batch and signs a verdict. Approvals, recalls, fixes and revocations stay on the EVM contracts.
           </p>
         </div>
-        <nav className={s.btns}><a href="/">dashboard</a> · <a href="/proof">proof</a> · <a href="/maker">Bront Devices</a></nav>
+        <nav className={s.btns}><a href="/dashboard">dashboard</a> · <a href="/proof">proof</a> · <a href="/verify">verify a tx</a> · <a href="/maker">Bront Devices</a></nav>
       </header>
+      <section className={s.card}>
+        <h2>Check bront-1 yourself, in your browser</h2>
+        <p className={s.meta}>The tables below come from BRONT's gateway and watchtower. These checks don't use them: your browser reads the rollup straight from QoreChain and does the work itself.</p>
+        <RollupVerify verdicts={w?.verdicts ?? []} verdictKey={w?.verdictKey} />
+      </section>
       {err && <p className={s.err}>{err}</p>}
       {g && (
         <section className={s.card}>

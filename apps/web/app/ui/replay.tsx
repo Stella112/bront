@@ -4,6 +4,7 @@
 //   4-status-after-self-install-agent-1: fixes.history ackFix, txs at 11:41 UTC), evidence/fix-2.1.0-to-2.1.2.json
 //   (publishFix txs, publishedAt 09:28:18 UTC), evidence/insurer-incidents.json (kind 1 recall vote, kind 3 refused payment).
 import s from "./bront.module.css";
+import { VerifyLink } from "./verify";
 
 const X = "https://explore.qore.network/tx/";
 type Stage = { title: string; text: string; when: string; links: [string, string][]; tone?: "bad" | "ok" };
@@ -51,7 +52,12 @@ export function RecallReplay() {
               </div>
               <p className={s.body} style={{ margin: "6px 0 8px", fontSize: 15 }}>{st.text}</p>
               <div style={{ display: "flex", flexWrap: "wrap", gap: 14, fontSize: 14 }}>
-                {st.links.map(([label, href]) => <a key={href} href={href} target="_blank" rel="noreferrer" style={{ color: "var(--orange)" }}>{label} ↗</a>)}
+                {st.links.map(([label, href]) => (
+                  <span key={href} style={{ whiteSpace: "nowrap" }}>
+                    <a href={href} target="_blank" rel="noreferrer" style={{ color: "var(--orange)" }}>{label} ↗</a>{" "}
+                    <VerifyLink hash={"0x" + href.split("/tx/")[1].toLowerCase()}>(check)</VerifyLink>
+                  </span>
+                ))}
               </div>
             </div>
           </li>

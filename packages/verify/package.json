@@ -1,0 +1,23 @@
+{
+  "name": "@bront/verify",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "main": "dist/src/index.js",
+  "types": "dist/src/index.d.ts",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "node --test dist/test/*.test.js",
+    "abi": "cd ../.. && python packages/verify/scripts/gen-abi.py"
+  },
+  "dependencies": {
+    "@bront/pq": "workspace:*",
+    "@qorechain/rdk": "0.9.0",
+    "viem": "2.58.8"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.11",
+    "typescript": "7.0.2"
+  }
+}

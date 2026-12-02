@@ -48,7 +48,7 @@ ssh $SSHO "$HOST" "test -f $DEST/apps/control/control.env" || ssh $SSHO "$HOST" 
 echo "==> install + build on the VPS"
 ssh $SSHO "$HOST" "rm -rf $DEST/apps/sim"   # removed from the repo (change order 8.1); tar never deletes stale dirs
 ssh $SSHO "$HOST" "cd $DEST && pnpm install --frozen-lockfile --reporter=silent \
-  && pnpm -C packages/pq build && pnpm -C scripts build && pnpm -C apps/relayer build \
+  && pnpm -C packages/pq build && pnpm -C packages/verify build && pnpm -C scripts build && pnpm -C apps/relayer build \
   && pnpm -C apps/control build && pnpm -C apps/rollup build $( [ $AGENTS = 1 ] && echo '&& pnpm -C apps/agent build' ) $( [ $WEB = 1 ] && echo '&& NEXT_PUBLIC_CONTROL_URL=/api/control NEXT_PUBLIC_RELAYER_URL=/api/relayer pnpm -C apps/web build' )"
 
 echo "==> agent identities (ML-DSA-87 keys generated on the VPS; only public data printed)"

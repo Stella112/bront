@@ -12,6 +12,7 @@ import { api, age, CONTROL, short, type Run, type Step } from "@/lib/api";
 import WalletPanel from "../wallet";
 import { ConnectModal, WalletCard, type QorexAccount } from "../ui/qorex";
 import { RecallReplay } from "../ui/replay";
+import { VerifyLink } from "../ui/verify";
 
 // Plain-language meaning of each on-chain refusal (error names from contracts/src/*.sol).
 const PLAIN: Record<string, string> = {
@@ -63,6 +64,7 @@ function Outcome({ d, run }: { d: Demo; run: Run }) {
           <li key={i}>
             {x.title}: {x.note ? x.note : x.status === "success" ? <b style={{ color: "var(--ink)" }}>went through</b> : <><b style={{ color: "var(--bad)" }}>blocked by the blockchain</b>, because {plain(x.error)}</>}
             {x.explorerUrl && <> · <a href={x.explorerUrl} target="_blank" rel="noreferrer">see the proof ↗</a></>}
+            {x.evmHash && <> · <VerifyLink hash={x.evmHash}>check it yourself ↗</VerifyLink></>}
           </li>
         ))}
       </ol>
@@ -190,7 +192,7 @@ export default function Dashboard() {
         {STEPS.every((d) => results[d.id]?.allMatched) && (
           <p className={b.body} style={{ marginTop: 20, fontSize: 18 }}>
             <b style={{ fontWeight: 600, color: "var(--ink)" }}>That&apos;s the whole idea:</b> authorized machines can pay, and a stolen classical key alone cannot move a machine&apos;s money or approve software.
-            Every &quot;see the proof&quot; link opens the real transaction on the QoreChain explorer.
+            Every &quot;see the proof&quot; link opens the real transaction on the QoreChain explorer. &quot;Check it yourself&quot; makes your own browser verify its post-quantum signatures and the chain&apos;s answer, without trusting BRONT&apos;s servers.
           </p>
         )}
 

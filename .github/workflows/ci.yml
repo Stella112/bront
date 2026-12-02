@@ -42,6 +42,7 @@ jobs:
       - name: build (type-check) all TS packages
         run: |
           pnpm -C packages/pq build
+          pnpm -C packages/verify build
           pnpm -C scripts build
           pnpm -C apps/relayer build
           pnpm -C apps/control build

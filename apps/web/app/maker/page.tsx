@@ -5,11 +5,12 @@
 import { useEffect, useState } from "react";
 import s from "../page.module.css";
 import { api, CONTROL, short } from "@/lib/api";
+import { VerifyLink } from "../ui/verify";
 
 type Tx = { detail: string; evmHash: string; explorerUrl?: string; at: number };
 const Txs = ({ txs }: { txs: Tx[] }) => (
   <ul className={s.small} style={{ margin: "4px 0", paddingLeft: 18 }}>
-    {txs.map((t) => <li key={t.evmHash + t.detail}>{t.detail} · {t.explorerUrl ? <a href={t.explorerUrl} target="_blank" rel="noreferrer">{short(t.evmHash, 8)}</a> : short(t.evmHash, 8)}</li>)}
+    {txs.map((t) => <li key={t.evmHash + t.detail}>{t.detail} · {t.explorerUrl ? <a href={t.explorerUrl} target="_blank" rel="noreferrer">{short(t.evmHash, 8)}</a> : short(t.evmHash, 8)} <VerifyLink hash={t.evmHash} /></li>)}
   </ul>
 );
 const when = (t?: number) => (t ? new Date(t * 1000).toISOString().replace("T", " ").slice(0, 19) + " UTC" : "—");

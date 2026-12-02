@@ -129,6 +129,9 @@ importers:
       '@bront/pq':
         specifier: workspace:*
         version: link:../../packages/pq
+      '@bront/verify':
+        specifier: workspace:*
+        version: link:../../packages/verify
       '@qorechain/evm':
         specifier: 0.14.0
         version: 0.14.0(viem@2.58.8(typescript@7.0.2)(zod@4.6.7))
@@ -175,6 +178,25 @@ importers:
       '@qorechain/pqc':
         specifier: 0.2.3
         version: 0.2.3
+      viem:
+        specifier: 2.58.8
+        version: 2.58.8(typescript@7.0.2)(zod@4.6.7)
+    devDependencies:
+      '@types/node':
+        specifier: 26.6.11
+        version: 26.6.11
+      typescript:
+        specifier: 7.0.2
+        version: 7.0.2
+
+  packages/verify:
+    dependencies:
+      '@bront/pq':
+        specifier: workspace:*
+        version: link:../pq
+      '@qorechain/rdk':
+        specifier: 0.9.0
+        version: 0.9.0(viem@2.58.8(typescript@7.0.2)(zod@4.6.7))
       viem:
         specifier: 2.58.8
         version: 2.58.8(typescript@7.0.2)(zod@4.6.7)
