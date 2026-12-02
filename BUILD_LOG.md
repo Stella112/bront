@@ -382,3 +382,6 @@ Helpers: spikes/chain.mjs (EthNativeSigner + cosmjs StargateClient 0.39.0 as bro
 - **Order of scenes:** problem → BRONT → trust gate → Q-Day test (weak wallet drained vs BRONT refused; drill 8 routes, 0 worked) → live machines (in the first 60 s); then 2-of-3 releases and refusals, unapproved build, recall, sealed fix, two-sided trust, the bront-1 rollup (watchtower, trust court, cross-VM journal, phone passkey, insurer), judge 271/271 and in-browser verify, close.
 - **Labels on screen:** Bront Devices is a demo manufacturer; the weak wallet is a deliberate control; the insurer is a demo; the VPS TPM is emulated; testnet only.
 - **Output:** `video/out/bront-demo.mp4` (git-ignored, about 38 MB, 1080p30, AAC).
+
+## 2 Dec 2026 — full project description
+- Wrote docs/DESCRIPTION.md (every contract, address, feature, proof, limit) from README/EVIDENCE/FINAL_CHECKLIST; marked docs/SUBMISSION.md as superseded; README test count 161 -> 192 (matches FINAL_CHECKLIST forge run). Docs only, no code or chain changes.

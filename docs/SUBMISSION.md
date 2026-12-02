@@ -1,5 +1,7 @@
 # Submission checklist (build prompt §2 + change orders 1–4) — deadline 2 Dec 2026, 23:59 UTC
 
+> **Superseded (2 Dec, late):** some rows below predate later work (passkey, insurer feed, cross-VM journal and the bront-1 rollup were all built afterwards). The current full description is [DESCRIPTION.md](DESCRIPTION.md); the live status is in [FINAL_CHECKLIST.md](FINAL_CHECKLIST.md) and the README.
+
 | Item | Status | Where / who |
 |---|---|---|
 | Public GitHub repo, MIT licence, README | ✅ | https://github.com/Stella112/bront |

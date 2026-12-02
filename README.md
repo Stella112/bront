@@ -210,7 +210,7 @@ Requirements: Node 20+, pnpm 10, Foundry.
 
 ```bash
 pnpm install && pnpm build
-cd contracts && forge test                         # 161 tests (unit, fuzz, end-to-end, encoding parity, trust court)
+cd contracts && forge test                         # 192 tests (unit, fuzz, end-to-end, encoding parity, trust court, wallet v5/v6, passkey)
 BRONT_LIVE=1 forge test --match-path "test/live/*" # live checks against Diana's real precompile
 cd .. && pnpm judge                                # every claim vs the live chain
 pnpm demo                                          # trigger every refusal demo on the live deployment
