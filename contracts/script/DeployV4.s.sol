@@ -28,7 +28,7 @@ contract DeployV4 is Script {
         require(releases.rolesLocked(), "roles must be locked");
         vm.startBroadcast(pk);
         HardwareKeyRegistry hw = new HardwareKeyRegistry(fleet);
-        MachineWallet wallet = new MachineWallet(IERC20(FUSD), releases, fleet, attestation, hw, FRESHNESS, RECEIPT_WINDOW);
+        MachineWallet wallet = new MachineWallet(IERC20(FUSD), releases, fleet, attestation, hw, FRESHNESS, RECEIPT_WINDOW, 0, 0);
         IncidentFeed feed = new IncidentFeed(releases);
         vm.stopBroadcast();
         console2.log("HardwareKeyRegistry", address(hw));

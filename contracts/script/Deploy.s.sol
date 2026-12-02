@@ -39,7 +39,7 @@ contract Deploy is Script {
         FleetRegistry fleet = new FleetRegistry(releases);
         Attestation attestation = new Attestation(releases, fleet, CHALLENGE_BLOCKS);
         HardwareKeyRegistry hw = new HardwareKeyRegistry(fleet);
-        MachineWallet wallet = new MachineWallet(IERC20(FUSD), releases, fleet, attestation, hw, FRESHNESS, RECEIPT_WINDOW);
+        MachineWallet wallet = new MachineWallet(IERC20(FUSD), releases, fleet, attestation, hw, FRESHNESS, RECEIPT_WINDOW, 0, 0);
         IncidentFeed feed = new IncidentFeed(releases);
         FixChannel fixes = new FixChannel(releases, fleet);
         // DELIBERATELY WEAK CONTROL for the side-by-side demo: owner = this (classical) deployer key.

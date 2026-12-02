@@ -146,7 +146,7 @@ abstract contract BrontBase is Test {
         attestation = new Attestation(releases, fleet, CHALLENGE_BLOCKS);
         token = new MockERC20();
         hwKeys = new HardwareKeyRegistry(fleet);
-        wallet = new MachineWallet(IERC20(address(token)), releases, fleet, attestation, hwKeys, FRESHNESS, RECEIPT_WINDOW);
+        wallet = new MachineWallet(IERC20(address(token)), releases, fleet, attestation, hwKeys, FRESHNESS, RECEIPT_WINDOW, 0, 0);
         fixes = new FixChannel(releases, fleet);
         incidents = new IncidentFeed(releases);
     }
