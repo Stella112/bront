@@ -2,7 +2,7 @@
 .header { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 16px; align-items: flex-end; }
 .title { margin: 0; font-size: 26px; letter-spacing: -0.02em; }
 .tag { color: var(--muted); margin: 2px 0 0; }
-.meta { text-align: right; color: var(--muted); font-size: 13px; }
+.meta { text-align: left; color: var(--muted); font-size: 13px; max-width: 900px; }
 .banner { margin: 16px 0 20px; padding: 10px 14px; border: 1px solid var(--line); border-left: 3px solid var(--warn); background: var(--panel); border-radius: 8px; color: var(--muted); }
 .banner b { color: var(--text); }
 .grid { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 16px; }
@@ -18,9 +18,12 @@
 .warn { background: rgba(240, 180, 41, 0.15); color: var(--warn); }
 .dim { background: rgba(141, 150, 168, 0.15); color: var(--muted); }
 .chip { display: inline-block; margin-right: 4px; padding: 0 6px; border: 1px solid var(--line); border-radius: 4px; font-size: 11px; color: var(--muted); }
-.chipOn { border-color: var(--accent); color: var(--text); background: rgba(124, 92, 255, 0.18); }
+.chipOn { border-color: var(--accent); color: var(--text); background: rgba(241, 107, 70, 0.15); }
+button.chip { cursor: pointer; background: transparent; font: inherit; font-size: 12px; padding: 3px 10px; border-radius: 999px; }
 .scenarios { margin-top: 16px; }
-.btns { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
+.btns { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
+nav.btns { font-size: 14px; color: var(--muted); margin-top: 8px; }
+nav.btns a { color: var(--text); }
 .btn { text-align: left; background: var(--panel-2); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; cursor: pointer; font: inherit; }
 .btn:hover:not(:disabled) { border-color: var(--accent); }
 .btn:disabled { opacity: 0.5; cursor: wait; }

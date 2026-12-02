@@ -109,7 +109,7 @@ On-chain ML-DSA checks cost ~110k gas, too much for machines that check in and p
   - Watchtower: `qor14wj2nevs466hck60uwwjs8agpkza5ryszw5qka`.
 - **Machine records:** machines bind their own rollup accounts and sign CHECKIN and PAY records with their ML-DSA keys.
 - **Trust rules:** the gateway applies BRONT's trust rules at the anchor height. Failing payments are excluded with reason codes (e.g. `NOT_BOUND`).
-- **Batches:** about 76 batches anchored with ML-DSA-87 signatures. QoreChain's explorer marks the anchors quantum-safe.
+- **Batches:** 89 batches anchored by 2 Dec 21:57 UTC, still growing, with ML-DSA-87 signatures. QoreChain's explorer marks the anchors quantum-safe.
 - **Settlement and exits:** the settlement receipt is valid on all checks, and withdrawals were paid after the challenge window:
   - a provider's withdrawal of its earnings;
   - a machine's exit with its unused balance.

@@ -388,3 +388,8 @@ Helpers: spikes/chain.mjs (EthNativeSigner + cosmjs StargateClient 0.39.0 as bro
 
 ## 2 Dec 2026: cover image in the web brand
 - docs/cover/cover.html redrawn in the cream and orange web palette and shapes (gate mark, maker/auditor/operator, agents, phone, refused classical key); rendered to docs/cover.png (1920x1080) with video/shot-cover.mjs. Stats on it: judge 271/271, forge 192/192, 2 VPS machines.
+
+## 2 Dec 2026, 22:10 UTC: final polish
+- Checked: CI green on the last 3 pushes; no secrets or key files tracked; all README relative links resolve; all README URLs answer (except the explorer `<Cosmos hash>` placeholder); all 13 pages and the control APIs return 200 on Vercel and the VPS; both agents attested within 6 min; no console errors on /dashboard; landing page has no horizontal scroll at 375 px.
+- Fixed: the shared `.btns` style (a 260 px grid meant for big buttons) stacked the nav links and filter chips vertically on /proof, /maker, /rollup, /verify, /insurer and /m/<id>. It is now a wrapping row; filter chips are pill buttons with the orange active state; intro text is left-aligned (apps/web/app/page.module.css).
+- README: the contract list and the "How BRONT works" table now name MachineWallet v6 (the live wallet) instead of v4. docs/DESCRIPTION.md: rollup batch count updated to 89 (dashboard, 21:57 UTC).
