@@ -393,3 +393,5 @@ Helpers: spikes/chain.mjs (EthNativeSigner + cosmjs StargateClient 0.39.0 as bro
 - Checked: CI green on the last 3 pushes; no secrets or key files tracked; all README relative links resolve; all README URLs answer (except the explorer `<Cosmos hash>` placeholder); all 13 pages and the control APIs return 200 on Vercel and the VPS; both agents attested within 6 min; no console errors on /dashboard; landing page has no horizontal scroll at 375 px.
 - Fixed: the shared `.btns` style (a 260 px grid meant for big buttons) stacked the nav links and filter chips vertically on /proof, /maker, /rollup, /verify, /insurer and /m/<id>. It is now a wrapping row; filter chips are pill buttons with the orange active state; intro text is left-aligned (apps/web/app/page.module.css).
 - README: the contract list and the "How BRONT works" table now name MachineWallet v6 (the live wallet) instead of v4. docs/DESCRIPTION.md: rollup batch count updated to 89 (dashboard, 21:57 UTC).
+
+- 22:20 UTC: README and docs/DESCRIPTION.md link the demo video https://youtu.be/Sm48TufDlX4 (tracking parameter dropped).

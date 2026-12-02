@@ -7,6 +7,8 @@
 
 > A machine may pay for a service only if, *right now*, it has (1) an active maker credential, (2) fresh attestation of the **exact software it runs**, (3) firmware approved by 2-of-3 roles, (4) a spending policy for that service, (5) no revocation and (6) no recall of its release — **and the machine it pays is itself a registered, freshly attested, non-recalled provider of that service**. The money sits in escrow until the provider signs a delivery receipt. Every sensitive action is signed with **ML-DSA-87** and verified **on-chain** by QoreChain's `pqcVerify` precompile; recalled fleets get their fix as an **ML-KEM-1024 sealed bundle** only active machines can open.
 
+**▶ Demo video (2:56): https://youtu.be/Sm48TufDlX4** · every step shows its testnet tx hash on screen ([script and hashes](docs/VIDEO_SCRIPT.md)).
+
 ## Try it in 5 minutes
 
 1. **Open the live site:** **https://bront-orpin.vercel.app/** is the landing page; the control centre is **[/dashboard](https://bront-orpin.vercel.app/dashboard)**: live machines, providers, wallet balances, payments and refusals per hour, releases, recalls, rollup settlement and the relayer window, every number read from the chain (Vercel; its APIs proxy to the VPS origin, also reachable directly at https://bront.38-49-209-149.sslip.io/). Two real machines on a VPS: agent-1 buys SHA-256 compute jobs from agent-2 every 15 minutes, paid through escrow and released by agent-2's ML-DSA-87 delivery receipt.

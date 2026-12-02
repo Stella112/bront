@@ -1,6 +1,6 @@
 # BRONT — Machine Trust Network: full description
 
-**Trust is built into every machine.** QoreChain Developer Fest "Build Before Q-Day" · category **Post-Quantum dApp** · live on **QoreChain Diana testnet** (EVM chain id 9800). Repo: github.com/Stella112/bront (MIT). Live: https://bront-orpin.vercel.app (Vercel) and https://bront.38-49-209-149.sslip.io (VPS origin). Demo video: 2:56.
+**Trust is built into every machine.** QoreChain Developer Fest "Build Before Q-Day" · category **Post-Quantum dApp** · live on **QoreChain Diana testnet** (EVM chain id 9800). Repo: github.com/Stella112/bront (MIT). Live: https://bront-orpin.vercel.app (Vercel) and https://bront.38-49-209-149.sslip.io (VPS origin). Demo video (2:56): https://youtu.be/Sm48TufDlX4.
 
 ## One sentence
 BRONT lets a machine move money only while it can prove, with post-quantum signatures checked on-chain, that it is a credentialed, unrevoked machine running software that 2 of 3 independent roles approved and nobody has recalled, and that the machine it pays passes the same checks.
