@@ -236,7 +236,7 @@ To run your own deployment, use a **new demo mnemonic, never a personal wallet**
 
 ## Security audits (QoreChain QCAI)
 
-Audit summary for judges: **[docs/AUDIT.md](docs/AUDIT.md)** (reports in [docs/audit/](docs/audit/), each Stage 1 finding mapped to what we did, and every `pqcVerify` call with what it protects and its tests). MachineWallet v6 has not been through QCAI yet.
+Audit summary for judges: **[docs/AUDIT.md](docs/AUDIT.md)** (reports in [docs/audit/](docs/audit/), each Stage 1 finding mapped to what we did, and every `pqcVerify` call with what it protects and its tests). MachineWallet v6 (live) was audited too: 65/100, MEDIUM, 5 findings, none exploitable (answered in docs/AUDIT.md).
 
 | Stage | Report |
 |---|---|

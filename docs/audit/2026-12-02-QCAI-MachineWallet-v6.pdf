@@ -1,0 +1,671 @@
+%PDF-1.3
+%ºß¬à
+3 0 obj
+<</Type /Page
+/Parent 1 0 R
+/Resources 2 0 R
+/MediaBox [0 0 595.2799999999999727 841.8899999999999864]
+/Contents 4 0 R
+>>
+endobj
+4 0 obj
+<<
+/Length 8073
+>>
+stream
+0.5670000000000001 w
+0 G
+BT
+/F1 22 Tf
+25.2999999999999972 TL
+0.063 0.725 0.506 rg
+39.6850393700787407 785.1970866141732586 Td
+(QoreChain AI) Tj
+ET
+BT
+/F1 16 Tf
+18.3999999999999986 TL
+0.157 g
+39.6850393700787407 756.8506299212598378 Td
+(Security Audit Report) Tj
+ET
+BT
+/F1 10 Tf
+11.5 TL
+0.392 g
+39.6850393700787407 728.5041732283464171 Td
+(Generated: 02/12/2026, 16:51:31) Tj
+ET
+BT
+/F1 10 Tf
+11.5 TL
+0.392 g
+39.6850393700787407 714.3309448818897636 Td
+(Contract Name: bront4) Tj
+ET
+BT
+/F1 10 Tf
+11.5 TL
+0.392 g
+39.6850393700787407 700.15771653543311 Td
+(Blockchain: ethereum) Tj
+ET
+0.78 G
+39.6850393700787407 685.9844881889763428 m
+555.5905511811024553 685.9844881889763428 l
+S
+BT
+/F1 12 Tf
+13.7999999999999989 TL
+0. g
+39.6850393700787407 657.6380314960629221 Td
+(Audit Overview) Tj
+ET
+BT
+/F1 10 Tf
+11.5 TL
+0. g
+39.6850393700787407 629.291574803149615 Td
+(Overall Security Score: 65/100) Tj
+ET
+BT
+/F1 10 Tf
+11.5 TL
+0. g
+39.6850393700787407 615.1183464566928478 Td
+(Risk Level: MEDIUM) Tj
+ET
+BT
+/F1 10 Tf
+11.5 TL
+0. g
+39.6850393700787407 600.9451181102361943 Td
+(Quantum Readiness: not scored for this setting) Tj
+ET
+BT
+/F1 10 Tf
+11.5 TL
+0. g
+39.6850393700787407 586.7718897637794271 Td
+(Total Vulnerabilities: 5) Tj
+ET
+BT
+/F1 12 Tf
+13.7999999999999989 TL
+0. g
+39.6850393700787407 544.2522047244094665 Td
+(Executive Summary) Tj
+ET
+BT
+/F1 10 Tf
+11.5 TL
+0.235 g
+39.6850393700787407 515.9057480314959321 Td
+(The bront4 contract system presents several medium-risk vulnerabilities related to access control, integer safety,) Tj
+T* (and potential race conditions. While the overall architecture appears sound with strong cryptographic foundations,) Tj
+T* (there are opportunities to improve security through better access controls and gas optimization. The contract) Tj
+T* (implements complex multi-signature authorization flows with post-quantum cryptography, which is a strength, but) Tj
+T* (lacks some basic safeguards against extreme edge cases.) Tj
+ET
+0.78 G
+0.5670000000000001 w
+0.78 G
+0.5670000000000001 w
+0.06 0.73 0.51 rg
+0.78 G
+0. w
+0.06 0.73 0.51 rg
+40. 416.69314960629913 104.7125892843879882 -21.4999999999999964 re
+f
+BT
+/F2 10 Tf
+11.5 TL
+1. g
+45. 403.1931496062991869 Td
+(Vulnerability) Tj
+ET
+0.06 0.73 0.51 rg
+0.78 G
+0. w
+0.06 0.73 0.51 rg
+144.712589284387974 416.69314960629913 48.6000000000000014 -21.4999999999999964 re
+f
+BT
+/F2 10 Tf
+11.5 TL
+1. g
+149.712589284387974 403.1931496062991869 Td
+(Severity) Tj
+ET
+0.06 0.73 0.51 rg
+0.78 G
+0. w
+0.06 0.73 0.51 rg
+193.3125892843879967 416.69314960629913 114.3999999999999915 -21.4999999999999964 re
+f
+BT
+/F2 10 Tf
+11.5 TL
+1. g
+198.3125892843879967 403.1931496062991869 Td
+(Location) Tj
+ET
+0.06 0.73 0.51 rg
+0.78 G
+0. w
+0.06 0.73 0.51 rg
+307.7125892843880024 416.69314960629913 247.5674107155625734 -21.4999999999999964 re
+f
+BT
+/F2 10 Tf
+11.5 TL
+1. g
+312.7125892843879456 403.1931496062991869 Td
+(Recommendation) Tj
+ET
+0.78 G
+0.5670000000000001 w
+0.96 g
+0.78 G
+0. w
+0.96 g
+40. 395.1931496062991869 104.7125892843879882 -30.6999999999999993 re
+f
+BT
+/F1 9 Tf
+10.3499999999999996 TL
+0.314 g
+45. 382.5431496062992096 Td
+(Missing Access Control) Tj
+T* (on Critical Functions) Tj
+ET
+0.96 g
+0.78 G
+0. w
+0.96 g
+144.712589284387974 395.1931496062991869 48.6000000000000014 -30.6999999999999993 re
+f
+BT
+/F1 9 Tf
+10.3499999999999996 TL
+0.314 g
+149.712589284387974 382.5431496062992096 Td
+(HIGH) Tj
+ET
+0.96 g
+0.78 G
+0. w
+0.96 g
+193.3125892843879967 395.1931496062991869 114.3999999999999915 -30.6999999999999993 re
+f
+BT
+/F1 9 Tf
+10.3499999999999996 TL
+0.314 g
+198.3125892843879967 382.5431496062992096 Td
+(src/MachineWallet.sol:200) Tj
+ET
+0.96 g
+0.78 G
+0. w
+0.96 g
+307.7125892843880024 395.1931496062991869 247.5674107155625734 -30.6999999999999993 re
+f
+BT
+/F1 9 Tf
+10.3499999999999996 TL
+0.314 g
+312.7125892843879456 382.5431496062992096 Td
+(Add explicit access control modifier to ensure only) Tj
+T* (authorized operator addresses can call this function.) Tj
+ET
+1. g
+0.78 G
+0. w
+1. g
+40. 364.4931496062991414 104.7125892843879882 -41.0499999999999972 re
+f
+BT
+/F1 9 Tf
+10.3499999999999996 TL
+0.314 g
+45. 351.843149606299221 Td
+(Potential Overflow in) Tj
+T* (Velocity Limit) Tj
+T* (Calculation) Tj
+ET
+1. g
+0.78 G
+0. w
+1. g
+144.712589284387974 364.4931496062991414 48.6000000000000014 -41.0499999999999972 re
+f
+BT
+/F1 9 Tf
+10.3499999999999996 TL
+0.314 g
+149.712589284387974 351.843149606299221 Td
+(MEDIUM) Tj
+ET
+1. g
+0.78 G
+0. w
+1. g
+193.3125892843879967 364.4931496062991414 114.3999999999999915 -41.0499999999999972 re
+f
+BT
+/F1 9 Tf
+10.3499999999999996 TL
+0.314 g
+198.3125892843879967 351.843149606299221 Td
+(src/MachineWallet.sol:252) Tj
+ET
+1. g
+0.78 G
+0. w
+1. g
+307.7125892843880024 364.4931496062991414 247.5674107155625734 -41.0499999999999972 re
+f
+BT
+/F1 9 Tf
+10.3499999999999996 TL
+0.314 g
+312.7125892843879456 351.843149606299221 Td
+(Consider adding overflow protection or limiting the) Tj
+T* (maximum number of payments per hour to prevent potential) Tj
+T* (issues.) Tj
+ET
+0.96 g
+0.78 G
+0. w
+0.96 g
+40. 323.44314960629913 104.7125892843879882 -41.0499999999999972 re
+f
+BT
+/F1 9 Tf
+10.3499999999999996 TL
+0.314 g
+45. 310.7931496062991528 Td
+(Potential Race) Tj
+T* (Condition in Payment) Tj
+T* (Processing) Tj
+ET
+0.96 g
+0.78 G
+0. w
+0.96 g
+144.712589284387974 323.44314960629913 48.6000000000000014 -41.0499999999999972 re
+f
+BT
+/F1 9 Tf
+10.3499999999999996 TL
+0.314 g
+149.712589284387974 310.7931496062991528 Td
+(MEDIUM) Tj
+ET
+0.96 g
+0.78 G
+0. w
+0.96 g
+193.3125892843879967 323.44314960629913 114.3999999999999915 -41.0499999999999972 re
+f
+BT
+/F1 9 Tf
+10.3499999999999996 TL
+0.314 g
+198.3125892843879967 310.7931496062991528 Td
+(src/MachineWallet.sol:252) Tj
+ET
+0.96 g
+0.78 G
+0. w
+0.96 g
+307.7125892843880024 323.44314960629913 247.5674107155625734 -41.0499999999999972 re
+f
+BT
+/F1 9 Tf
+10.3499999999999996 TL
+0.314 g
+312.7125892843879456 310.7931496062991528 Td
+(Use a more robust atomic increment mechanism or add) Tj
+T* (explicit locking mechanisms if needed.) Tj
+ET
+1. g
+0.78 G
+0. w
+1. g
+40. 282.3931496062991187 104.7125892843879882 -30.6999999999999993 re
+f
+BT
+/F1 9 Tf
+10.3499999999999996 TL
+0.314 g
+45. 269.7431496062991982 Td
+(Unbounded Loop in) Tj
+T* (Policy Setting) Tj
+ET
+1. g
+0.78 G
+0. w
+1. g
+144.712589284387974 282.3931496062991187 48.6000000000000014 -30.6999999999999993 re
+f
+BT
+/F1 9 Tf
+10.3499999999999996 TL
+0.314 g
+149.712589284387974 269.7431496062991982 Td
+(LOW) Tj
+ET
+1. g
+0.78 G
+0. w
+1. g
+193.3125892843879967 282.3931496062991187 114.3999999999999915 -30.6999999999999993 re
+f
+BT
+/F1 9 Tf
+10.3499999999999996 TL
+0.314 g
+198.3125892843879967 269.7431496062991982 Td
+(src/MachineWallet.sol:185) Tj
+ET
+1. g
+0.78 G
+0. w
+1. g
+307.7125892843880024 282.3931496062991187 247.5674107155625734 -30.6999999999999993 re
+f
+BT
+/F1 9 Tf
+10.3499999999999996 TL
+0.314 g
+312.7125892843879456 269.7431496062991982 Td
+(Add reasonable bounds checking on array lengths to) Tj
+T* (prevent excessive gas consumption.) Tj
+ET
+0.96 g
+0.78 G
+0. w
+0.96 g
+40. 251.6931496062991016 104.7125892843879882 -30.6999999999999993 re
+f
+BT
+/F1 9 Tf
+10.3499999999999996 TL
+0.314 g
+45. 239.0431496062991528 Td
+(Missing ERC-20) Tj
+T* (Interface Compliance) Tj
+ET
+0.96 g
+0.78 G
+0. w
+0.96 g
+144.712589284387974 251.6931496062991016 48.6000000000000014 -30.6999999999999993 re
+f
+BT
+/F1 9 Tf
+10.3499999999999996 TL
+0.314 g
+149.712589284387974 239.0431496062991528 Td
+(INFO) Tj
+ET
+0.96 g
+0.78 G
+0. w
+0.96 g
+193.3125892843879967 251.6931496062991016 114.3999999999999915 -30.6999999999999993 re
+f
+BT
+/F1 9 Tf
+10.3499999999999996 TL
+0.314 g
+198.3125892843879967 239.0431496062991528 Td
+(src/MachineWallet.sol:100) Tj
+ET
+0.96 g
+0.78 G
+0. w
+0.96 g
+307.7125892843880024 251.6931496062991016 247.5674107155625734 -30.6999999999999993 re
+f
+BT
+/F1 9 Tf
+10.3499999999999996 TL
+0.314 g
+312.7125892843879456 239.0431496062991528 Td
+(Ensure complete ERC-20 compliance including proper) Tj
+T* (allowance management if needed.) Tj
+ET
+0.78 G
+0.5670000000000001 w
+0.78 G
+0. w
+0.78 G
+0.5670000000000001 w
+0.78 G
+0.5670000000000001 w
+BT
+/F1 8 Tf
+9.1999999999999993 TL
+0.588 g
+227.5977952755905562 19.8427559055116944 Td
+(Page 1 of 1 - Powered by QoreChain AI) Tj
+ET
+endstream
+endobj
+1 0 obj
+<</Type /Pages
+/Kids [3 0 R ]
+/Count 1
+>>
+endobj
+5 0 obj
+<<
+/Type /Font
+/BaseFont /Helvetica
+/Subtype /Type1
+/Encoding /WinAnsiEncoding
+/FirstChar 32
+/LastChar 255
+>>
+endobj
+6 0 obj
+<<
+/Type /Font
+/BaseFont /Helvetica-Bold
+/Subtype /Type1
+/Encoding /WinAnsiEncoding
+/FirstChar 32
+/LastChar 255
+>>
+endobj
+7 0 obj
+<<
+/Type /Font
+/BaseFont /Helvetica-Oblique
+/Subtype /Type1
+/Encoding /WinAnsiEncoding
+/FirstChar 32
+/LastChar 255
+>>
+endobj
+8 0 obj
+<<
+/Type /Font
+/BaseFont /Helvetica-BoldOblique
+/Subtype /Type1
+/Encoding /WinAnsiEncoding
+/FirstChar 32
+/LastChar 255
+>>
+endobj
+9 0 obj
+<<
+/Type /Font
+/BaseFont /Courier
+/Subtype /Type1
+/Encoding /WinAnsiEncoding
+/FirstChar 32
+/LastChar 255
+>>
+endobj
+10 0 obj
+<<
+/Type /Font
+/BaseFont /Courier-Bold
+/Subtype /Type1
+/Encoding /WinAnsiEncoding
+/FirstChar 32
+/LastChar 255
+>>
+endobj
+11 0 obj
+<<
+/Type /Font
+/BaseFont /Courier-Oblique
+/Subtype /Type1
+/Encoding /WinAnsiEncoding
+/FirstChar 32
+/LastChar 255
+>>
+endobj
+12 0 obj
+<<
+/Type /Font
+/BaseFont /Courier-BoldOblique
+/Subtype /Type1
+/Encoding /WinAnsiEncoding
+/FirstChar 32
+/LastChar 255
+>>
+endobj
+13 0 obj
+<<
+/Type /Font
+/BaseFont /Times-Roman
+/Subtype /Type1
+/Encoding /WinAnsiEncoding
+/FirstChar 32
+/LastChar 255
+>>
+endobj
+14 0 obj
+<<
+/Type /Font
+/BaseFont /Times-Bold
+/Subtype /Type1
+/Encoding /WinAnsiEncoding
+/FirstChar 32
+/LastChar 255
+>>
+endobj
+15 0 obj
+<<
+/Type /Font
+/BaseFont /Times-Italic
+/Subtype /Type1
+/Encoding /WinAnsiEncoding
+/FirstChar 32
+/LastChar 255
+>>
+endobj
+16 0 obj
+<<
+/Type /Font
+/BaseFont /Times-BoldItalic
+/Subtype /Type1
+/Encoding /WinAnsiEncoding
+/FirstChar 32
+/LastChar 255
+>>
+endobj
+17 0 obj
+<<
+/Type /Font
+/BaseFont /ZapfDingbats
+/Subtype /Type1
+/FirstChar 32
+/LastChar 255
+>>
+endobj
+18 0 obj
+<<
+/Type /Font
+/BaseFont /Symbol
+/Subtype /Type1
+/FirstChar 32
+/LastChar 255
+>>
+endobj
+2 0 obj
+<<
+/ProcSet [/PDF /Text /ImageB /ImageC /ImageI]
+/Font <<
+/F1 5 0 R
+/F2 6 0 R
+/F3 7 0 R
+/F4 8 0 R
+/F5 9 0 R
+/F6 10 0 R
+/F7 11 0 R
+/F8 12 0 R
+/F9 13 0 R
+/F10 14 0 R
+/F11 15 0 R
+/F12 16 0 R
+/F13 17 0 R
+/F14 18 0 R
+>>
+/XObject <<
+>>
+>>
+endobj
+19 0 obj
+<<
+/Producer (jsPDF 4.0.0)
+/CreationDate (D:20261202165131+01'00')
+>>
+endobj
+20 0 obj
+<<
+/Type /Catalog
+/Pages 1 0 R
+/OpenAction [3 0 R /FitH null]
+/PageLayout /OneColumn
+>>
+endobj
+xref
+0 21
+0000000000 65535 f 
+0000008277 00000 n 
+0000010094 00000 n 
+0000000015 00000 n 
+0000000152 00000 n 
+0000008334 00000 n 
+0000008459 00000 n 
+0000008589 00000 n 
+0000008722 00000 n 
+0000008859 00000 n 
+0000008982 00000 n 
+0000009111 00000 n 
+0000009243 00000 n 
+0000009379 00000 n 
+0000009507 00000 n 
+0000009634 00000 n 
+0000009763 00000 n 
+0000009896 00000 n 
+0000009998 00000 n 
+0000010342 00000 n 
+0000010428 00000 n 
+trailer
+<<
+/Size 21
+/Root 20 0 R
+/Info 19 0 R
+/ID [ <D65DA12635CF125F9124045FA0429254> <D65DA12635CF125F9124045FA0429254> ]
+>>
+startxref
+10532
+%%EOF

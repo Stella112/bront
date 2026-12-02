@@ -7,8 +7,9 @@ This follows the Build Before Q-Day FAQ: reports in [`docs/audit/`](audit/), eac
 | [Stage 1](audit/2026-12-01-QCAI-stage1.pdf) | 1 Dec 2026, 14:21 | all v3 contracts, flattened (`audits/flat/BRONT-all.flat.sol`) | 72/100, risk HIGH, 5 findings |
 | [Stage 2](audit/2026-12-01-QCAI-stage2.pdf) | 1 Dec 2026, 14:36 | the same files after the Stage 1 fix, same audit setting | 72/100, risk **MEDIUM**, 5 findings (repeats; see below) |
 | [Extra round: MachineWallet v5](audit/2026-12-02-QCAI-MachineWallet-v5.pdf) | 2 Dec 2026, 11:07 | MachineWallet v5 | 72/100, risk HIGH, 5 findings, none exploitable, no code change |
+| [Extra round: MachineWallet v6](audit/2026-12-02-QCAI-MachineWallet-v6.pdf) | 2 Dec 2026, 16:51 | MachineWallet v6 (live), contract name "bront4" | 65/100, risk MEDIUM, 5 findings, none exploitable, no code change (see below) |
 
-**Not yet audited:** MachineWallet **v6** (`0x242F1Ee6dd0dA625405B13328C53B4B704b9Df84`, live since 2 Dec). v6 changed only `withdraw`, which now needs the operator's ML-DSA-87 signature as well as the machine's. Its flattened source for the next QCAI run is [`audits/flat/MachineWallet-v6.flat.sol`](../audits/flat/MachineWallet-v6.flat.sol). Its 7 tests are in `contracts/test/WalletV6.t.sol`.
+MachineWallet **v6** (`0x242F1Ee6dd0dA625405B13328C53B4B704b9Df84`, live since 2 Dec) is the wallet now in use. v6 changed only `withdraw`, which now needs the operator's ML-DSA-87 signature as well as the machine's (7 tests in `contracts/test/WalletV6.t.sol`). It was audited on 2 Dec at 16:51; its findings are answered below. The report says "Quantum Readiness: not scored for this setting". Its score (65) is lower than earlier rounds (72), with no new class of finding; the cited line numbers do not match the file exactly, as in earlier rounds.
 
 ## Stage 1 findings and what we did
 
@@ -21,6 +22,18 @@ This follows the Build Before Q-Day FAQ: reports in [`docs/audit/`](audit/), eac
 | 5 | ERC-20 interface (INFO) | Intentional | BRONT consumes fUSD and uses a minimal interface; `_call` checks the result and reverts `TokenTransferFailed`. |
 
 Stage 2 (same setting) dropped the risk level from HIGH to MEDIUM. Its 5 findings repeat Stage 1 items 1–5, and some cite line numbers that do not exist in the files. Each one is answered in `audits/README.md`.
+
+## MachineWallet v6 findings (2 Dec, 16:51) and what we did
+
+| # | Finding (severity, cited location) | Verdict | Evidence |
+|---|---|---|---|
+| 1 | Missing access control on critical functions (HIGH, `:200`) | **False positive (by design)** | Line 200 of `contracts/src/MachineWallet.sol` is in the constructor; the nearby externals are `deposit` (open on purpose: anyone may fund a registered machine, and the money is only credited to that machine) and `setPolicy`. BRONT authorizes by ML-DSA-87 signature, not by `msg.sender`, so anyone can relay. Every operator action (`setPolicy`, `payServiceWithOverride`, `resolveDispute`, `setVelocity`, `unfreeze`, and in v6 `withdraw`) checks a signature by the on-chain operator role key, with a single-use nonce and a deadline. An `onlyOperator` check on `msg.sender` would bring back the classical-key weakness BRONT exists to remove. |
+| 2 | Potential overflow in velocity limit calculation (MEDIUM, `:252`) | **False positive** | The counter is `uint256 count = ++paymentsInHour[machineId][hour]` under `pragma solidity ^0.8.24` with no `unchecked` block, so it reverts on overflow. Each increment also needs a fresh ML-DSA-87 payment signature and nonce, and the counter resets every clock hour. The limit already exists: a payment over `maxPaymentsPerHour` freezes the machine instead of paying (`test_overLimitPaymentFreezesInsteadOfPaying`). |
+| 3 | Potential race condition in payment processing (MEDIUM, `:252`) | **Not exploitable** | EVM transactions run one at a time, and each payment's checks and effects happen in one transaction. The ML-DSA-87 signature binds machine, provider, category, amount, nonce and deadline; the nonce is single use (`NonceUsed`) and `paymentId` must be new (`PaymentExists`). Two payments cannot interleave, and a copied payment cannot be replayed. |
+| 4 | Unbounded loop in policy setting (LOW, `:185`) | **Accepted, low risk (same as audit #3 item 4)** | The `setPolicy` loops run over the call's own arrays, which only the operator can sign (checked before the loops). The caller pays the gas, and a too-large call just runs out of gas and reverts. No function loops over stored arrays. Lengths must match (`test_policyLengthMismatch`). No change: a bound would mean redeploying the live v6 wallet for no security gain. |
+| 5 | Missing ERC-20 interface compliance (INFO, `:100`) | **Intentional** | MachineWallet is not a token; it holds fUSD. It uses a minimal interface, and `_call` checks both the call success and the returned bool (`TokenTransferFailed`). |
+
+Tests that back these answers (`forge test --match-test 'NonOperator|policyNeedsOperator|overLimitPaymentFreezes|policyLengthMismatch|stolenMachineKeyAlone|operatorAloneCannot'`): 9 passed, 0 failed. Full suite: 192 passed, 0 failed.
 
 ## Where BRONT calls the PQC precompile
 

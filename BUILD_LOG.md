@@ -327,3 +327,9 @@ Helpers: spikes/chain.mjs (EthNativeSigner + cosmjs StargateClient 0.39.0 as bro
 - Tests (all run today): `forge test --no-match-path 'test/live/*'` -> 192 passed, 0 failed (20 suites); relayer 7/7; rollup 3/3; agent 5/5; `pnpm -C apps/web build` clean; `pnpm judge` -> 270/270 PASS (251 claims).
 - Not done: QCAI on v6, a real QoreX wallet test (the local check used an injected stand-in that declines every signature; that is not a wallet test), a passkey payment from a real phone, the project-page text, the video.
 - Real vs simulated: no new on-chain txs; nothing simulated added.
+
+## 2 Dec 2026 — QCAI on MachineWallet v6 (audit #4, run by Maris)
+- Report: 65/100, risk MEDIUM, 5 findings (contract name "bront4", 16:51). Filed as docs/audit/2026-12-02-QCAI-MachineWallet-v6.pdf and audits/QCAI-audit-4-v6-2026-12-02.pdf.
+- Triage against contracts/src/MachineWallet.sol: (1) missing access control, HIGH: false positive by design (ML-DSA-87 operator signature, not msg.sender; deposit is open on purpose); (2) velocity overflow: false positive (checked 0.8 arithmetic, hourly counter); (3) race condition: not exploitable (sequential EVM, single-use nonce, PaymentExists); (4) unbounded loop in setPolicy: accepted, low risk (operator-signed calldata, caller pays gas), same as audit #3; (5) ERC-20: intentional. No code change, no redeploy.
+- Proof: `forge test --match-test 'NonOperator|policyNeedsOperator|overLimitPaymentFreezes|policyLengthMismatch|stolenMachineKeyAlone|operatorAloneCannot'` -> 9 passed, 0 failed. Full suite earlier today: 192/192.
+- Files: docs/AUDIT.md, audits/README.md, README.md, docs/FINAL_CHECKLIST.md, the two PDFs.

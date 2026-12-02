@@ -27,12 +27,11 @@ These are new runs, not historical results. The judge re-reads each recorded tra
 - [x] All must-haves and change orders on Diana, each with tx hashes (DEPLOYMENTS.md, EVIDENCE.md).
 - [x] MachineWallet v6 (operator co-signed withdrawals) deployed and used by both VPS machines.
 - [x] Q-Day drill: an attacker with only an account's classical ECDSA key tried 8 routes and got 0 (EVIDENCE.md, *Q-Day drill*).
-- [x] QCAI Stage 1 and Stage 2 reports in `docs/audit/`, mapped in `docs/AUDIT.md` (FAQ layout); extra round on v5.
+- [x] QCAI Stage 1 and Stage 2 reports in `docs/audit/`, mapped in `docs/AUDIT.md` (FAQ layout); extra rounds on v5 and on the live v6 (65/100, MEDIUM, 5 findings, none exploitable, each answered).
 - [x] Docs match the v6 build; the stale "QoreX can't sign EVM" line is corrected.
 - [x] Dashboard: guided test, recall replay, Connect QoreX, outcome labels that distinguish cancel / wallet refusal / chain refusal / BRONT revert.
 
 ## Needs Maris before 23:59 UTC
-- [ ] **QCAI on MachineWallet v6**: run it on `audits/flat/MachineWallet-v6.flat.sol` with the same setting as Stages 1–2. Add the PDF to `docs/audit/` and the findings to `docs/AUDIT.md` (I can triage them as soon as the PDF is here).
 - [ ] **Real QoreX test**: open the dashboard in the QoreX app's browser (or with the extension). Connect, then press *Pay 0.001 QOR* and *Try the hack*. Screenshot the results. The local check used a stand-in wallet only.
 - [ ] **Passkey payment from a real phone** at `/machine` (built and unit-tested; no device transaction yet).
 - [ ] **Project page on build.qorechain.io**: replace the old "seven scenarios, three simulated robots" text (paste-ready text below). Put the line "Audit: docs/AUDIT.md" in *How it's made*, and confirm the addresses show MachineWallet v6 `0x242F1Ee6dd0dA625405B13328C53B4B704b9Df84`.
@@ -48,4 +47,3 @@ These are new runs, not historical results. The judge re-reads each recorded tra
 - The EVM and rollup lanes each enforce their own daily cap.
 - On the rollup, trust rules are gateway-enforced; direct inbox posts are flagged by the watchtower and slashable for supported rules, not reversed.
 - One person holds the maker, auditor and operator demo keys; there is no hardware root of trust, and passkeys may sync between devices.
-- MachineWallet v6 has not been through QCAI yet.
