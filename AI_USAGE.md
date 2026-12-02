@@ -46,6 +46,11 @@ BRONT was built in about two days for the QoreChain Developer Fest by one person
 - **Ops:** `scripts/vps/deploy.sh`, systemd units, the window-renewal timer, the Caddy site block, GitHub Actions CI.
 - **On-chain work**, all with generated demo keys and never a personal wallet: key registration, windows, deployment, setup, and the demo runs.
 - **Documentation:** README, this file, BUILD_LOG, DEPLOYMENTS, OPEN_QUESTIONS, the video script and the cover brief.
+- **Demo video (2:56), built as code** (`video/`):
+  - Claude Code wrote the narration, and voiced it with edge-tts (`en-US-AndrewMultilingualNeural`).
+  - It captured real QoreChain explorer pages for 22 cited transactions and the live app pages with headless Chrome.
+  - It built the motion graphics as a seekable HTML stage, rendered it frame by frame, and synthesized and mixed the audio (ffmpeg).
+  - Every explorer frame in the video is a real screenshot; [docs/VIDEO_SCRIPT.md](docs/VIDEO_SCRIPT.md) maps each scene to its transactions.
 
 ## What Maris did
 
@@ -54,7 +59,7 @@ BRONT was built in about two days for the QoreChain Developer Fest by one person
 - Funded the generated demo account from the faucet; created the GitHub repo access, installed the QoreChain Build GitHub App, and created the fest project page.
 - Issued change orders 1–4 (real machines, product features, Bront Devices + proof rule, rollup) and chose the VPS, the hosting, the agent cadence, the pre-approved cuts and moving the rollup to Future.
 - Ran the QCAI audits in the QoreChain dashboard (sign-in required).
-- Records the demo video and submits the project.
+- Reviews the demo video and submits the project.
 - Asked that commits carry only Maris's identity, with no AI co-author lines. AI use is disclosed here instead.
 
 ## Where the AI was wrong, or caught a problem (and how it was found)

@@ -40,6 +40,10 @@
   "text": "For volume, bront-1, a rollup on QoreChain, settles machine payments in batches signed with ML-DSA-87. A watchtower re-executes every batch, and a trust court slashed a cheating submitter's bond. Recalls are journaled on the native lane in the same transaction, phones add a hardware passkey, and insurers receive sealed incident reports."
  },
  {
+  "id": "industries",
+  "text": "Where is BRONT used? Robot fleets, AI agents buying compute, factory equipment, EV chargers, farm and grid devices, and insurers pricing machine risk. One set of contracts serves them all, and compute runs live today."
+ },
+ {
   "id": "proof",
   "text": "Every claim is a transaction. pnpm judge re-checks all two hundred seventy-one against the live chain. All pass. Or trust nobody: your own browser re-verifies every post-quantum signature straight from QoreChain."
  },

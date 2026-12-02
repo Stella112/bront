@@ -18,7 +18,16 @@
 7. **Try to break it:** the **[Security Lab](https://bront-orpin.vercel.app/lab)** holds the three-click test, the extra attacks and *Connect QoreX*. Each runs a real transaction and shows the on-chain answer. The sidebar also has [/fleet](https://bront-orpin.vercel.app/fleet), [/services](https://bront-orpin.vercel.app/services) (categories, providers, escrow), [/security](https://bront-orpin.vercel.app/security) (recall → fix → recovery, refusals by reason, Q-Day drill) and [/industries](https://bront-orpin.vercel.app/industries). Industries maps BRONT onto robotics, AI & compute, manufacturing, EV charging, agriculture & energy, and cybersecurity & insurance. For each it links what runs on testnet today and says plainly what is not built: no physical robots, chargers or industrial systems are connected.
 8. **More pages:** every machine has a public passport at `/m/<machineId>` (QR code, credential, release, attestation, recall/revocation, KEM and passkey status, spend per category, last 20 txs); [/rollup](https://bront-orpin.vercel.app/rollup) shows the bront-1 rollup batches and watchtower verdicts; [/insurer](https://bront-orpin.vercel.app/insurer) is the demo insurer's view of sealed incident reports.
 
-![BRONT dashboard, live](docs/screenshots/dashboard-v2-live.jpg)
+### Screenshots (live, 2 Dec 2026)
+
+| | |
+|---|---|
+| ![Control centre: live KPIs, payments and refusals per hour, machines, releases, rollup](docs/screenshots/dashboard.jpg) **Control centre** (`/dashboard`): live machines, payments and on-chain refusals per hour, releases, rollup and relayer | ![QoreChain explorer: bront-1 batch anchor marked quantum-safe, ML-DSA-87 verified on-chain](docs/screenshots/explorer-quantum-safe.jpg) **QoreChain's own explorer:** a bront-1 batch anchor marked *quantum-safe · verified on-chain · ML-DSA-87* ([tx](https://explore.qore.network/tx/4D80E7DD2B90AAACA735C72DD3DD7C2ED43737927FEDDD2478A5211FA85DAE59?network=testnet)) |
+| ![Explorer events: ethereumTxFailed execution reverted](docs/screenshots/explorer-refusal.jpg) **A real on-chain refusal:** an attacker with a classical key only. The explorer's event says `execution reverted` ([tx](https://explore.qore.network/tx/4F6018962F555E569FCDEF679C787FA5BC915180F0115DFCA07CAF5D176F5D55?network=testnet)) | ![In-browser verification re-derives NoQuorum](docs/screenshots/verify-in-browser.jpg) **Verify it yourself** (`/verify`): your browser replays the same transaction and re-derives the reason, `NoQuorum` |
+| ![bront-1 rollup page](docs/screenshots/rollup.jpg) **bront-1 rollup** (`/rollup`): batches anchored with ML-DSA-87, watchtower verdicts, re-run every batch in your browser | ![Security and recalls](docs/screenshots/security.jpg) **Security & recalls** (`/security`): recall → sealed fix → recovery, refusals by reason, Q-Day drill |
+| ![Maker page](docs/screenshots/maker.jpg) **Maker** (`/maker`): Bront Devices' keys, releases, 2-of-3 approvals, recalls, advisories (a demo manufacturer run by the BRONT team) | ![Industry workspaces](docs/screenshots/industries.jpg) **Industries** (`/industries`): robotics, AI & compute, manufacturing, EV & charging, agriculture & energy, cybersecurity & insurance, each with what is live and what is not built |
+
+A refused EVM call appears in QoreChain's explorer with Cosmos status `success` and the event `ethereumTxFailed: execution reverted`; `/verify` and `pnpm judge` decode the named reason.
 
 ---
 
