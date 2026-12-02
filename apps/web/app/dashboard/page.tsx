@@ -1,7 +1,7 @@
 "use client";
-// BRONT dashboard (public): live machines in plain language, "try it yourself" attacks that run on-chain, and every
-// technical panel kept under "For technical judges". Thin client: all signing happens server-side (control service)
-// or on the machine itself.
+// BRONT dashboard (public), as a guided test: three numbered steps with one button each, the answer shown right
+// under the button, then the live machines, more attacks, a glossary and every technical panel under
+// "For technical judges". Thin client: all signing happens server-side (control service) or on the machine itself.
 import { useCallback, useEffect, useRef, useState } from "react";
 import b from "../ui/bront.module.css";
 import o from "../page.module.css";
@@ -37,35 +37,44 @@ const PLAIN: Record<string, string> = {
 const plain = (e?: string) => (e && PLAIN[e]) || (e ? `refused (${e})` : "refused");
 const nice = (label: string) => (/^agent-(\d+)$/.test(label) ? `Node ${label.slice(6)}` : label === "phone" ? "Phone" : label);
 
-const DEMOS: { id: string; title: string; story: string; expect: string; ok: boolean; color: string }[] = [
-  { id: "agent-pay-now", title: "A healthy machine buys a service", story: "Node 1 pays Node 2 for a small computing job. The money waits in escrow until Node 2 proves it did the job.", expect: "Goes through", ok: true, color: C.teal },
-  { id: "attacker-push", title: "A hacker pushes fake software", story: "Someone with only an old-style key tries to approve new software for the machines.", expect: "Blocked", ok: false, color: C.orange },
-  { id: "rollback", title: "Someone installs an old version", story: "Going back to older software can bring old security holes back.", expect: "Blocked", ok: false, color: C.orange },
-  { id: "replay", title: "Someone replays an old health check", story: "We copy a real machine's earlier proof of health from the chain and send it again.", expect: "Blocked", ok: false, color: C.orange },
-  { id: "agent-overspend", title: "A machine overspends", story: "Node 1 tries to pay more than it is allowed in one payment.", expect: "Blocked", ok: false, color: C.orange },
-  { id: "agent-override", title: "The operator allows one big payment", story: "For an emergency, the operator signs a one-time permission for one payment over the limit.", expect: "Goes through, once", ok: true, color: C.teal },
-  { id: "classical", title: "A stolen key: normal wallet vs BRONT", story: "The same stolen old-style key attacks a normal wallet (weak on purpose) and BRONT's wallet.", expect: "Normal wallet emptied, BRONT blocks it", ok: false, color: C.orange },
+type Demo = { id: string; title: string; story: string; expect: string; ok: boolean; good: string };
+// The three guided steps, in order.
+const STEPS: Demo[] = [
+  { id: "agent-pay-now", title: "Let a healthy machine pay", story: "Node 1 is a real computer. It pays Node 2 (another real computer) for a small computing job. Both are healthy, so this should be allowed.", expect: "The payment goes through", ok: true, good: "It worked: the healthy machine was allowed to pay." },
+  { id: "attacker-push", title: "Try to install hacked software", story: "Pretend you are a hacker who stole one ordinary password-style key. You try to push new software to all the machines.", expect: "BRONT blocks it", ok: false, good: "BRONT blocked the hacker, as it should." },
+  { id: "classical", title: "Steal a key and try to take the money", story: "The same stolen key attacks two wallets: a normal wallet (built weak on purpose, for comparison) and BRONT's wallet.", expect: "Normal wallet is emptied, BRONT's is not", ok: false, good: "The normal wallet lost its money; BRONT refused the same attack." },
 ];
+const MORE: Demo[] = [
+  { id: "rollback", title: "Install an old version", story: "Going back to older software can bring old security holes back.", expect: "Blocked", ok: false, good: "Blocked, as it should be." },
+  { id: "replay", title: "Replay an old health check", story: "We copy a real machine's earlier proof of health and send it again.", expect: "Blocked", ok: false, good: "Blocked, as it should be." },
+  { id: "agent-overspend", title: "A machine overspends", story: "Node 1 tries to pay more than it is allowed in one payment.", expect: "Blocked", ok: false, good: "Blocked, as it should be." },
+  { id: "agent-override", title: "Operator allows one big payment", story: "For an emergency, the operator signs a one-time permission for one payment over the limit.", expect: "Goes through, once", ok: true, good: "It went through once, as it should." },
+];
+const ALL = [...STEPS, ...MORE];
 
-function Tick({ ok }: { ok: boolean }) {
-  return <span className={b.tick} style={{ background: ok ? C.teal : C.orange }}>{ok ? "✓" : "✕"}</span>;
-}
-function Check({ ok, yes, no }: { ok: boolean; yes: string; no: string }) {
-  return <li><Tick ok={ok} /><span style={{ color: ok ? undefined : "var(--bad)" }}>{ok ? yes : no}</span></li>;
-}
-function Result({ st }: { st: Step }) {
-  if (st.note) return <span className={b.because}>{st.note}</span>;
-  if (st.status === "success") return <span className={`${b.badge} ${b.badgeOk}`} style={{ background: "rgba(58,166,138,.25)", color: "#9fe0c9" }}>Went through</span>;
+function Outcome({ d, run }: { d: Demo; run: Run }) {
   return (
-    <span>
-      <span className={b.badge} style={{ background: "rgba(241,107,70,.25)", color: "#ffb39d" }}>Blocked by the chain</span>{" "}
-      <span className={b.because}>because {plain(st.error)}</span>
-    </span>
+    <div className={b.outcome}>
+      <div className={run.allMatched ? b.verdictOk : b.verdictBad}>{run.allMatched ? `✓ ${d.good}` : "Something unexpected happened. Details below."}</div>
+      <ol>
+        {run.steps.map((x: Step, i) => (
+          <li key={i}>
+            {x.title}: {x.note ? x.note : x.status === "success" ? <b style={{ color: "var(--ink)" }}>went through</b> : <><b style={{ color: "var(--bad)" }}>blocked by the blockchain</b>, because {plain(x.error)}</>}
+            {x.explorerUrl && <> · <a href={x.explorerUrl} target="_blank" rel="noreferrer">see the proof ↗</a></>}
+          </li>
+        ))}
+      </ol>
+    </div>
   );
+}
+
+function Check({ ok, yes, no }: { ok: boolean; yes: string; no: string }) {
+  return <li><span className={b.tick} style={{ background: ok ? C.teal : C.orange }}>{ok ? "✓" : "✕"}</span><span style={{ color: ok ? undefined : "var(--bad)" }}>{ok ? yes : no}</span></li>;
 }
 
 export default function Dashboard() {
   const [st, setSt] = useState<any>(null);
+  const [results, setResults] = useState<Record<string, Run>>({});
   const [run, setRun] = useState<Run | null>(null);
   const [running, setRunning] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -76,16 +85,14 @@ export default function Dashboard() {
     if (polling.current) return;
     polling.current = true;
     try {
-      const v = await api(`${CONTROL}/state`);
-      setSt(v);
+      setSt(await api(`${CONTROL}/state`));
       setErr(null);
-      if (!run && v.runs?.length) setRun(v.runs[0]);
     } catch (e) {
       setErr(`Cannot reach the BRONT service right now: ${(e as Error).message}`);
     } finally {
       polling.current = false;
     }
-  }, [run]);
+  }, []);
 
   useEffect(() => {
     try { setToken(localStorage.getItem("bront-admin-token") ?? ""); } catch { /* private mode */ }
@@ -99,8 +106,7 @@ export default function Dashboard() {
     setErr(null);
     try {
       const r = await api(`${CONTROL}${path}`, { method: "POST", body: JSON.stringify(body ?? {}), admin });
-      if (r?.steps) setRun(r);
-      setTimeout(() => document.getElementById("result")?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
+      if (r?.steps) { setRun(r); setResults((m) => ({ ...m, [name]: r })); }
     } catch (e) {
       setErr((e as Error).message);
     } finally {
@@ -115,37 +121,90 @@ export default function Dashboard() {
   const agents: any[] = st?.agents ?? [];
   const registered: any[] = (st?.machines ?? []).filter((m: any) => m.status === "registered");
   const live = registered.filter((m) => !m.revoked);
-  const retired = registered.filter((m) => m.revoked);
   const pending = (st?.machines ?? []).filter((m: any) => m.status === "pending");
   const recalls = (st?.releases ?? []).filter((r: any) => r.recall?.done);
   const stopped = live.filter((m: any) => m.stoppedByRecall);
-  const demoTitle = (name: string) => DEMOS.find((d) => d.id === name)?.title ?? name;
+  const lastRun: Run | null = run ?? st?.runs?.[0] ?? null;
+
+  const runButton = (d: Demo, small = false) => (
+    <button className={`${b.runBtn} ${small ? b.runSmall : ""}`} disabled={busy} onClick={() => act(d.id, `/demo/${d.id}`)}>
+      {running === d.id ? <><span className={b.spinner} /> Running on the blockchain…</> : results[d.id] ? "Run again" : small ? "Try it" : "Run this step"}
+    </button>
+  );
+  const waitNote = (d: Demo) =>
+    running === d.id ? <span className={b.muted} style={{ fontSize: 14 }}>This takes 10 to 60 seconds. Keep this page open.</span>
+      : busy ? <span className={b.muted} style={{ fontSize: 14 }}>Wait for the running step to finish.</span> : null;
 
   return (
     <div className={`${b.root} ${figtree.className}`}>
       <Nav active="/dashboard" />
       <main className={b.container}>
         <div className={b.dashHead}>
-          <span className={b.eyebrow} style={{ justifySelf: "start" }}><span className={`${b.dot} ${b.live}`} />Live on QoreChain Diana testnet · updates every 10 seconds</span>
-          <h1 className={b.h1} style={{ fontSize: "clamp(36px, 5vw, 60px)" }}>Your machines, live.</h1>
-          <p className={b.body} style={{ margin: 0, maxWidth: 680, fontSize: 18 }}>
-            A machine may pay only while it runs approved software, has proved its health recently, and has not been switched off.
-            Green means it passes; orange means the chain will refuse its payments.
+          <span className={b.eyebrow} style={{ justifySelf: "start" }}><span className={`${b.dot} ${b.live}`} />Live on QoreChain testnet · test money only</span>
+          <h1 className={b.h1} style={{ fontSize: "clamp(36px, 5vw, 60px)" }}>Test BRONT in 3 clicks.</h1>
+          <p className={b.body} style={{ margin: 0, maxWidth: 720, fontSize: 18 }}>
+            BRONT is a wallet for machines that refuses to pay when a machine might be hacked. Press the three buttons below,
+            in order. Each one does something real on the blockchain and tells you, right under the button, what happened.
+            Nothing to install and nothing to sign in to.
           </p>
         </div>
 
         {err && <p className={b.err}>{err}</p>}
+
+        <div className={b.steps}>
+          {STEPS.map((d, i) => (
+            <article key={d.id} className={b.step}>
+              <span className={`${b.stepNum} ${results[d.id]?.allMatched ? b.stepDone : ""}`}>{results[d.id]?.allMatched ? "✓" : i + 1}</span>
+              <div>
+                <h2 className={b.stepTitle}>{d.title}</h2>
+                <p className={b.body} style={{ margin: 0 }}>{d.story}</p>
+                <p style={{ margin: "10px 0 0", fontSize: 15 }}><b style={{ fontWeight: 600 }}>What should happen:</b> {d.expect}.</p>
+                <div className={b.stepActions}>{runButton(d)}{waitNote(d)}</div>
+                {results[d.id] && <Outcome d={d} run={results[d.id]} />}
+              </div>
+            </article>
+          ))}
+        </div>
+        {STEPS.every((d) => results[d.id]?.allMatched) && (
+          <p className={b.body} style={{ marginTop: 20, fontSize: 18 }}>
+            <b style={{ fontWeight: 600, color: "var(--ink)" }}>That&apos;s the whole idea:</b> healthy machines can pay, and hacked or stolen keys cannot move money or push software.
+            Every &quot;see the proof&quot; link opens the real transaction on the QoreChain explorer.
+          </p>
+        )}
+
+        <div className={b.sectionHead}>
+          <div>
+            <h2 className={b.h2} style={{ fontSize: "clamp(30px, 4vw, 48px)" }}>The machines, right now</h2>
+            <p className={b.body} style={{ margin: "8px 0 0" }}>Two real computers run BRONT on a server and pay each other every 15 minutes, with nobody touching them. Green ticks mean the machine is trusted and may pay.</p>
+          </div>
+        </div>
         {recalls.length > 0 && stopped.length > 0 && (
           <div className={b.banner}>
             <b>Software recall in effect.</b> {stopped.map((m: any) => nice(m.label)).join(", ")} {stopped.length === 1 ? "is" : "are"} stopped from paying until
             {stopped.length === 1 ? " it installs" : " they install"} a newer approved version. <a href="/maker">Read the advisory →</a>
           </div>
         )}
-
         <div className={b.dashGrid}>
           {!st && !err && <div className={b.mCard}><span className={b.muted}>Loading the machines…</span></div>}
           {live.map((m: any) => {
             const a = agents.find((x) => x.machineId?.toLowerCase() === m.machineId.toLowerCase());
+            const isPhone = m.kind !== "agent";
+            const neverCheckedIn = m.lastAttestationAgeSec == null && !a;
+            if (isPhone && neverCheckedIn) {
+              return (
+                <article key={m.machineId} className={b.mCard}>
+                  <div className={b.mTop}>
+                    <div>
+                      <div className={b.mName}>Phone</div>
+                      <div className={b.muted} style={{ fontSize: 14 }}>A phone that joined as a machine</div>
+                    </div>
+                    <span className={b.badge} style={{ background: "rgba(24,1,2,.06)" }}>Waiting</span>
+                  </div>
+                  <p className={b.body} style={{ fontSize: 15 }}>This phone was registered but has not checked in yet, so it cannot pay. That is normal. You can turn your own phone into a machine too.</p>
+                  <div className={b.mFoot}><span /><a href="/machine">Use your phone →</a></div>
+                </article>
+              );
+            }
             const approved = a ? !!a.running.approvedOnChain : !!m.attestedFirmware;
             const withinCap = Number(m.spentToday) < Number(m.dailyCap);
             const canPay = approved && m.attestationFresh && !m.revoked && !m.stoppedByRecall && withinCap;
@@ -154,77 +213,52 @@ export default function Dashboard() {
                 <div className={b.mTop}>
                   <div>
                     <div className={b.mName}>{nice(m.label)}</div>
-                    <div className={b.muted} style={{ fontSize: 14 }}>{m.kind === "agent" ? "Server computer" : "Phone"} · {m.role === "provider" ? `sells ${String(m.category ?? "compute").toLowerCase()}` : "buys services"}</div>
+                    <div className={b.muted} style={{ fontSize: 14 }}>{isPhone ? "Phone" : "Server computer"} · {m.role === "provider" ? `sells ${String(m.category ?? "compute").toLowerCase()} jobs` : "buys services"}</div>
                   </div>
-                  <span className={`${b.badge} ${canPay ? b.badgeOk : b.badgeBad}`}>{canPay ? "Allowed to pay" : "Not allowed to pay"}</span>
+                  <span className={`${b.badge} ${canPay ? b.badgeOk : b.badgeBad}`}>{canPay ? "Trusted" : "Not trusted"}</span>
                 </div>
                 <ul className={b.checks}>
-                  <Check ok={approved} yes={`Runs approved software${a ? ` (v${a.running.version})` : ""}`} no={a ? "Runs software nobody approved" : "Has not reported its software yet"} />
-                  <Check ok={!!m.attestationFresh} yes={`Proved its health ${age(m.lastAttestationAgeSec)}`} no={m.lastAttestationAgeSec == null ? "Has not proved its health yet" : `Health proof is old (${age(m.lastAttestationAgeSec)})`} />
+                  <Check ok={approved} yes="Runs approved software" no="Runs software nobody approved" />
+                  <Check ok={!!m.attestationFresh} yes={`Proved it is healthy ${age(m.lastAttestationAgeSec)}`} no={m.lastAttestationAgeSec == null ? "Has not proved it is healthy yet" : `Last health proof is too old (${age(m.lastAttestationAgeSec)})`} />
                   <Check ok={!m.stoppedByRecall} yes="Its software is not recalled" no="Its software was recalled" />
-                  <Check ok={withinCap} yes={`Spent ${m.spentToday} of ${m.dailyCap} allowed today`} no={`Used its whole limit today (${m.dailyCap})`} />
+                  <Check ok={withinCap} yes={`Spent ${m.spentToday} of its ${m.dailyCap} daily limit`} no={`Used its whole daily limit (${m.dailyCap})`} />
                 </ul>
                 <div className={b.mFoot}>
-                  <span>Wallet <b style={{ color: "var(--ink)", fontWeight: 500 }}>{m.balance}</b> test dollars</span>
-                  <a href={`/m/${m.machineId}`}>Full history →</a>
+                  <span>Balance <b style={{ color: "var(--ink)", fontWeight: 500 }}>{m.balance}</b> test dollars</span>
+                  <a href={`/m/${m.machineId}`}>History →</a>
                 </div>
               </article>
             );
           })}
         </div>
-        {retired.length > 0 && (
-          <p className={b.muted} style={{ fontSize: 14, marginTop: 14 }}>
-            {retired.length} older machine record{retired.length > 1 ? "s were" : " was"} switched off (revoked) earlier and can no longer pay: {retired.map((m) => `an older ${nice(m.label)}`).join(", ")}.
-          </p>
-        )}
 
         <div className={b.sectionHead}>
           <div>
-            <h2 className={b.h2} style={{ fontSize: "clamp(30px, 4vw, 48px)" }}>Try it yourself</h2>
-            <p className={b.body} style={{ margin: "8px 0 0" }}>Press a card. It runs for real on the blockchain and takes 10 to 60 seconds. Most are attacks that BRONT should block.</p>
+            <h2 className={b.h2} style={{ fontSize: "clamp(30px, 4vw, 48px)" }}>More attacks to try</h2>
+            <p className={b.body} style={{ margin: "8px 0 0" }}>Optional. Same idea: press &quot;Try it&quot; and the answer appears in the card.</p>
           </div>
         </div>
         <div className={b.tries}>
-          {DEMOS.map((d) => (
-            <button key={d.id} className={b.try} disabled={busy} onClick={() => act(d.id, `/demo/${d.id}`)}>
-              <span className={b.tryTitle}>{running === d.id && <><span className={b.spinner} />{" "}</>}{d.title}</span>
+          {MORE.map((d) => (
+            <div key={d.id} className={`${b.try} ${b.tryCard}`}>
+              <span className={b.tryTitle}>{d.title}</span>
               <p>{d.story}</p>
               <span className={b.expect} style={{ background: d.ok ? "rgba(58,166,138,.16)" : "rgba(241,107,70,.16)", color: d.ok ? C.teal : C.orange }}>Should: {d.expect}</span>
-            </button>
+              <div>{runButton(d, true)}</div>
+              {running === d.id && <span className={b.muted} style={{ fontSize: 14 }}>Takes 10 to 60 seconds…</span>}
+              {results[d.id] && <Outcome d={d} run={results[d.id]} />}
+            </div>
           ))}
         </div>
-        {busy && <p className={b.status}><span className={b.spinner} />Running on the blockchain. Each step waits for a new block…</p>}
-
-        {run && (
-          <section id="result" className={b.result}>
-            <div style={{ display: "flex", flexWrap: "wrap", gap: 12, alignItems: "center", justifyContent: "space-between" }}>
-              <h3 className={b.h3}>Last result: {demoTitle(run.name)}</h3>
-              <span className={b.badge} style={{ background: run.allMatched ? "rgba(58,166,138,.25)" : "rgba(241,107,70,.25)", color: run.allMatched ? "#9fe0c9" : "#ffb39d" }}>{run.allMatched ? "BRONT behaved as expected" : "Unexpected result"}</span>
-            </div>
-            <ol>
-              {run.steps.map((x, i) => (
-                <li key={i}>
-                  <div style={{ marginBottom: 6 }}>{x.title}</div>
-                  <Result st={x} />
-                  {x.explorerUrl && <div style={{ marginTop: 6, fontSize: 14 }}><a href={x.explorerUrl} target="_blank" rel="noreferrer">See the transaction ↗</a></div>}
-                </li>
-              ))}
-            </ol>
-            <p className={b.because} style={{ fontSize: 13, marginBottom: 0 }}>
-              {new Date(run.finishedAt).toLocaleString()}. On the explorer, switch the network to Testnet. A blocked action is still a recorded
-              transaction; the block shows inside it as &quot;execution reverted&quot;.
-            </p>
-          </section>
-        )}
 
         <div className={b.sectionHead}><h2 className={b.h2} style={{ fontSize: "clamp(30px, 4vw, 48px)" }}>Words used here</h2></div>
         <div className={b.gloss}>
-          <div><b>Quantum-safe signature</b><span>A digital signature (ML-DSA-87) that future quantum computers cannot forge. Normal crypto wallets use keys that they could.</span></div>
-          <div><b>Health check</b><span>The machine measures the software it runs and signs the answer to a fresh question from the chain.</span></div>
-          <div><b>Recall</b><span>2 of 3 people mark a software version as unsafe. Every machine running it stops paying right away.</span></div>
-          <div><b>Revoke</b><span>The operator switches one machine off for good.</span></div>
-          <div><b>Escrow</b><span>The payment is held until the seller proves it delivered.</span></div>
-          <div><b>Test dollars (fUSD)</b><span>A test token on the testnet. No real money is used anywhere.</span></div>
+          <div><b>Blocked by the blockchain</b><span>The blockchain itself refused the action. It is still recorded, so anyone can check it with the &quot;see the proof&quot; link.</span></div>
+          <div><b>Quantum-safe signature</b><span>A digital signature (ML-DSA-87) that future quantum computers cannot forge. Normal crypto keys could be forged.</span></div>
+          <div><b>Health proof</b><span>The machine measures the software it runs and signs the answer to a fresh question from the blockchain.</span></div>
+          <div><b>Approved software</b><span>2 of 3 people (maker, auditor, operator) must sign a software version before machines may run it and pay.</span></div>
+          <div><b>Recall</b><span>2 of 3 people mark a version unsafe. Every machine running it stops paying at once.</span></div>
+          <div><b>Test dollars</b><span>A test token on the testnet. No real money is used anywhere.</span></div>
         </div>
 
         <details className={b.tech}>
@@ -303,18 +337,18 @@ export default function Dashboard() {
                   <tr><td><b>BRONT MachineWallet v6</b><div className={o.hash}>ML-DSA-87 + category policy + trust checks + escrow + dispute window + velocity freeze + operator co-signed withdrawals</div></td><td>{registered.reduce((acc: number, m: any) => acc + (m.balance ?? 0), 0).toFixed(2)} fUSD held for machines</td></tr>
                 </tbody>
               </table>
-              <p className={o.note}>The same classical key (the relayer&apos;s EVM key, imagine it stolen) owns the weak wallet. &quot;A stolen key&quot; above drains the weak wallet and is refused by BRONT.</p>
+              <p className={o.note}>The same classical key (the relayer&apos;s EVM key, imagine it stolen) owns the weak wallet. Step 3 drains the weak wallet and is refused by BRONT.</p>
               {recalls.length > 0 && <p className={o.note}>Recalls: {recalls.slice(0, 3).map((r: any) => `${r.deviceClass} ${r.version} (#${r.id}, severity ${r.recall.severity}, by ${r.recall.votes.join(" + ")})`).join(" · ")}</p>}
             </section>
           </div>
 
-          {run && (
+          {lastRun && (
             <section className={o.card} style={{ marginTop: 16 }}>
-              <h2>Last run (raw EVM receipts): {run.name}</h2>
+              <h2>Last run (raw EVM receipts): {ALL.find((d) => d.id === lastRun.name)?.title ?? lastRun.name}</h2>
               <table className={o.table}>
                 <thead><tr><th>Step</th><th>Result</th><th>Expected</th><th>Tx</th></tr></thead>
                 <tbody>
-                  {run.steps.map((x, i) => (
+                  {lastRun.steps.map((x, i) => (
                     <tr key={i}>
                       <td>{x.title}</td>
                       <td>{x.note ?? (x.status === "success" ? "success" : `reverted: ${x.error}${x.errorArgs?.length ? `(${x.errorArgs.join(", ")})` : ""}`)}</td>
@@ -324,6 +358,7 @@ export default function Dashboard() {
                   ))}
                 </tbody>
               </table>
+              <p className={o.note}>{new Date(lastRun.finishedAt).toLocaleString()}. On the explorer, switch the network to Testnet; a refusal shows as &quot;execution reverted&quot;.</p>
             </section>
           )}
 
