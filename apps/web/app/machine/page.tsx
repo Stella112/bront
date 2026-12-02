@@ -374,7 +374,7 @@ export default function MachinePage() {
       {(registered || reg?.revoked) && (
         <section className={s.actions}>
           <button className={s.btn} disabled={!!busy || reg?.revoked} onClick={attest}>{busy === "attest" ? "Attesting…" : "1 · Answer challenge (attest)"}</button>
-          <button className={`${s.btn} ${s.pay}`} disabled={!!busy} onClick={pay}>{busy === "pay" ? "Paying…" : "2 · Buy a compute job (0.01 fUSD, escrowed)"}</button>
+          <button className={`${s.btn} ${s.pay}`} disabled={!!busy} onClick={pay}>{busy === "pay" ? "Paying…" : "2 · Buy a compute job, ML-DSA-87 only (0.01 fUSD; refused with HardwareKeyRequired once a passkey is bound)"}</button>
           <button className={s.btn} disabled={!!busy || reg?.revoked} onClick={bindPasskey}>{busy === "passkey" ? "Creating passkey…" : "5 · Create + bind hardware passkey"}</button>
           <button className={`${s.btn} ${s.pay}`} disabled={!!busy} onClick={payWithPasskey}>{busy === "paypk" ? "Paying…" : "6 · Pay with BOTH signatures (ML-DSA-87 + passkey)"}</button>
           <button className={s.btn} disabled={!!busy || reg?.revoked} onClick={bindKem}>{busy === "kem" ? "Binding…" : "3 · Bind ML-KEM-1024 key (sealed fixes)"}</button>

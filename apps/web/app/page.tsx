@@ -1,344 +1,224 @@
 "use client";
-// BRONT dashboard: plain-language front page for non-technical visitors, with every technical panel kept under
-// "For technical judges". Thin client: all signing happens server-side (control service) or on the machine itself.
-import { useCallback, useEffect, useRef, useState } from "react";
-import s from "./page.module.css";
-import { api, age, CONTROL, short, type Run, type Step } from "@/lib/api";
-import WalletPanel from "./wallet";
+// BRONT landing page (public). Live numbers come from the control service (/state, /proof), which reads the chain.
+import { useEffect, useState } from "react";
+import s from "./ui/bront.module.css";
+import { figtree } from "./ui/font";
+import { Nav, Footer } from "./ui/chrome";
+import { Arch, C, Circle, Gate, Half, Pair, Plus, ShapeRow, Square } from "./ui/shapes";
+import { api, CONTROL } from "@/lib/api";
 
-// Plain-language meaning of each on-chain refusal (error names from contracts/src/*.sol).
-const PLAIN: Record<string, string> = {
-  NoQuorum: "the update was not approved by 2 of the 3 required people (maker, auditor, operator)",
-  InvalidPQSignature: "the quantum-safe signature is fake or does not match",
-  WrongKeyHash: "the signature came from the wrong key",
-  VersionRollback: "you cannot go back to an older software version",
-  ChallengeUsed: "this health check answer was already used once (a replay)",
-  ChallengeExpired: "the health check answer came too late",
-  OverPerTxMax: "this single payment is bigger than the machine is allowed",
-  OverDailyCap: "the machine has hit its spending limit for today",
-  MachineFrozen: "the machine was frozen for paying too fast",
-  ReleaseRecalled: "the software the machine runs was recalled",
-  ProviderNotTrusted: "the machine selling the service is not trusted",
-  MachineRevoked: "the machine was switched off by its operator",
-  ProviderNotApproved: "the seller is not on this machine's approved list",
-  CategoryNotAllowed: "the machine is not allowed to buy this kind of service",
-  InsufficientBalance: "the machine does not have enough money",
-  FirmwareNotApproved: "the machine runs software nobody approved",
-  AttestationStale: "the machine has not proved its health recently",
-  HardwareKeyRequired: "the phone's hardware key (passkey) did not sign",
-  NonceUsed: "this signed request was already used once",
-  Expired: "the signed request expired",
-};
-const plain = (e?: string) => (e && PLAIN[e]) || (e ? `refused (${e})` : "refused");
+interface Row { at: number; feature: string; kind: string; result: string; reason?: string; detail: string; explorerUrl?: string; evmHash: string }
 
-function Result({ st }: { st: Step }) {
-  if (st.note) return <span className={`${s.badge} ${st.ok === false ? s.bad : s.dim}`}>{st.note}</span>;
-  if (st.status === "success") return <span className={`${s.badge} ${s.ok}`}>Went through</span>;
+const TX_COLORS = [C.teal, C.brick, C.blue, C.olive, C.orange, C.mustard];
+const plainKind = (r: Row) =>
+  r.result === "reverted" ? `Blocked: ${r.reason ?? "refused"}` :
+  ({ attestation: "Health check passed", payment: "Machine paid a machine", release: "Software approved", recall: "Software recalled", fix: "Sealed fix shipped", fleet: "Machine registered", insurer: "Insurer report filed", policy: "Spending rule set", rollup: "Cheap payment batched", maker: "Maker key registered", "cross-vm": "Written to both lanes" } as Record<string, string>)[r.feature] ?? r.kind;
+
+function HeroScene({ machines, paying }: { machines: number; paying: number }) {
   return (
-    <span>
-      <span className={`${s.badge} ${s.bad}`}>Blocked by the chain</span> <span className={s.because}>because {plain(st.error)}</span>
-    </span>
+    <div className={s.heroCard} role="img" aria-label="Three machines checking in with the chain and paying each other">
+      {/* ground + sky shapes */}
+      <div style={{ position: "absolute", inset: 0, background: `linear-gradient(180deg, ${C.sand} 0%, #e7dccb 100%)` }} />
+      <Circle size={220} color={C.mustard} style={{ position: "absolute", right: "7%", top: "-60px", opacity: 0.9 }} />
+      <Half size={260} color={C.orange} style={{ position: "absolute", left: "-40px", bottom: "-20px", opacity: 0.85, transform: "rotate(180deg)" }} />
+      {/* the chain: a line of blocks */}
+      <div style={{ position: "absolute", left: "8%", right: "8%", top: "22%", display: "flex", justifyContent: "space-between", gap: 8 }}>
+        {Array.from({ length: 9 }).map((_, i) => <Square key={i} size={22} color={i % 3 === 0 ? C.ink : C.olive} style={{ opacity: i % 3 === 0 ? 1 : 0.45 }} />)}
+      </div>
+      {/* three machines made of shapes */}
+      <div style={{ position: "absolute", left: 0, right: 0, bottom: "14%", display: "flex", justifyContent: "center", alignItems: "flex-end", gap: "clamp(24px, 8vw, 120px)" }}>
+        <div className={s.float} style={{ display: "grid", justifyItems: "center", gap: 6 }}>
+          <Circle size={54} color={C.teal} />
+          <Arch size={96} color={C.teal} />
+        </div>
+        <div className={s.float2} style={{ display: "grid", justifyItems: "center", gap: 6 }}>
+          <Square size={64} color={C.blue} style={{ borderRadius: 16 }} />
+          <Gate size={120} color={C.ink} />
+        </div>
+        <div className={s.float3} style={{ display: "grid", justifyItems: "center", gap: 6 }}>
+          <Plus size={44} color={C.pink} />
+          <Arch size={84} color={C.brick} />
+        </div>
+      </div>
+      <span className={s.chip} style={{ left: "6%", top: "38%" }}><span className={`${s.dot} ${s.live}`} />Live on QoreChain testnet</span>
+      <span className={`${s.chip} ${s.chipRight}`}>Quantum-safe signatures</span>
+      <span className={s.chip} style={{ left: "50%", bottom: "5%", transform: "translateX(-50%)" }}>{machines ? `${paying} of ${machines} machines allowed to pay right now` : "Checking the machines…"}</span>
+    </div>
   );
 }
 
-const DEMOS: { id: string; title: string; story: string; expect: string }[] = [
-  { id: "agent-pay-now", title: "A healthy machine buys a service", story: "Node 1 pays Node 2 to do a small computing job. The money waits in escrow until Node 2 proves it did the job.", expect: "Goes through" },
-  { id: "attacker-push", title: "A hacker pushes fake software", story: "Someone with only an old-style (non quantum-safe) key tries to approve new software for the machines.", expect: "Blocked: not approved by 2 of 3 people" },
-  { id: "rollback", title: "Someone installs an old version", story: "Going back to older software can bring old security holes back.", expect: "Blocked: no going back" },
-  { id: "replay", title: "Someone replays an old health check", story: "We copy a real machine's earlier proof of health from the chain and send it again.", expect: "Blocked: already used" },
-  { id: "agent-overspend", title: "A machine overspends", story: "Node 1 tries to pay more than it is allowed.", expect: "Blocked: over its limit" },
-  { id: "agent-override", title: "The operator allows one big payment", story: "For an emergency, the operator signs a one-time permission for one payment over the limit.", expect: "Goes through, once" },
-  { id: "classical", title: "A stolen key: normal wallet vs BRONT", story: "The same stolen old-style key attacks a normal wallet (built weak on purpose) and BRONT's wallet.", expect: "Normal wallet emptied, BRONT blocks it" },
-];
-
-const nice = (label: string) => (/^agent-(\d+)$/.test(label) ? `Node ${label.slice(6)}` : label === "phone" ? "Phone" : label);
-
-function Check({ ok, yes, no }: { ok: boolean; yes: string; no: string }) {
-  return <li className={ok ? s.yes : s.no}>{ok ? "✓" : "✗"} {ok ? yes : no}</li>;
-}
-
-export default function Page() {
+export default function Landing() {
   const [st, setSt] = useState<any>(null);
-  const [run, setRun] = useState<Run | null>(null);
-  const [running, setRunning] = useState<string | null>(null);
-  const [err, setErr] = useState<string | null>(null);
-  const [token, setToken] = useState("");
-  const polling = useRef(false);
-
-  const refresh = useCallback(async () => {
-    if (polling.current) return;
-    polling.current = true;
-    try {
-      const v = await api(`${CONTROL}/state`);
-      setSt(v);
-      setErr(null);
-      if (!run && v.runs?.length) setRun(v.runs[0]);
-    } catch (e) {
-      setErr(`Cannot reach the BRONT service right now: ${(e as Error).message}`);
-    } finally {
-      polling.current = false;
-    }
-  }, [run]);
+  const [rows, setRows] = useState<Row[]>([]);
+  const [total, setTotal] = useState<number | null>(null);
 
   useEffect(() => {
-    try { setToken(localStorage.getItem("bront-admin-token") ?? ""); } catch { /* private mode */ }
-    refresh();
-    const t = setInterval(refresh, 10_000);
+    const load = async () => {
+      try { setSt(await api(`${CONTROL}/state`)); } catch { /* offline: page still renders */ }
+      try {
+        const p = await api(`${CONTROL}/proof?limit=40`);
+        setTotal(p.total ?? null);
+        const seen = new Set<string>();
+        setRows((p.rows as Row[]).filter((r) => r.explorerUrl && !seen.has(r.feature + r.result) && seen.add(r.feature + r.result)).slice(0, 8));
+      } catch { /* ignore */ }
+    };
+    load();
+    const t = setInterval(load, 20_000);
     return () => clearInterval(t);
-  }, [refresh]);
+  }, []);
 
-  async function act(name: string, path: string, body?: unknown, admin = false) {
-    setRunning(name);
-    setErr(null);
-    try {
-      const r = await api(`${CONTROL}${path}`, { method: "POST", body: JSON.stringify(body ?? {}), admin });
-      if (r?.steps) setRun(r);
-      document.getElementById("result")?.scrollIntoView({ behavior: "smooth", block: "start" });
-    } catch (e) {
-      setErr((e as Error).message);
-    } finally {
-      setRunning(null);
-      refresh();
-    }
-  }
-
-  const saveToken = (v: string) => { setToken(v); try { localStorage.setItem("bront-admin-token", v); } catch { /* ignore */ } };
-  const w = st?.relayer?.window;
-  const busy = running !== null || !!st?.busy;
-  const agents: any[] = st?.agents ?? [];
-  const registered: any[] = (st?.machines ?? []).filter((m: any) => m.status === "registered");
-  const live = registered.filter((m) => !m.revoked);
-  const retired = registered.filter((m) => m.revoked);
-  const pending = (st?.machines ?? []).filter((m: any) => m.status === "pending");
-  const recalls = (st?.releases ?? []).filter((r: any) => r.recall?.done);
-  const stopped = live.filter((m: any) => m.stoppedByRecall);
-  const demoTitle = (name: string) => DEMOS.find((d) => d.id === name)?.title ?? name;
+  const live: any[] = (st?.machines ?? []).filter((m: any) => m.status === "registered" && !m.revoked);
+  const paying = live.filter((m) => m.attestationFresh && !m.stoppedByRecall && Number(m.spentToday) < Number(m.dailyCap)).length;
 
   return (
-    <main className={s.wrap}>
-      <nav className={s.nav}>
-        <b className={s.brand}>BRONT</b>
-        <a href="/proof">Proof</a>
-        <a href="/maker">Maker</a>
-        <a href="/machine">Use your phone</a>
-        <a href="/rollup">Cheap payments</a>
-        <a href="/insurer">Insurer</a>
-      </nav>
+    <div className={`${s.root} ${figtree.className}`}>
+      <Nav active="/" />
+      <main>
+        <section className={s.container}>
+          <div className={s.heroHead}>
+            <span className={s.eyebrow}><span className={s.dot} />Machine Trust Network</span>
+            <h1 className={s.h1}>Trusted, paid, quantum-safe.<br />Machines for everyone.</h1>
+          </div>
+          <HeroScene machines={live.length} paying={paying} />
+          <div className={s.trusted}>
+            <span>Built on</span>
+            <b>QoreChain</b><b>ML-DSA-87</b><b>ML-KEM-1024</b><b>QoreSeal</b><b>Rollup Kit</b><b>Cross-VM</b>
+          </div>
+        </section>
 
-      <section className={s.hero}>
-        <h1 className={s.title}>Machines that can pay, only while they can be trusted.</h1>
-        <p className={s.lead}>
-          Robots, chargers and computers will soon pay each other for services. BRONT makes sure a machine can only spend money
-          while it is <b>running approved software</b>, has <b>proved its health recently</b>, and has <b>not been switched off</b> by its operator.
-          Every check is done by the blockchain with <b>quantum-safe signatures</b> (ML-DSA-87), so future quantum computers cannot fake them.
-        </p>
-        <ol className={s.steps}>
-          <li><span className={s.num}>1</span><div><b>People approve the software</b><br />2 of 3 (maker, auditor, operator) must sign each new version.</div></li>
-          <li><span className={s.num}>2</span><div><b>The machine proves what it runs</b><br />Every few minutes it answers a fresh question from the chain.</div></li>
-          <li><span className={s.num}>3</span><div><b>Only then can it pay</b><br />Within its limits, and only to other trusted machines.</div></li>
-        </ol>
-        <p className={s.small2}>Live on QoreChain Diana testnet. Every result below is a real blockchain transaction you can open.</p>
-      </section>
+        <section className={`${s.section} ${s.container}`}>
+          <h2 className={`${s.h2} ${s.center}`}>Let machines pay.<br />Only while they&apos;re trusted.</h2>
+          <div className={s.three} style={{ marginTop: 72 }}>
+            <div>
+              <Pair a={<Square size={26} color={C.blue} />} b={<Square size={26} color={C.pink} />} />
+              <h3 className={s.h3}>For makers</h3>
+              <p className={s.body}>Ship software only after 2 of 3 people approve it. Recall a bad version across the whole fleet in one move.</p>
+            </div>
+            <div>
+              <Pair a={<Arch size={26} color={C.orange} />} b={<Square size={22} color={C.olive} />} />
+              <h3 className={s.h3}>For operators</h3>
+              <p className={s.body}>Give every machine a wallet with daily limits. Switch off a hijacked machine instantly, from anywhere.</p>
+            </div>
+            <div>
+              <Pair a={<Circle size={26} color={C.teal} />} b={<Half size={28} color={C.mustard} />} />
+              <h3 className={s.h3}>For service providers</h3>
+              <p className={s.body}>Sell charging, compute or maps to machines, and get paid only by machines that are provably healthy.</p>
+            </div>
+          </div>
+        </section>
 
-      {err && <p className={s.err}>{err}</p>}
-
-      {recalls.length > 0 && stopped.length > 0 && (
-        <div className={`${s.banner} ${s.bannerBad}`}>
-          <b>Software recall in effect.</b> {stopped.map((m: any) => nice(m.label)).join(", ")} {stopped.length === 1 ? "is" : "are"} stopped from paying until
-          {stopped.length === 1 ? " it installs" : " they install"} a newer approved version. <a href="/maker">Read the advisory →</a>
-        </div>
-      )}
-
-      <h2 className={s.h2}>The machines, live</h2>
-      <p className={s.sub}>Two real computers on a server, plus any phone that joins. The list updates every 10 seconds.</p>
-      <div className={s.machines}>
-        {!st && !err && <p className={s.sub}>Loading…</p>}
-        {live.map((m: any) => {
-          const a = agents.find((x) => x.machineId?.toLowerCase() === m.machineId.toLowerCase());
-          const approved = a ? !!a.running.approvedOnChain : !!m.attestedFirmware;
-          const withinCap = Number(m.spentToday) < Number(m.dailyCap);
-          const canPay = approved && m.attestationFresh && !m.revoked && !m.stoppedByRecall && withinCap;
-          return (
-            <article key={m.machineId} className={s.machine}>
-              <header className={s.mHead}>
-                <div>
-                  <b>{nice(m.label)}</b> <span className={s.hash}>({m.label})</span>
-                  <div className={s.sub}>{m.kind === "agent" ? "Server computer" : "Phone"} · {m.role === "provider" ? `sells ${String(m.category ?? "compute").toLowerCase()}` : "buys services"}</div>
+        <section className={`${s.container}`}>
+          <h2 className={`${s.h2} ${s.center}`}>A modern platform<br />for machine trust</h2>
+          <div className={s.bento}>
+            <div className={`${s.tile} ${s.tileTall}`}>
+              <div className={s.tileTitle}><Gate size={22} /><h3 className={s.h3}>2-of-3 software approval</h3></div>
+              <div className={s.tileArt}>
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 44px)", gap: 18, alignItems: "end" }}>
+                  <div style={{ display: "grid", justifyItems: "center", gap: 6 }}><Circle size={36} color={C.teal} /><span className={s.muted} style={{ fontSize: 12 }}>maker</span></div>
+                  <div style={{ display: "grid", justifyItems: "center", gap: 6 }}><Circle size={36} color={C.teal} /><span className={s.muted} style={{ fontSize: 12 }}>auditor</span></div>
+                  <div style={{ display: "grid", justifyItems: "center", gap: 6 }}><Circle size={36} color={C.sand} style={{ border: `2px dashed ${C.olive}` }} /><span className={s.muted} style={{ fontSize: 12 }}>operator</span></div>
                 </div>
-                <span className={`${s.badge} ${canPay ? s.ok : s.bad}`}>{canPay ? "Allowed to pay" : "Not allowed to pay"}</span>
-              </header>
-              <ul className={s.checks}>
-                <Check ok={approved} yes={`Runs approved software${a ? ` (v${a.running.version})` : ""}`} no={a ? "Runs software nobody approved" : "Has not reported its software yet"} />
-                <Check ok={!!m.attestationFresh} yes={`Proved its health ${age(m.lastAttestationAgeSec)}`} no={m.lastAttestationAgeSec == null ? "Has not proved its health yet" : `Health proof is old (${age(m.lastAttestationAgeSec)})`} />
-                <Check ok={!m.stoppedByRecall} yes="Its software is not recalled" no="Its software was recalled" />
-                <Check ok={withinCap} yes={`Spent ${m.spentToday} of ${m.dailyCap} allowed today`} no={`Used its whole limit today (${m.dailyCap})`} />
-              </ul>
-              <div className={s.mFoot}>
-                <span>Wallet: <b>{m.balance}</b> test dollars</span>
-                <a href={`/m/${m.machineId}`}>Full history →</a>
               </div>
-            </article>
-          );
-        })}
-      </div>
-      {retired.length > 0 && (
-        <p className={s.sub}>{retired.length} older machine record{retired.length > 1 ? "s were" : " was"} switched off (revoked) earlier and can no longer pay: {retired.map((m) => `an older ${nice(m.label)}`).join(", ")}.</p>
-      )}
-
-      <h2 className={s.h2}>Try it yourself</h2>
-      <p className={s.sub}>Press a button. It runs for real on the blockchain and takes 10 to 60 seconds. Most of these are attacks, and BRONT should block them.</p>
-      <div className={s.tries}>
-        {DEMOS.map((d) => (
-          <button key={d.id} className={s.try} disabled={busy} onClick={() => act(d.id, `/demo/${d.id}`)}>
-            <b>{running === d.id && <span className={s.spinner} />}{d.title}</b>
-            <span>{d.story}</span>
-            <small>What should happen: {d.expect}</small>
-          </button>
-        ))}
-      </div>
-      {busy && <p className={s.status}><span className={s.spinner} />Running on the blockchain. Each step waits for a new block…</p>}
-
-      {run && (
-        <section id="result" className={`${s.card} ${s.results}`}>
-          <h2>
-            Last result: {demoTitle(run.name)}{" "}
-            <span className={`${s.badge} ${run.allMatched ? s.ok : s.bad}`}>{run.allMatched ? "BRONT behaved as expected" : "Unexpected result"}</span>
-          </h2>
-          <ol className={s.runSteps}>
-            {run.steps.map((x, i) => (
-              <li key={i}>
-                <div>{x.title}</div>
-                <div><Result st={x} /></div>
-                {x.explorerUrl && <a href={x.explorerUrl} target="_blank" rel="noreferrer">See the transaction ↗</a>}
-              </li>
-            ))}
-          </ol>
-          <p className={s.note}>
-            {new Date(run.finishedAt).toLocaleString()}. On the explorer, switch the network to <b>Testnet</b>. A blocked action still shows as a
-            recorded transaction; the block shows up in it as <code>execution reverted</code>.
-          </p>
-        </section>
-      )}
-
-      <section className={s.card} style={{ marginTop: 24 }}>
-        <h2>Words used here</h2>
-        <dl className={s.gloss}>
-          <dt>Quantum-safe signature</dt><dd>A digital signature (ML-DSA-87) that future quantum computers cannot forge. Normal crypto wallets use keys that they could.</dd>
-          <dt>Health check (attestation)</dt><dd>The machine measures the software it runs and signs the answer to a fresh question from the chain.</dd>
-          <dt>Recall</dt><dd>2 of 3 people mark a software version as unsafe. Every machine running it stops paying right away.</dd>
-          <dt>Revoke</dt><dd>The operator switches one machine off for good.</dd>
-          <dt>Escrow</dt><dd>The payment is held until the seller proves it delivered.</dd>
-          <dt>Test dollars (fUSD)</dt><dd>A test token on the testnet. No real money is used anywhere.</dd>
-        </dl>
-      </section>
-
-      <details className={s.adv}>
-        <summary>For technical judges: contracts, releases, relayer, wallets, admin</summary>
-
-        <div className={s.meta2}>
-          {st?.relayer ? (
-            <>
-              Relayer <span className="mono">{short(st.relayer.relayer.evm, 8)}</span> · {st.relayer.balanceQOR.toFixed(2)} QOR · EVM window{" "}
-              <span className={`${s.badge} ${w?.live && Number(w.remainingTxs) >= 40 ? s.ok : s.warn}`}>{w?.live ? `${w.remainingTxs} txs · ${w.remainingBlocks} blocks left` : "closed"}</span>
-            </>
-          ) : "relayer offline"}
-          {" "}· Diana EVM chain id 9800 · ML-DSA-87 checked by the <code>pqcVerify</code> precompile (0x0A01) · Live agent JSON:{" "}
-          <a href="/agents/1/status" target="_blank" rel="noreferrer">/agents/1/status</a>, <a href="/agents/2/status" target="_blank" rel="noreferrer">/agents/2/status</a>
-        </div>
-
-        <WalletPanel wallet={st?.contracts?.MachineWallet} agentMachineId={agents.find((x) => x.machine === "agent-1")?.machineId} providerNative={agents.find((x) => x.machine === "agent-2")?.kem?.account} />
-
-        <section className={s.card} style={{ marginTop: 16 }}>
-          <h2>Machines (raw)</h2>
-          <table className={s.table}>
-            <thead><tr><th>Machine</th><th>Running / attested</th><th>Attestation</th><th>Status</th><th>Spent today</th><th>Balance</th><th></th></tr></thead>
-            <tbody>
-              {registered.map((m: any) => {
-                const a = agents.find((x) => x.machineId?.toLowerCase() === m.machineId.toLowerCase());
-                return (
-                  <tr key={m.machineId}>
-                    <td>{m.label} <span className={s.chip}>{m.kind === "agent" ? "VPS edge node" : "phone"}</span> <span className={`${s.chip} ${m.role === "provider" ? s.chipOn : ""}`}>{m.role === "provider" ? `${m.category ?? "COMPUTE"} provider` : "consumer"}</span>{m.kemKeyBound && <span className={s.chip} title="ML-KEM-1024 key bound (sealed fixes)">KEM</span>}<div className={`${s.hash} mono`}><a href={`/m/${m.machineId}`}>{short(m.machineId)}</a></div></td>
-                    <td>{a ? <>v{a.running.version} <span className={`${s.badge} ${a.running.approvedOnChain ? s.ok : s.bad}`}>{a.running.approvedOnChain ? "approved" : "UNAPPROVED"}</span><div className={`${s.hash} mono`}>{short(a.running.manifestHash)}</div></> : m.attestedFirmware ?? "—"}</td>
-                    <td><span className={`${s.badge} ${m.attestationFresh ? s.ok : s.warn}`}>{m.attestationFresh ? "fresh" : "stale"}</span><div className={s.hash}>{age(m.lastAttestationAgeSec)}</div></td>
-                    <td>{m.revoked ? <span className={`${s.badge} ${s.bad}`}>revoked</span> : m.stoppedByRecall ? <span className={`${s.badge} ${s.bad}`}>stopped by recall</span> : <span className={`${s.badge} ${s.ok}`}>active</span>}</td>
-                    <td>{m.spentToday} / {m.dailyCap} fUSD</td>
-                    <td>{m.balance} fUSD</td>
-                    <td>{!m.revoked && <button className={s.small} disabled={busy} onClick={() => act("revoke", "/machines/revoke", { machineId: m.machineId }, true)}>revoke (admin)</button>}</td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-          {pending.length > 0 && (
-            <>
-              <h2 style={{ marginTop: 14 }}>Waiting for the maker</h2>
-              {pending.map((m: any) => (
-                <div key={m.machineId} className={s.pending}>
-                  <span><b className="mono">{m.shortCode}</b> · {m.kind} · {short(m.machineId)}</span>
-                  <button className={s.small} disabled={busy} onClick={() => act("approve", "/approve-registration", { machineId: m.machineId }, true)}>maker approves (ML-DSA-87, admin)</button>
+              <p className={`${s.body} ${s.center}`} style={{ margin: 0 }}>No single stolen key can push software to your machines. Older versions can never come back.</p>
+            </div>
+            <div className={s.tile}>
+              <div className={s.tileTitle}><Gate size={22} /><h3 className={s.h3}>Live health checks</h3></div>
+              <div className={s.tileArt}>
+                <div style={{ display: "flex", gap: 10, alignItems: "end" }}>
+                  {[C.olive, C.olive, C.olive, C.teal].map((c, i) => <Square key={i} size={i === 3 ? 48 : 30} color={c} style={{ opacity: i === 3 ? 1 : 0.4 }} />)}
                 </div>
-              ))}
-            </>
-          )}
+              </div>
+              <p className={`${s.body} ${s.center}`} style={{ margin: 0 }}>Every 15 minutes each machine proves the exact software it runs.</p>
+            </div>
+            <div className={s.tile}>
+              <div className={s.tileTitle}><Gate size={22} /><h3 className={s.h3}>Pay only when trusted</h3></div>
+              <div className={s.tileArt}><div style={{ display: "flex", alignItems: "center", gap: 12 }}><Arch size={46} color={C.teal} /><span style={{ fontSize: 28 }}>→</span><Arch size={46} color={C.brick} /></div></div>
+              <p className={`${s.body} ${s.center}`} style={{ margin: 0 }}>Six checks before money moves. Money waits in escrow until the job is done.</p>
+            </div>
+            <div className={s.tile}>
+              <div className={s.tileTitle}><Gate size={22} /><h3 className={s.h3}>Recall in one move</h3></div>
+              <div className={s.tileArt}><div style={{ display: "flex", gap: 10 }}>{[0, 1, 2].map((i) => <Arch key={i} size={40} color={C.orange} />)}</div></div>
+              <p className={`${s.body} ${s.center}`} style={{ margin: 0 }}>Mark a version unsafe and every machine running it stops paying at once.</p>
+            </div>
+            <div className={`${s.tile} ${s.tileDark}`}>
+              <div className={s.tileTitle}><Gate size={22} color={C.cream} /><h3 className={s.h3}>Sealed fixes</h3></div>
+              <div className={s.tileArt}><div style={{ position: "relative" }}><Square size={64} color={C.mustard} style={{ borderRadius: 14 }} /><Circle size={22} color={C.ink} style={{ position: "absolute", left: 21, top: 21 }} /></div></div>
+              <p className={`${s.body} ${s.center}`} style={{ margin: 0 }}>The fix is encrypted so only trusted machines can open it. They install it and resume by themselves.</p>
+            </div>
+            <div className={`${s.tile} ${s.tileWide}`} style={{ minHeight: 260, justifyContent: "center" }}>
+              <h3 className={s.h3}>Quantum-safe by design</h3>
+              <p className={s.body} style={{ maxWidth: 640 }}>
+                Robots, cars and chargers run for 10 to 20 years. The keys protecting them today could be broken by quantum computers in that time.
+                Every approval, health check and payment in BRONT carries an ML-DSA-87 signature that the blockchain checks itself, so a stolen or
+                broken classical key cannot fake any of it.
+              </p>
+            </div>
+          </div>
         </section>
 
-        <div className={s.grid} style={{ marginTop: 16 }}>
-          <section className={s.card}>
-            <h2>Releases (2-of-3 ML-DSA-87)</h2>
-            <table className={s.table}>
-              <thead><tr><th>#</th><th>Class</th><th>Version</th><th>Approvals</th><th>Status</th></tr></thead>
-              <tbody>
-                {(st?.releases ?? []).slice(0, 8).map((r: any) => (
-                  <tr key={r.id}>
-                    <td>{r.id}</td>
-                    <td className={s.hash}>{r.deviceClass}</td>
-                    <td>{r.version}<div className={`${s.hash} mono`}>{short(r.manifestHash)}</div></td>
-                    <td>{["maker", "auditor", "operator"].map((role) => <span key={role} className={`${s.chip} ${r.approvals.includes(role) ? s.chipOn : ""}`}>{role}</span>)}</td>
-                    <td><span className={`${s.badge} ${r.status === "approved" ? s.ok : r.status === "revoked" || r.status.startsWith("recalled") ? s.bad : s.dim}`}>{r.status}</span></td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </section>
-
-          <section className={s.card}>
-            <h2>Stolen classical key: control vs BRONT</h2>
-            <table className={s.table}>
-              <tbody>
-                <tr><td><b>ClassicalMachineWallet</b><div className={s.hash}>DELIBERATELY WEAK control · trusts msg.sender</div></td><td>{st?.classicalWalletFusd ?? "…"} fUSD left</td></tr>
-                <tr><td><b>BRONT MachineWallet</b><div className={s.hash}>ML-DSA-87 + category policy + trust checks + escrow + dispute window + velocity freeze</div></td><td>{registered.reduce((acc: number, m: any) => acc + (m.balance ?? 0), 0).toFixed(2)} fUSD held for machines</td></tr>
-              </tbody>
-            </table>
-            <p className={s.note}>The same classical key (the relayer&apos;s EVM key, imagine it stolen) owns the weak wallet. &quot;A stolen key&quot; above drains the weak wallet and is refused by BRONT.</p>
-            {recalls.length > 0 && <p className={s.note}>Recalls: {recalls.slice(0, 3).map((r: any) => `${r.deviceClass} ${r.version} (#${r.id}, severity ${r.recall.severity}, by ${r.recall.votes.join(" + ")})`).join(" · ")}</p>}
-          </section>
-        </div>
-
-        {run && (
-          <section className={s.card} style={{ marginTop: 16 }}>
-            <h2>Last run (raw EVM receipts): {run.name}</h2>
-            <table className={s.table}>
-              <thead><tr><th>Step</th><th>Result</th><th>Expected</th><th>Tx</th></tr></thead>
-              <tbody>
-                {run.steps.map((x, i) => (
-                  <tr key={i}>
-                    <td>{x.title}</td>
-                    <td>{x.note ?? (x.status === "success" ? "success" : `reverted: ${x.error}${x.errorArgs?.length ? `(${x.errorArgs.join(", ")})` : ""}`)}</td>
-                    <td>{x.expected ? `${x.ok ? "✓" : "✗"} ${x.expected.status}${x.expected.error ? ` ${x.expected.error}` : ""}` : ""}</td>
-                    <td>{x.explorerUrl ? <a href={x.explorerUrl} target="_blank" rel="noreferrer" className="mono">{short(x.cosmosHash, 8)}</a> : "—"}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </section>
-        )}
-
-        <section className={s.card} style={{ marginTop: 16 }}>
-          <h2>Maker / operator (admin)</h2>
-          <p className={s.note}>Approving and revoking machines needs the admin token (on the VPS: /opt/bront/apps/control/control.env). Stored only in this browser.</p>
-          <input className={s.input} type="password" placeholder="admin token" value={token} onChange={(e) => saveToken(e.target.value)} />
+        <section className={`${s.section} ${s.container}`}>
+          <h2 className={`${s.h2} ${s.center}`}>Where BRONT fits</h2>
+          <div className={s.uses}>
+            <div className={`${s.use} ${s.slab}`} style={{ background: C.blue }}>
+              <h3 className={s.h3}>Robots<br />&amp; delivery</h3>
+              <p>A delivery robot buys a map update or a door unlock, but only while it runs software its maker approved.</p>
+            </div>
+            <div className={`${s.use} ${s.quarter}`} style={{ background: C.orange, minHeight: 470 }}>
+              <h3 className={s.h3}>Charging<br />&amp; energy</h3>
+              <p>A charger sells power to vehicles and gets paid from escrow when it proves the charge was delivered.</p>
+            </div>
+            <div className={`${s.use} ${s.arch}`} style={{ background: C.brick, minHeight: 520 }}>
+              <h3 className={s.h3}>Edge<br />&amp; compute</h3>
+              <p>Servers pay other servers for jobs. Our two live machines do this every 15 minutes on testnet.</p>
+            </div>
+            <div className={`${s.use} ${s.slab}`} style={{ background: C.teal, minHeight: 470 }}>
+              <h3 className={s.h3}>Insurance<br />&amp; compliance</h3>
+              <p>Insurers get sealed incident reports; makers get timestamped evidence of when fixes reached each machine.</p>
+            </div>
+          </div>
         </section>
-      </details>
-    </main>
+
+        <section className={s.container}>
+          <h2 className={`${s.h2} ${s.center}`}>Building a world where<br />every machine can be trusted</h2>
+          <div className={s.world}>
+            <div className={s.pillCard}>
+              <Pair a={<Half size={40} color={C.mustard} />} b={<Circle size={20} color={C.orange} />} />
+              <h3 className={s.h3}>Live on QoreChain<br />Diana testnet</h3>
+              <a href="/proof" className={s.eyebrow} style={{ textDecoration: "none" }}>See every transaction →</a>
+            </div>
+            <div className={s.statsCard}>
+              <div className={s.stat}><b>{live.length || "–"}</b><span>machines online now</span></div>
+              <div className={s.stat}><b>{total ?? "–"}</b><span>transactions you can open</span></div>
+              <div className={s.stat}><b>2 of 3</b><span>signatures to approve software</span></div>
+              <div className={s.stat}><b>0</b><span>real dollars at risk: test tokens only</span></div>
+            </div>
+          </div>
+        </section>
+
+        <section className={s.section}>
+          <h2 className={`${s.h2} ${s.center} ${s.container}`}>Real machines,<br />real transactions</h2>
+          <div className={s.strip}>
+            {rows.length === 0 && <div className={s.txCard} style={{ background: C.sand }}><span className={s.txTitle}>Loading the latest transactions…</span></div>}
+            {rows.map((r, i) => (
+              <a key={r.evmHash + i} href={r.explorerUrl} target="_blank" rel="noreferrer" className={s.txCard} style={{ background: r.result === "reverted" ? C.ink : TX_COLORS[i % TX_COLORS.length], color: C.cream }}>
+                <span className={s.txTag}>{r.result === "reverted" ? "Refused on-chain" : "Confirmed on-chain"}</span>
+                <span className={s.txTitle}>{plainKind(r)}</span>
+                <span className={s.txMeta}>{new Date(r.at * 1000).toLocaleString()} · {r.evmHash.slice(0, 10)}… ↗</span>
+              </a>
+            ))}
+          </div>
+        </section>
+
+        <section className={`${s.container} ${s.center}`}>
+          <h2 className={s.h2}>Try it yourself</h2>
+          <div className={s.ctaRow}>
+            <span className={s.ctaNote}>Attack the machines, watch BRONT refuse</span>
+            <a href="/dashboard" className={s.cta}>Open dashboard</a>
+          </div>
+          <div style={{ marginTop: 96 }}><ShapeRow /></div>
+        </section>
+      </main>
+      <Footer />
+    </div>
   );
 }

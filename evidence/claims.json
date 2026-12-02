@@ -743,6 +743,102 @@
   },
   {
     "era": "v3",
+    "feature": "release",
+    "what": "dashboard-v6 demo, step dashboard attacker-push (MachineWallet v6) — attacker proposes v2.6.0 (proposals are open; approval is what counts)",
+    "evmHash": "0x611dbce6f35eb0f2ef7fec6101493358e41b56e0141deea994b41f05e79d9f28",
+    "expect": "success",
+    "source": "evidence/dashboard-v6-demo.jsonl",
+    "explorerUrl": "https://explore.qore.network/tx/A8556CBF1A64363FD9D101F989991B0BFECA9ED26578AE3A2D91A610C6E92B1E"
+  },
+  {
+    "era": "v3",
+    "feature": "release",
+    "what": "dashboard-v6 demo, step dashboard attacker-push (MachineWallet v6) — attacker activates v2.6.0 with a classical key only",
+    "evmHash": "0xebda9a727858e4e665628203fdaa709b2d857fe3eacda0fe31ae290dd5668119",
+    "expect": "reverted",
+    "error": "NoQuorum",
+    "source": "evidence/dashboard-v6-demo.jsonl",
+    "explorerUrl": "https://explore.qore.network/tx/F7D82B6E72469EECF42A23F94645DFC986153730B1673F7583902FB405F69F59"
+  },
+  {
+    "era": "v3",
+    "feature": "other",
+    "what": "dashboard-v6 demo, step dashboard attacker-push (MachineWallet v6) — attacker forges a maker approval (maker public key, attacker signature)",
+    "evmHash": "0x722e23efbfe11a5529b9bea13bdae681368b90790680f18189127d5361da4983",
+    "expect": "reverted",
+    "error": "InvalidPQSignature",
+    "source": "evidence/dashboard-v6-demo.jsonl",
+    "explorerUrl": "https://explore.qore.network/tx/7E7940A4D3AA9B07AA1000093B119415B8CC8EA06A8E01CB290174E575BEE068"
+  },
+  {
+    "era": "v3",
+    "feature": "release",
+    "what": "dashboard-v6 demo, step dashboard rollback (MachineWallet v6) — push older v2.4.0 (approved is v2.5.0)",
+    "evmHash": "0x2067b5c5c3e3603e7d982782db382ccdf1641a8b80f893f529cc992f971d6e57",
+    "expect": "reverted",
+    "error": "VersionRollback",
+    "source": "evidence/dashboard-v6-demo.jsonl",
+    "explorerUrl": "https://explore.qore.network/tx/9304B95393E8EDBD7B185C45AFA313BA95F9A932C964B0CDBC0915AF472DCCF7"
+  },
+  {
+    "era": "v3",
+    "feature": "attestation",
+    "what": "dashboard-v6 demo, step dashboard replay (MachineWallet v6) — replay the attestation from tx 0x206106e6c6… (copied from public calldata)",
+    "evmHash": "0x770275ddc66cbbc7e5bf84965a9d9f52ed1ee1e3d1dc69450fb861077333025c",
+    "expect": "reverted",
+    "error": "ChallengeUsed",
+    "source": "evidence/dashboard-v6-demo.jsonl",
+    "explorerUrl": "https://explore.qore.network/tx/940C8F7B663FB16F87B8F57F0E36841FCB4C6A3885EEA5F358577B9F2A932EF0"
+  },
+  {
+    "era": "v3",
+    "feature": "payment",
+    "what": "dashboard-v6 demo, step dashboard agent-pay-now (MachineWallet v6) — agent pays the service provider now",
+    "evmHash": "0xaa4c3c4a213e8cdb98bd8768e338aa81102faf1073f920016b47d9340f0c7db7",
+    "expect": "success",
+    "source": "evidence/dashboard-v6-demo.jsonl",
+    "explorerUrl": "https://explore.qore.network/tx/9B4E12F214EEADC876A3A80568CC654C0D13DB89750D12835881CD1EC13BC803"
+  },
+  {
+    "era": "v3",
+    "feature": "payment",
+    "what": "dashboard-v6 demo, step dashboard agent-overspend (MachineWallet v6) — agent tries to spend over its per-payment maximum",
+    "evmHash": "0x29ecd58ed75782f1fa4325941243ad8ca28568fb63cb57229bfb66b97bc61ad4",
+    "expect": "reverted",
+    "error": "OverPerTxMax",
+    "source": "evidence/dashboard-v6-demo.jsonl",
+    "explorerUrl": "https://explore.qore.network/tx/CCB10EC28C8E168BE669F3DCDB87CB1F820A6AFE1114CAC97D34CC15E24D6E2F"
+  },
+  {
+    "era": "v3",
+    "feature": "payment",
+    "what": "dashboard-v6 demo, step dashboard agent-override (MachineWallet v6) — agent pays ABOVE its per-payment maximum with a single-use operator override (ML-DSA-87)",
+    "evmHash": "0x4e5b0dbb6d7cc4ebd3ffac62dce50e50f0f152b19d5f8aac27059f79ed35f4eb",
+    "expect": "success",
+    "source": "evidence/dashboard-v6-demo.jsonl",
+    "explorerUrl": "https://explore.qore.network/tx/B03DB9A3A33EAF408409676B0AF5D46A93CC5E7A5284688EF8697B5D261C34BF"
+  },
+  {
+    "era": "v3",
+    "feature": "classical-control",
+    "what": "dashboard-v6 demo, step dashboard classical (MachineWallet v6) — stolen classical key drains the WEAK control wallet (0.25 fUSD to attacker)",
+    "evmHash": "0x5e49bb6c944cd3edf043c217d318a5619f93fca0fa63e2561b2cc186f0a9487b",
+    "expect": "success",
+    "source": "evidence/dashboard-v6-demo.jsonl",
+    "explorerUrl": "https://explore.qore.network/tx/F66A9CCF799C29A8FC1B05CA9371E9B9C3073BC513BB00E1C179DD98179C257D"
+  },
+  {
+    "era": "v3",
+    "feature": "classical-control",
+    "what": "dashboard-v6 demo, step dashboard classical (MachineWallet v6) — same stolen key tries to rewrite the machine's spending policy on BRONT (forged operator signature)",
+    "evmHash": "0xcd93f5ba7d8e9d60b6a4192ba531751d7ccd0926c595ce7785ade8f8d74437f1",
+    "expect": "reverted",
+    "error": "InvalidPQSignature",
+    "source": "evidence/dashboard-v6-demo.jsonl",
+    "explorerUrl": "https://explore.qore.network/tx/87B7EE337F18C0F010CC36B83DFA364FC7D305692C786D566EB5F0FF8E089E35"
+  },
+  {
+    "era": "v3",
     "feature": "payment",
     "what": "policy demo, step agent-overspend — agent tries to spend over its per-payment maximum",
     "evmHash": "0xf73bddd0af9b21c858cc8b5514860c0320e840736c591a0dfb602457480fa636",
@@ -1660,6 +1756,39 @@
     "error": "authenticator not permitted",
     "source": "evidence/spending-rules.json",
     "explorerUrl": "https://explore.qore.network/tx/5EA8E6AECBD4DD976F812CB1F505B6734FBE62EDBA8C02F113D683BFF55996C8"
+  },
+  {
+    "era": "v4",
+    "feature": "spending-rules",
+    "what": "relayer re-links the funding key with the spending rule for MachineWallet v6 (MsgUpdateSpendingRules + MsgRegisterAuthenticator, hybrid ML-DSA-87)",
+    "evmHash": "",
+    "cosmosHash": "2349F0D0A9D346A7D3E83F5F2DA0087A24C1288B08A6D9292DFED10191191789",
+    "lane": "native",
+    "expect": "success",
+    "source": "evidence/spending-rules.json",
+    "explorerUrl": "https://explore.qore.network/tx/2349F0D0A9D346A7D3E83F5F2DA0087A24C1288B08A6D9292DFED10191191789"
+  },
+  {
+    "era": "v4",
+    "feature": "spending-rules",
+    "what": "rule-bound key approves 0.5 fUSD for MachineWallet v6 (MsgExecuteEVM)",
+    "evmHash": "",
+    "cosmosHash": "6A4BF360BA944DCFF654CA4ADF8AE53840E12701DF0589134093FF69489A34DF",
+    "lane": "native",
+    "expect": "success",
+    "source": "evidence/spending-rules.json",
+    "explorerUrl": "https://explore.qore.network/tx/6A4BF360BA944DCFF654CA4ADF8AE53840E12701DF0589134093FF69489A34DF"
+  },
+  {
+    "era": "v4",
+    "feature": "spending-rules",
+    "what": "rule-bound key deposits 0.5 fUSD for agent-1 into MachineWallet v6 (MsgExecuteEVM)",
+    "evmHash": "",
+    "cosmosHash": "8B4D3D699580EDDCCF973D83FA783EFBF9D3BB40DF0AC253F5377476B167DC69",
+    "lane": "native",
+    "expect": "success",
+    "source": "evidence/spending-rules.json",
+    "explorerUrl": "https://explore.qore.network/tx/8B4D3D699580EDDCCF973D83FA783EFBF9D3BB40DF0AC253F5377476B167DC69"
   },
   {
     "era": "v4",

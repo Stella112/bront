@@ -297,7 +297,8 @@ v5 plus one change: `withdraw` needs the machine's AND the operator's ML-DSA-87 
 |---|---|---|
 | MachineWallet v6 | `0x242F1Ee6Dd0DA625405B13328c53b4B704b9df84` | deploy tx `0xc5b2ef3744c7770c39e787ea999b07e2291243a0a14ac9b0c9bf60b6c995c7e1`, 5,244,202 gas, [DeployV6.s.sol](contracts/script/DeployV6.s.sol) |
 | Scoped window reopened with v6 as a target | native `7B6E41B7C81BB76CF94E39C6F2A80A87D86E08052485DCF7A7B8E1CAABC2737E` | 400 txs |
-| VPS machines on v6 | agent-1 first payment `0x73e49889691742e5843dfcc9f5eaf7442c9684109362255fdfb45ea7b5b5cd9b` | reprovisioned through the control service; the native spending rule still names the v4 wallet, so funding fell back to a direct deposit (LIMITS.md) |
+| VPS machines on v6 | agent-1 first payment `0x73e49889691742e5843dfcc9f5eaf7442c9684109362255fdfb45ea7b5b5cd9b` | reprovisioned through the control service (direct deposit, since the rule still named the v4 wallet) |
+| Spending rule re-linked to v6 | link `2349F0D0A9D346A7D3E83F5F2DA0087A24C1288B08A6D9292DFED10191191789`; approve `6A4BF360BA944DCFF654CA4ADF8AE53840E12701DF0589134093FF69489A34DF`; deposit 0.5 fUSD for agent-1 `8B4D3D699580EDDCCF973D83FA783EFBF9D3BB40DF0AC253F5377476B167DC69` | native (Cosmos) txs; funding through the rule-bound key works on v6 |
 
 **Stolen-key withdrawal, before and after** (`node scripts/dist/v6-demo.js`, throwaway demo machine whose ML-DSA-87 key plays the stolen key; [evidence/v6-demo.json](evidence/v6-demo.json)):
 
