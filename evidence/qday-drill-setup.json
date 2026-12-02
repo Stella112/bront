@@ -1,0 +1,34 @@
+{
+  "drillAccount": {
+    "evm": "0xCA65737F892c7616401FFA144Fb0dc18B5637402",
+    "cosmos": "qor1efjhxluf93mpvsqllg2ylvxurz6kxaqzfuxnx6"
+  },
+  "steps": [],
+  "drillMachine": "0x6ab9c1ceb8b2107f8318cf79429eb9c8a395c27c611be0b0dc2f32c747c11267",
+  "balances": {
+    "drillAccountUqor": "2826664",
+    "drillAccountFusd": "0",
+    "drillMachineFusd": "50000"
+  },
+  "window": {
+    "found": true,
+    "live": true,
+    "openedHeight": "11146551",
+    "expiryHeight": "11163831",
+    "maxTxs": "60",
+    "usedTxs": "2",
+    "maxValue": "3000000",
+    "usedValue": "139312",
+    "remainingBlocks": "17234",
+    "remainingTxs": "58",
+    "remainingValue": "2860688",
+    "nativeOnly": false,
+    "allowedTargets": [
+      "0xf8b2555b1b60dda376e8c48d09cbb7e57666bd04",
+      "0x0eb82a1b72961d9319b46611e36abe796eeaf81a",
+      "0xb4ee37ad032e409813ee754c1d2434f4fcfd79a9",
+      "0x242f1ee6dd0da625405b13328c53b4b704b9df84",
+      "0x97143b771d34ddb9130b807b135ae675a5a963ca"
+    ]
+  }
+}

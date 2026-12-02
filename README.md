@@ -13,7 +13,7 @@
 2. **See the proof:** **[/proof](https://bront-orpin.vercel.app/proof)** lists every approval, attestation, payment, receipt, reclaim, recall, sealed fix and **on-chain refusal** (decoded revert reason), newest first, each with an explorer link. Filter by machine, feature and result.
 3. **Meet the maker:** **[/maker](https://bront-orpin.vercel.app/maker)** is Bront Devices (*a demo manufacturer run by the BRONT team, not a third-party company*): its ML-DSA-87 role keys and their registration txs, every release with its approvals, recalls, sealed fixes and security advisories.
 4. **Make your phone a machine:** open **[/machine](https://bront-orpin.vercel.app/machine)**. It generates an ML-DSA-87 key in the browser and shows a QR code; once the maker approves it, tap *Attest*, *Buy a compute job*, *Bind KEM key* or *Try to open the latest sealed fix*.
-5. **Check everything yourself:** `pnpm install && pnpm build && pnpm judge` re-checks every claimed transaction ([EVIDENCE.md](EVIDENCE.md), generated into `evidence/claims.json`) against the live chain and re-derives every refusal reason by replaying it (last run, 2 Dec, on MachineWallet v6: **263/263 PASS**, every claimed transaction across the EVM lane, native spending rules and the bront-1 rollup).
+5. **Check everything yourself:** `pnpm install && pnpm build && pnpm judge` re-checks every claimed transaction ([EVIDENCE.md](EVIDENCE.md), generated into `evidence/claims.json`) against the live chain and re-derives every refusal reason by replaying it (last run, 2 Dec, on MachineWallet v6: **270/270 PASS**, every claimed transaction across the EVM lane, native spending rules and the bront-1 rollup).
 6. **More pages:** every machine has a public passport at `/m/<machineId>` (QR code, credential, release, attestation, recall/revocation, KEM and passkey status, spend per category, last 20 txs); [/rollup](https://bront-orpin.vercel.app/rollup) shows the bront-1 rollup batches and watchtower verdicts; [/insurer](https://bront-orpin.vercel.app/insurer) is the demo insurer's view of sealed incident reports.
 
 ![BRONT dashboard, live](docs/screenshots/dashboard-v2-live.jpg)
@@ -154,6 +154,9 @@ v1/v2 (earlier contracts, still on-chain):
 - **Control service + dashboard:** registration queue, 2-of-3 release approval, revocation, refusal demos, and the classical-vs-BRONT panel.
 - **`pnpm judge`** re-checks every claim against the chain. CI runs `forge test` and the TypeScript builds and tests on every push.
 - **Relayer/deployer testnet address:** `qor17pyy5awzzkdvdyug83kj3pnva2wdtmzs75m0pv` (`0xF0484a75c2159AC693883C6d28866CEA9CD5EC50`), with its ML-DSA-87 key registered and possession proven.
+
+### Q-Day drill (run by us, 2 Dec 2026)
+An attacker holding only the classical ECDSA key of BRONT's drill account (`0xCA65737F892c7616401FFA144Fb0dc18B5637402` / `qor1efjhxluf93mpvsqllg2ylvxurz6kxaqzfuxnx6`) tried 8 routes: withdraw the machine balance (reverted `WrongKeyHash`, `InvalidPQSignature`), take fUSD from the account (none there), send QOR over EVM (outside the window's targets), and on the native lane send QOR, open an unscoped window or swap in its own ML-DSA key (all refused by QoreChain: the account's registered PQC key makes the hybrid signature mandatory). The attacker ended with 0 QOR and 0 fUSD; the machine kept its 0.05 fUSD. It could only burn some of the account's gas on reverted calls. Details: [EVIDENCE.md](EVIDENCE.md#q-day-drill-an-attacker-with-the-drill-accounts-stolen-ecdsa-key-2-dec-2026).
 
 ## Future integration (not built — labelled honestly)
 

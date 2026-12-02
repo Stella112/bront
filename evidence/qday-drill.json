@@ -1,0 +1,93 @@
+{
+  "what": "Q-Day drill run by BRONT on Diana: the attacker holds only the drill account's classical ECDSA (secp256k1) private key.",
+  "drillAccount": {
+    "evm": "0xCA65737F892c7616401FFA144Fb0dc18B5637402",
+    "cosmos": "qor1efjhxluf93mpvsqllg2ylvxurz6kxaqzfuxnx6"
+  },
+  "drillMachine": "0x6ab9c1ceb8b2107f8318cf79429eb9c8a395c27c611be0b0dc2f32c747c11267",
+  "attacker": {
+    "evm": "0x0f33266DF2315FBF63cbb6a94766646A04519B77",
+    "cosmos": "qor1puejvm0jx90m7c7tk655wenydgz9rxmh024m3h"
+  },
+  "ranAt": "2026-12-02T12:32:01.692Z",
+  "before": {
+    "drillAccountUqor": "2826664",
+    "drillAccountFusd": "0",
+    "drillMachineFusd": "50000"
+  },
+  "after": {
+    "drillAccountUqor": "2573539",
+    "drillAccountFusd": "0",
+    "drillMachineFusd": "50000",
+    "attackerUqor": "0",
+    "attackerFusd": "0"
+  },
+  "results": [
+    {
+      "id": "A1",
+      "lane": "evm",
+      "what": "withdraws the drill machine's balance, signing as machine and operator with its own ML-DSA-87 key",
+      "outcome": "reverted on-chain",
+      "reason": "WrongKeyHash",
+      "evmHash": "0x05ca4bc1834bd44fb083b29f47fd2d19b85116671a5e34651f5d6f027f469bcd",
+      "explorerUrl": "https://explore.qore.network/tx/2281CAEA5A56E4B8397A308EFB23EF3EFC4E88D9526B2D9CD52E2E8BD535320A"
+    },
+    {
+      "id": "A2",
+      "lane": "evm",
+      "what": "withdraws using the machine's and operator's real public keys with forged signatures",
+      "outcome": "reverted on-chain",
+      "reason": "InvalidPQSignature",
+      "evmHash": "0xa1527a169991b5aa9eadf41d7839874f88eda9529e71f8de8d111808bfc74e94",
+      "explorerUrl": "https://explore.qore.network/tx/7E069A7D29F295B20AAC5E696E170813280B4EE801B576F8A0F085C64D1ADF0F"
+    },
+    {
+      "id": "A3",
+      "lane": "evm",
+      "what": "transfers fUSD held directly by the drill account",
+      "outcome": "reverted on-chain",
+      "reason": "ERC20InsufficientBalance",
+      "evmHash": "0x56fd7a1a127dc835d9795a7badfa3f431dc6a67567955f226de14aa95f5f1e74",
+      "explorerUrl": "https://explore.qore.network/tx/1569F616CBEC7C941DF1105FAC86770D80B051C211FC18D5C48CABDD855B1071"
+    },
+    {
+      "id": "A4",
+      "lane": "evm",
+      "what": "sends 0.01 QOR to its own address over EVM (not a window target)",
+      "outcome": "refused before execution (no tx)",
+      "reason": "failed to broadcast transaction: the EVM authorisation window for qor1efjhxluf93mpvsqllg2ylvxurz6kxaqzfuxnx6 does not admit this transaction: the window does not list 0x0f33266DF2315FBF63cbb6a94766646"
+    },
+    {
+      "id": "A5",
+      "lane": "native",
+      "signMode": "classical",
+      "what": "bank-sends 0.01 QOR to itself, signed with the ECDSA key only",
+      "outcome": "refused at submission (no tx)",
+      "reason": "Broadcasting transaction failed with code 20 (codespace: pqc). Log: account qor1efjhxluf93mpvsqllg2ylvxurz6kxaqzfuxnx6 has a registered PQC key and must include the hybrid signature extension (hybrid mode: required): hybrid PQC signature re"
+    },
+    {
+      "id": "A6",
+      "lane": "native",
+      "signMode": "classical",
+      "what": "opens an UNSCOPED EVM window (any target), signed with the ECDSA key only",
+      "outcome": "refused at submission (no tx)",
+      "reason": "Broadcasting transaction failed with code 20 (codespace: pqc). Log: account qor1efjhxluf93mpvsqllg2ylvxurz6kxaqzfuxnx6 has a registered PQC key and must include the hybrid signature extension (hybrid mode: required): hybrid PQC signature re"
+    },
+    {
+      "id": "A7",
+      "lane": "native",
+      "signMode": "hybrid",
+      "what": "bank-sends 0.01 QOR, signed hybrid with the attacker's own ML-DSA-87 key",
+      "outcome": "refused at submission (no tx)",
+      "reason": "Broadcasting transaction failed with code 21 (codespace: pqc). Log: PQC signature verification failed for qor1efjhxluf93mpvsqllg2ylvxurz6kxaqzfuxnx6: hybrid PQC signature verification failed"
+    },
+    {
+      "id": "A8",
+      "lane": "native",
+      "signMode": "classical",
+      "what": "replaces the account's ML-DSA-87 key with its own, signed with the ECDSA key only",
+      "outcome": "refused at submission (no tx)",
+      "reason": "Broadcasting transaction failed with code 234 (codespace: pqc). Log: account qor1efjhxluf93mpvsqllg2ylvxurz6kxaqzfuxnx6 has a registered PQC key; register and migrate need its hybrid signature: PQC key maintenance from a keyed account needs"
+    }
+  ]
+}

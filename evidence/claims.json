@@ -743,6 +743,65 @@
   },
   {
     "era": "v3",
+    "feature": "qday-drill",
+    "what": "qday drill setup: register the drill machine (demo class, maker credential)",
+    "evmHash": "0xc4bea2eb5b67940d39be24f0f9c28acce0c6c841fab761158f7d5551fd5397c6",
+    "expect": "success",
+    "source": "deployments/diana.json"
+  },
+  {
+    "era": "v3",
+    "feature": "qday-drill",
+    "what": "qday drill setup: relayer sends 0.05 fUSD to the drill account",
+    "evmHash": "0xa1671b595f751115b5eb83c8d66e502580ca59d8c6584ab2d2710f7793c0343f",
+    "expect": "success",
+    "source": "deployments/diana.json"
+  },
+  {
+    "era": "v3",
+    "feature": "qday-drill",
+    "what": "qday drill setup: drill account approves 0.05 fUSD for MachineWallet",
+    "evmHash": "0x3f9b563255b2cfc4c4525639e1141491dafb8c98aefde8424bb29b688faf3174",
+    "expect": "success",
+    "source": "deployments/diana.json"
+  },
+  {
+    "era": "v3",
+    "feature": "qday-drill",
+    "what": "qday drill setup: drill account deposits 0.05 fUSD for the drill machine",
+    "evmHash": "0x5d5e571461e0bb28130ea471fa4f2cf16fc7ed0550879f402dffb73327085f87",
+    "expect": "success",
+    "source": "deployments/diana.json"
+  },
+  {
+    "era": "v3",
+    "feature": "qday-drill",
+    "what": "qday drill: attacker with the stolen ECDSA key withdraws the drill machine's balance, signing as machine and operator with its own ML-DSA-87 key -> reverts WrongKeyHash",
+    "evmHash": "0x05ca4bc1834bd44fb083b29f47fd2d19b85116671a5e34651f5d6f027f469bcd",
+    "expect": "reverted",
+    "error": "WrongKeyHash",
+    "source": "deployments/diana.json"
+  },
+  {
+    "era": "v3",
+    "feature": "qday-drill",
+    "what": "qday drill: attacker with the stolen ECDSA key withdraws using the machine's and operator's real public keys with forged signatures -> reverts InvalidPQSignature",
+    "evmHash": "0xa1527a169991b5aa9eadf41d7839874f88eda9529e71f8de8d111808bfc74e94",
+    "expect": "reverted",
+    "error": "InvalidPQSignature",
+    "source": "deployments/diana.json"
+  },
+  {
+    "era": "v3",
+    "feature": "qday-drill",
+    "what": "qday drill: attacker with the stolen ECDSA key transfers fUSD held directly by the drill account -> reverts ERC20InsufficientBalance",
+    "evmHash": "0x56fd7a1a127dc835d9795a7badfa3f431dc6a67567955f226de14aa95f5f1e74",
+    "expect": "reverted",
+    "error": "ERC",
+    "source": "deployments/diana.json"
+  },
+  {
+    "era": "v3",
     "feature": "release",
     "what": "dashboard-v6 demo, step dashboard attacker-push (MachineWallet v6) — attacker proposes v2.6.0 (proposals are open; approval is what counts)",
     "evmHash": "0x611dbce6f35eb0f2ef7fec6101493358e41b56e0141deea994b41f05e79d9f28",

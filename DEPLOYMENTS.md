@@ -308,3 +308,19 @@ v5 plus one change: `withdraw` needs the machine's AND the operator's ML-DSA-87 
 | v6: stolen machine key + forged operator signature | reverted `InvalidPQSignature` | `0xba1fb977c36198dcc2b1c0fe04dc4d462bfae51e862163ccbe1e33ad3f688d4e` |
 | v6: stolen machine key + the thief's own key as "operator" | reverted `WrongKeyHash` | `0x368dd0319b522865f4622a4d9e35641593d4591abc5a65b0756a06a0418631f1` |
 | v6: machine + operator both sign | success | `0x107f2397d2f52eec06bdb77a3bf38dac3c2c13cabcdfdbf8c06bb6698251a566` |
+
+## Q-Day drill (2 Dec 2026)
+Drill account EVM `0xCA65737F892c7616401FFA144Fb0dc18B5637402`, native `qor1efjhxluf93mpvsqllg2ylvxurz6kxaqzfuxnx6` (mnemonic in keys/qday-drill.mnemonic, git-ignored). Drill machine `0x6ab9c1ceb8b2107f8318cf79429eb9c8a395c27c611be0b0dc2f32c747c11267` (class bront-journal-demo).
+
+| Step | Tx |
+|---|---|
+| fund 3 test QOR (native) | `C4ADD4447C5F770F63FEEA0A90BE3DCA88CE3AE9DBC70BE73944541D1D128C03` |
+| register ML-DSA-87 key (native) | `0E15361247B174C14A526CA3BC2D55514FEAC545EC566B0AD784CB7B880DB1EC` |
+| open scoped EVM window, hybrid (native) | `9C3B167A6E9742557B0D34700D9DA99EE0391E7408F8D423D327E444E5C4A4FB` |
+| register drill machine | `0xc4bea2eb5b67940d39be24f0f9c28acce0c6c841fab761158f7d5551fd5397c6` |
+| 0.05 fUSD to drill account; approve; deposit | `0xa1671b595f751115b5eb83c8d66e502580ca59d8c6584ab2d2710f7793c0343f`, `0x3f9b563255b2cfc4c4525639e1141491dafb8c98aefde8424bb29b688faf3174`, `0x5d5e571461e0bb28130ea471fa4f2cf16fc7ed0550879f402dffb73327085f87` |
+| A1 attacker withdraw, own ML-DSA key -> `WrongKeyHash` | `0x05ca4bc1834bd44fb083b29f47fd2d19b85116671a5e34651f5d6f027f469bcd` |
+| A2 attacker withdraw, forged signatures -> `InvalidPQSignature` | `0xa1527a169991b5aa9eadf41d7839874f88eda9529e71f8de8d111808bfc74e94` |
+| A3 attacker fUSD transfer -> `ERC20InsufficientBalance` | `0x56fd7a1a127dc835d9795a7badfa3f431dc6a67567955f226de14aa95f5f1e74` |
+
+A4–A8 were refused at submission (no tx); the chain's messages are in evidence/qday-drill.json.
