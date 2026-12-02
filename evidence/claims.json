@@ -525,6 +525,46 @@
   },
   {
     "era": "v3",
+    "feature": "release",
+    "what": "Bront Devices: propose Bront Node 2.5.0",
+    "evmHash": "0x67166baee3f294818226099546a0e87c1a04c19e7c0deec50e2d22c943e89875",
+    "expect": "success",
+    "source": "deployments/diana.json"
+  },
+  {
+    "era": "v3",
+    "feature": "release",
+    "what": "Bront Devices: maker approves Bront Node 2.5.0 (ML-DSA-87)",
+    "evmHash": "0x446517a42889aaeb1b3fae7ec898471c7a4d866b22f5133a43f4c54d0928cfd9",
+    "expect": "success",
+    "source": "deployments/diana.json"
+  },
+  {
+    "era": "v3",
+    "feature": "release",
+    "what": "Bront Devices: auditor approves Bront Node 2.5.0 (ML-DSA-87)",
+    "evmHash": "0x231cbd2ad2a8008c923092b3dd709b52711ec01749c54c6e867f1d272ed7c651",
+    "expect": "success",
+    "source": "deployments/diana.json"
+  },
+  {
+    "era": "v3",
+    "feature": "release",
+    "what": "Bront Devices: activate Bront Node 2.5.0 (2-of-3)",
+    "evmHash": "0xc0a43f3c5b3f6b698f2faf3a3bf376e0f1a725ba1730f282039bb68fe867e6bd",
+    "expect": "success",
+    "source": "deployments/diana.json"
+  },
+  {
+    "era": "v3",
+    "feature": "deploy",
+    "what": "deploy MachineWallet (v5: dispute window 120 blocks + velocity freeze 30/h)",
+    "evmHash": "0x71f0dae5a51ee8d47f763ebb78255cd3bd703c54c1cee35e7a0553dd741d9260",
+    "expect": "success",
+    "source": "deployments/diana.json"
+  },
+  {
+    "era": "v3",
     "feature": "payment",
     "what": "policy demo, step agent-overspend — agent tries to spend over its per-payment maximum",
     "evmHash": "0xf73bddd0af9b21c858cc8b5514860c0320e840736c591a0dfb602457480fa636",
@@ -1141,6 +1181,115 @@
     "expect": "success",
     "source": "evidence/sealed-fix-demo.jsonl",
     "explorerUrl": "https://explore.qore.network/tx/8BBECE0668161A196538E3422F91EDBFF1AAFDB12793C6FAD4088C3C54C60493"
+  },
+  {
+    "era": "v3",
+    "feature": "payment",
+    "what": "v5 demo, step a-pay-job — payService",
+    "evmHash": "0x8dc0345b14f0c4b152cf456231dafd610f2950978a67dc8c46345c301ed29dbb",
+    "expect": "success",
+    "source": "evidence/v5-demo.jsonl",
+    "explorerUrl": "https://explore.qore.network/tx/1932F9FEB820B53329CD6FA34AFA3C2E3A7533935C891A3E406F38EFEB9DBEDC"
+  },
+  {
+    "era": "v3",
+    "feature": "payment",
+    "what": "v5 demo, step a-pay-job",
+    "evmHash": "0xb9d60c80760c8bd5c9841f565d5a2822057fffba4e232651454451fd82922c89",
+    "expect": "success",
+    "source": "evidence/v5-demo.jsonl",
+    "explorerUrl": "https://explore.qore.network/tx/FFC3F6AA443F785C1FED518460412AE43D54D58878FCF9EB4A1B480948ADDD14"
+  },
+  {
+    "era": "v3",
+    "feature": "payment",
+    "what": "v5 demo, step a-resolve-refund — operator decides the disputed payment: refunds the payer (ML-DSA-87)",
+    "evmHash": "0xd665611a6f0df69b18c623ac9427f4df32b1dc0d6232a890456e627438a34c42",
+    "expect": "success",
+    "source": "evidence/v5-demo.jsonl",
+    "explorerUrl": "https://explore.qore.network/tx/085CBEF9E9690091B479ED39DD47D079835C0541B947A15D5FFE149B717B2230"
+  },
+  {
+    "era": "v3",
+    "feature": "payment",
+    "what": "v5 demo, step b-pay-job — payService",
+    "evmHash": "0x4ef24995dfb4d90fabc62f5722a723b45310188363f3d307e96e4dc243142286",
+    "expect": "success",
+    "source": "evidence/v5-demo.jsonl",
+    "explorerUrl": "https://explore.qore.network/tx/43611E7965166F91A5203ECE4CE95D4F992BDA3AF488BE82ABC329AC7EDC5113"
+  },
+  {
+    "era": "v3",
+    "feature": "release",
+    "what": "v5 demo, step b-pay-job — provider receipt (confirmDelivery) releases escrow",
+    "evmHash": "0x7e671155b36e0c320d5ad0c99bc1fcd28b7c7955e7f67bb0d905e218491d696e",
+    "expect": "success",
+    "source": "evidence/v5-demo.jsonl",
+    "explorerUrl": "https://explore.qore.network/tx/012F81287B9B788B4F1D389FCE6D91B1B3663A64EBC60633E379E36FAB704F1A"
+  },
+  {
+    "era": "v3",
+    "feature": "other",
+    "what": "v5 demo, step b-finalize",
+    "evmHash": "0x2abde6c689b4e3466a2fe5edd8863890088a3266517cf73cb71fe764d4a339d1",
+    "expect": "success",
+    "source": "evidence/v5-demo.jsonl",
+    "explorerUrl": "https://explore.qore.network/tx/5E97D93CFA9A6B585FAB8C35432DB5B52D2D9253464A6A0ACA2A3C8278D0BFEC"
+  },
+  {
+    "era": "v3",
+    "feature": "payment",
+    "what": "v5 demo, step c-set-velocity-1 — operator sets the machine's payment velocity limit: 1 per hour (ML-DSA-87)",
+    "evmHash": "0xdadc9a30d4d62d5ff9c4c5cdd6e95c2ddef5b614edf8c13d947151f8dccd4b0d",
+    "expect": "success",
+    "source": "evidence/v5-demo.jsonl",
+    "explorerUrl": "https://explore.qore.network/tx/01D4A2FD5689E0182A347B4AAA3EB1A73209B7B9C51B68C38AB0E2A97D904320"
+  },
+  {
+    "era": "v3",
+    "feature": "payment",
+    "what": "v5 demo, step c-pay-1 — payService",
+    "evmHash": "0xd7df334c0f25497a28370f80b88e8447876d7900e829b05b8ba3cd1d62fcaedc",
+    "expect": "success",
+    "source": "evidence/v5-demo.jsonl",
+    "explorerUrl": "https://explore.qore.network/tx/5E0BDCA1BBD5DA6E3DDE7642426749FE84ED7DEC27D3E7F9D057243E516EB7CF"
+  },
+  {
+    "era": "v3",
+    "feature": "payment",
+    "what": "v5 demo, step c-pay-while-frozen — payService",
+    "evmHash": "0x3c8b937d2869f828aeccf33bd2e46dd56ea38437e87d6802a53d46a76fe4bd86",
+    "expect": "reverted",
+    "error": "MachineFrozen",
+    "source": "evidence/v5-demo.jsonl",
+    "explorerUrl": "https://explore.qore.network/tx/316EC30BA5F94D23A9D6FC0186810CEE4B961D1750A762D1E9C080E9A2F34A9F"
+  },
+  {
+    "era": "v3",
+    "feature": "other",
+    "what": "v5 demo, step d-unfreeze — operator unfreezes the machine (ML-DSA-87)",
+    "evmHash": "0x76bea7e18c73f06ca37a68cab5b171b22d61335add3bc47ace8c82f5d238ecc5",
+    "expect": "success",
+    "source": "evidence/v5-demo.jsonl",
+    "explorerUrl": "https://explore.qore.network/tx/62BD286FCB5CCA14FE22C30818422399E7BCB0A32F456DE66FE50DC4D4900EAA"
+  },
+  {
+    "era": "v3",
+    "feature": "policy",
+    "what": "v5 demo, step d-self-relay-set-velocity — setVelocity",
+    "evmHash": "0xa806bb12b4fbb2d807f8ccbff0e1be67af4629054dc60ab3e9e4ff6887d15e47",
+    "expect": "success",
+    "source": "evidence/v5-demo.jsonl",
+    "explorerUrl": "https://explore.qore.network/tx/6B56C4A908696A67BB50E12D326BFC32B4B081F5FF1E1F403ED7108060609191"
+  },
+  {
+    "era": "v3",
+    "feature": "payment",
+    "what": "v5 demo, step d-pay-after-unfreeze — payService",
+    "evmHash": "0x5091b59fe330b754060ab8f892079c06588836680d6a63c8bffae708b6ef4db4",
+    "expect": "success",
+    "source": "evidence/v5-demo.jsonl",
+    "explorerUrl": "https://explore.qore.network/tx/19863D42A527C1A16731018E613AB8F0D14D5BC22C9E7E9256F9A9FC099F088D"
   },
   {
     "era": "v4",

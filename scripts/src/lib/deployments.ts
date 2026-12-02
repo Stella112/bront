@@ -17,7 +17,7 @@ export interface Deployment {
   };
   maker?: { name: string; label: string; custody: string; roles: Record<string, { keyHash: string; registerTx?: string }> };
   deviceClasses?: Record<string, string>; // label -> keccak256(label)
-  params: { challengeBlocks: number; freshnessSeconds: number; dailyCap: string; receiptWindowBlocks?: number };
+  params: { challengeBlocks: number; freshnessSeconds: number; dailyCap: string; receiptWindowBlocks?: number; disputeWindowBlocks?: number; maxPaymentsPerHour?: number };
   categories?: Record<string, string>; // label -> keccak256(label), e.g. COMPUTE
   payees?: { chargingStation: Address }; // v1/v2 only (v3 pays provider MACHINES)
   keyHashes: Record<string, string>;

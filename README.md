@@ -105,6 +105,10 @@ v3 (current contracts):
 | Operator revokes the provider | next payment `ProviderNotTrusted(3)` | provider.sh |
 | A payer pays before the provider attested | `ProviderNotTrusted` (happened by itself at start-up) | [/proof](https://bront.38-49-209-149.sslip.io/proof) |
 | **Recall** a release (maker + auditor, severity 2) | payment with a *fresh* attestation `ReleaseRecalled`; provider attestation `ReleaseRecalled`; newer approved release shipped → agents resume by themselves | [recall.sh](scripts/demo/recall.sh), [evidence](evidence/recall-demo.jsonl) |
+| **v5: wrong receipt** — agent-2 answers one job with a deliberately wrong result (demo, labelled) | receipt held for the dispute window; agent-1 checks the SHA-256, **disputes by itself** (ML-DSA-87); operator **refunds** it | [v5.sh](scripts/demo/v5.sh), [evidence](evidence/v5-demo.jsonl) |
+| **v5: honest receipt** | held for the dispute window, then `finalize` pays the provider | v5.sh |
+| **v5: velocity freeze** — operator sets agent-1 to 1 payment/hour | the over-limit payment is **not made** and agent-1 is **frozen**; its next payment `MachineFrozen`; operator unfreezes | v5.sh |
+| **v5: relay-self** — the limit is restored by a different account, not the BRONT relayer | operator-signed `setVelocity` lands on-chain from that account: the relayer cannot censor | v5.sh, [relay-self](apps/relayer/src/relay-self.ts) |
 | **Sealed fix** after a recall | envelope sealed to active machines + auditor; both agents open, verify, install, re-attest, `ackFix` and resume with no human on the VPS; a non-recipient phone cannot open it | [sealed-fix.sh](scripts/demo/sealed-fix.sh), [evidence](evidence/) |
 
 v1/v2 (earlier contracts, still on-chain):
@@ -128,6 +132,8 @@ v1/v2 (earlier contracts, still on-chain):
 - **Fleet recall and sealed fixes**: ML-KEM-1024 envelopes via **QoreSeal**, machine KEM keys in QoreChain's native KEM key registry (`MsgRegisterKEMKey`), automatic verified install and on-chain acknowledgements.
 - **Public proof** ([/proof](https://bront.38-49-209-149.sslip.io/proof)) and maker page ([/maker](https://bront.38-49-209-149.sslip.io/maker)) built from chain events; a **machine passport** per machine (`/m/<id>`).
 - **Spending categories, per-payment maximum, approved providers, operator override**: an `OverPerTxMax` refusal and a single-use override, both on-chain.
+- **MachineWallet v5 (2 Dec)**: provider receipts are held for a **dispute window** (the payer disputes with its own ML-DSA-87 key, the operator decides, otherwise anyone finalizes), and a **velocity freeze** stops a machine that pays faster than its hourly limit until the operator unfreezes it. 24 Foundry tests; the full demo ran on Diana with the real VPS machines (Bront Node 2.5.0, approved 2-of-3 as release 7).
+- **relay-self**: anyone can submit a BRONT intent from their own account (own PQC key + own EVM window), because the contracts trust ML-DSA-87 signatures, not the sender. Proven on Diana.
 - **Hardware passkey on the phone** (WebAuthn P-256 + ML-DSA-87 dual signature, verified on-chain; 10 Foundry tests with real P-256 signatures). Live phone test on a real device: pending (it is in the video).
 - **Insurer feed**: sealed incident reports on-chain; opened in the browser with the insurer key; an outsider key gets `NOT_A_RECIPIENT`.
 - **Cross-VM trust journal**: journaled revocation (Native receipt written by the TrustJournal contract) and a forced Native failure that reverted the EVM revocation — both on-chain.
@@ -152,21 +158,23 @@ v1/v2 (earlier contracts, still on-chain):
 
 - **Hardware root of trust for the VPS machines** (a real TPM / secure element with measured boot and a manufacturer certificate). Today: software self-hashing plus an *emulated* TPM. See [LIMITS.md](LIMITS.md).
 - **Role keys held by three people / HSMs** instead of one person (today: Maris holds all three Bront Devices key files).
-- **QoreX signing EVM transactions directly**, removing the relayer.
+- **QoreX signing EVM transactions directly**, removing the relayer (anyone can already bypass it with `relay-self`).
+- **An independent auditor key**: the auditor role key is locked on-chain and held by Maris; a real independent auditor needs a new ReleaseRegistry with their own key.
+- **A neutral dispute arbiter**: v5 disputes are decided by the operator role.
 - **Machine names via the Handles kit**: spiked — `@qorechain/handles` 0.1.0 resolves handles but cannot register them for machines (OPEN_QUESTIONS); not built.
 - **A spending-rule cap on the relayer's gas**: QoreChain's spending rules cap outflow (value and tokens) of a linked key, not gas, so BRONT caps the relayer's machine funding with them instead.
 - **Trust-court rules beyond recall** (revocation has no on-chain timestamp today); the gateway committing every batch automatically.
 - Maker key rotation; bug-bounty escrow; a per-release on-chain CBOM.
 - Mainnet once QoreChain activates the PQ precompiles there (testnet only today).
 
-## Addresses (Diana testnet, v4 — current)
+## Addresses (Diana testnet, v4 + MachineWallet v5 — current)
 
 | | Address |
 |---|---|
 | ReleaseRegistry | `0xF8b2555b1b60dDA376e8c48D09CbB7E57666bD04` |
 | FleetRegistry | `0x0Eb82A1B72961D9319B46611e36abE796Eeaf81a` |
 | Attestation | `0xb4eE37aD032E409813eE754C1d2434f4FcfD79A9` |
-| MachineWallet (v4) | `0x147c2EDF6B05322fF3ae28945ebb27F21e1CbA00` (v3: `0x7dA336Fb…ed5D`, history) |
+| MachineWallet (v5, 2 Dec: dispute window + velocity freeze) | `0xb247445D663E343d15B9958cA93C7DEd487d78f2` (v4: `0x147c2EDF…CbA00`, v3: `0x7dA336Fb…ed5D`, history) |
 | FixChannel (v3.1, after QCAI audit #1) | `0x53723a248c30deC69d53f996BD167bDA02D719F9` |
 | HardwareKeyRegistry (v4) | `0x88E13d444274273F89B8faA749CBc01b86f38658` |
 | IncidentFeed (v4) | `0xAc69B213e9E948509DDA70F71a9be7AAf09D2881` |

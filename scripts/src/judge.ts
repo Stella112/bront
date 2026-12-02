@@ -76,9 +76,10 @@ for (const n of [1, 2]) {
       `kemKeyHash ${String(m.kemKeyHash).slice(0, 14)}… · native KEM registry account ${s.kem?.account ?? "?"}`);
     if (Number(m.kind) === 0 && s.lastJob?.paymentId) {
       const p = await read<any>("MachineWallet", "getPayment", [s.lastJob.paymentId]);
-      rec(`VPS machine agent-${n}: last compute job paid into escrow and released by the provider's signed receipt`,
-        Number(p.status) === 2 && String(p.resultHash).toLowerCase() === String(s.lastJob.expected).toLowerCase(),
-        `payment ${String(s.lastJob.paymentId).slice(0, 12)}… status=${["?", "escrowed", "released", "reclaimed"][Number(p.status)]}, on-chain resultHash = SHA-256 the payer computed: ${String(p.resultHash).toLowerCase() === String(s.lastJob.expected).toLowerCase()}`);
+      // v5: a signed receipt is first HELD for the dispute window (status 4), then finalized (2)
+      rec(`VPS machine agent-${n}: last compute job paid into escrow, receipt signed by the provider (released, or held for the v5 dispute window)`,
+        (Number(p.status) === 2 || Number(p.status) === 4) && String(p.resultHash).toLowerCase() === String(s.lastJob.expected).toLowerCase(),
+        `payment ${String(s.lastJob.paymentId).slice(0, 12)}… status=${["?", "escrowed", "released", "reclaimed", "receipt held (dispute window)", "disputed", "refunded"][Number(p.status)]}, on-chain resultHash = SHA-256 the payer computed: ${String(p.resultHash).toLowerCase() === String(s.lastJob.expected).toLowerCase()}`);
     }
   } catch (e) {
     rec(`VPS machine agent-${n}`, false, `status endpoint unreachable: ${String((e as Error).message).split("\n")[0]}`);

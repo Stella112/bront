@@ -253,3 +253,25 @@ Bront Node 2.0.0 manifest `0xef484df07e2cec1ed8916f71bfe0361cf6e3962a9b1b6891212
 
 Deployed with an unscoped window of 6 txs / 600 blocks, then the scoped window was reopened with the new address. Agents restarted on the identical Bront Node 2.1.2 build (manifest 0xcf0838fb…, reproducible).
 
+
+## MachineWallet v5 — CURRENT wallet, deployed 2026-12-02 (block 11139742)
+
+Wired to the live ReleaseRegistry, FleetRegistry, Attestation and HardwareKeyRegistry (unchanged). MachineWallet v4 `0x147c2EDF…cbA00` stays on-chain as history (`deployments/diana.json` → `previous.MachineWallet_v4`).
+
+| What | Address / hash | Notes |
+|---|---|---|
+| MachineWallet v5 | `0xb247445D663E343d15B9958cA93C7DEd487d78f2` | dispute window 120 blocks (~3 min, demo value), velocity limit 30 payments/hour/machine (operator-settable), freshness 30 min, receipt window 150 blocks |
+| Unscoped window for the deployment (600 blocks, 12 txs, 6 QOR) | `DCC5599DBAEBE8F44FC77D466023DF770810928249F152E2C016026BCBE2785E` | hybrid ML-DSA-87 native tx |
+| deploy MachineWallet v5 | EVM `0x71f0dae5a51ee8d47f763ebb78255cd3bd703c54c1cee35e7a0553dd741d9260` | success, gas 5,150,866 |
+| Scoped window re-opened with v5 in the targets (17,280 blocks, 400 txs, 40 QOR) | `0887DB972D0947AF37CB616D18CE9715920589D89DD87B2002D52F5062D0C109` | hybrid ML-DSA-87 native tx |
+| Bront Node 2.5.0 (agent for v5) approved 2-of-3, release 7 | activate `B8DB56D95C18462F1D754B268C0EEF818D1D0389627BA55AF403710A0A7A3D42` | [docs/releases/2.5.0.md](docs/releases/2.5.0.md) |
+
+### relay-self: a second, independent submitter (not the BRONT relayer)
+
+| What | Cosmos hash | Sign mode |
+|---|---|---|
+| Fund `qor10kuvtfxf4qf4gzlsqnrueg67ymss5m5l57w4ne` (EVM `0x7DB8C5a4C9a813540bF004c7cCA35e26E10a6E9f`) with 2 test QOR | `BA314A6260897BB5EA2FE703E7E3F48142A42F59A0DBE0EF2BE7861DFCBDCFFB` | hybrid |
+| Register its ML-DSA-87 key (proof of possession) | `A191A48427879E9710379D516F981A7FC965377AA441C3494B5FB974F6EBDDE7` | classical (bootstrap: the chain has no ML-DSA key yet) |
+| Open its own EVM window, scoped to the BRONT contracts + fUSD | `1777FDA3508D7751C1C4BDF1BF406C50FE5369C2DACE944723EAE15C85034DEC` | hybrid |
+
+The v5 demo transactions (dispute, refund, finalize, freeze, unfreeze, the relay-self submission) are in [EVIDENCE.md](EVIDENCE.md#machinewallet-v5-dispute-window-velocity-freeze-relay-self-2-dec-2026) and `evidence/v5-demo.jsonl`.
