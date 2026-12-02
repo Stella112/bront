@@ -10,7 +10,7 @@
 //   6. for a reverted tx, replays it with eth_call against the state before its block and decodes the named error
 //      (same method as scripts/src/judge.ts).
 import {
-  createPublicClient, decodeErrorResult, decodeFunctionData, defineChain, http, keccak256, parseAbi,
+  createPublicClient, decodeErrorResult, decodeFunctionData, defineChain, erc20Abi, hexToBytes, http, keccak256, parseAbi,
   type Abi, type Address, type Chain, type Hex, type PublicClient,
 } from "viem";
 import {
@@ -21,6 +21,7 @@ import {
   verify, type Domain,
 } from "@bront/pq";
 import { ABI, type ContractName } from "./abi.js";
+import { verifyWebAuthn } from "./passkey.js";
 import { DIANA, verdictOf, type Check, type Level } from "./types.js";
 
 export const diana: Chain = defineChain({
@@ -40,6 +41,8 @@ const LINKS = parseAbi([
   "function getPayment(bytes32) view returns ((bytes32 payer, bytes32 provider))",
   "function insurerKeyHash() view returns (bytes32)",
   "function submitterRegistered(bytes32) view returns (bool)",
+  "function hardwareKeys() view returns (address)",
+  "function hardwareKey(bytes32) view returns (bool, bytes32, bytes32)",
 ]);
 
 type A = Record<string, any>;
@@ -137,7 +140,15 @@ const SPECS: Record<string, FnSpec> = {
   },
   "MachineWallet.payServiceWithPasskey": {
     sigs: [{ who: () => "paying machine", pub: "machinePubkey", sig: "sig", key: machineKey((a) => a.a.machineId), msg: (a, c) => encodePayService(c.d, payArgs(a.a)) }],
-    notChecked: ["The passkey (WebAuthn P-256) signature in this transaction is checked on-chain by the contract, not re-checked here."],
+    // the passkey: hardware key read from the HardwareKeyRegistry the wallet uses, at the block before the tx
+    extra: async (a, c) => {
+      const hk = (await read(c, c.to, "hardwareKeys", [], c.pre)) as Address;
+      const [bound, qx, qy] = (await read(c, hk, "hardwareKey", [a.a.machineId], c.pre)) as [boolean, Hex, Hex];
+      const out: Check[] = [{ label: "Passkey: the machine has a P-256 hardware key bound on-chain (HardwareKeyRegistry, bound with its ML-DSA-87 signature)", level: "chain", ok: bound, detail: `${hk} at block ${c.pre}`, informational: !c.ok }];
+      if (!bound) return out;
+      const challenge = hexToBytes(keccak256(encodePayService(c.d, payArgs(a.a))));
+      return [...out, ...(await verifyWebAuthn(challenge, a.auth, qx, qy)).map((x) => ({ ...x, informational: !c.ok }))];
+    },
   },
   "MachineWallet.confirmDelivery": {
     sigs: [{ who: () => "provider's delivery receipt", pub: "providerPubkey", sig: "sig", key: machineKey(async (a, c) => (await payment(c, a.paymentId)).provider),
@@ -218,9 +229,44 @@ async function stored(_c: Ctx, label: string, p: Promise<Hex>, expect: Hex): Pro
   }
 }
 
-const ALL_ERRORS: Abi = Object.values(ABI).flatMap((a) => (a as readonly any[]).filter((x) => x.type === "error")) as Abi;
+// Older MachineWallet versions: ABIs built from their git commits (forge build at that commit; packages/verify/legacy/).
+// Their calls are decoded and named, but their signed-message layouts are not re-derived here, so they are never "verified".
+import LEGACY_V2 from "../legacy/MachineWallet-ad4d3cc.json" with { type: "json" };
+import LEGACY_V3 from "../legacy/MachineWallet-312e66b.json" with { type: "json" };
+import LEGACY_V4 from "../legacy/MachineWallet-4f9b4ba.json" with { type: "json" };
+import LEGACY_V5 from "../legacy/MachineWallet-a08d87f.json" with { type: "json" };
+export const LEGACY: Record<string, { label: string; commit: string; abi: Abi }> = {
+  "0xa2fc5a0799b89afd6062dc75c05d8b5f8d058252": { label: "MachineWallet v2", commit: "ad4d3cc", abi: LEGACY_V2 as Abi },
+  "0x7da336fb5636d271c426246ed12368ef35d6ed5d": { label: "MachineWallet v3", commit: "312e66b", abi: LEGACY_V3 as Abi },
+  "0x147c2edf6b05322ff3ae28945ebb27f21e1cba00": { label: "MachineWallet v4", commit: "4f9b4ba", abi: LEGACY_V4 as Abi },
+  "0xb247445d663e343d15b9958ca93c7ded487d78f2": { label: "MachineWallet v5", commit: "a08d87f", abi: LEGACY_V5 as Abi },
+};
+/** current deployment (deployments/diana.json): decode by the contract actually called when it is known */
+const CURRENT: Record<string, ContractName> = {
+  "0xf8b2555b1b60dda376e8c48d09cbb7e57666bd04": "ReleaseRegistry", "0x0eb82a1b72961d9319b46611e36abe796eeaf81a": "FleetRegistry",
+  "0xb4ee37ad032e409813ee754c1d2434f4fcfd79a9": "Attestation", "0x242f1ee6dd0da625405b13328c53b4b704b9df84": "MachineWallet",
+  "0x6ea20e44887efef263fc7806a1d422a44c00f368": "ClassicalMachineWallet", "0x53723a248c30dec69d53f996bd167bda02d719f9": "FixChannel",
+  "0x88e13d444274273f89b8faa749cbc01b86f38658": "HardwareKeyRegistry", "0xac69b213e9e948509dda70f71a9be7aaf09d2881": "IncidentFeed",
+  "0x14bd04fe313a17a237d72b09fd808e26f9478d5d": "TrustJournal", "0xa8b52d788fcc22e23fd6b37a2b0048259dc5437c": "RollupTrustCourt",
+} as Record<string, ContractName>;
+const FUSD = "0x97143b771d34ddb9130b807b135ae675a5a963ca";
+const ALL_ERRORS: Abi = [...Object.values(ABI), ...Object.values(LEGACY).map((l) => l.abi)].flatMap((a) => (a as readonly any[]).filter((x) => x.type === "error"))
+  .filter((x: any, i, arr: any[]) => arr.findIndex((y) => y.name === x.name && JSON.stringify(y.inputs) === JSON.stringify(x.inputs)) === i) as Abi;
 
-function decodeCall(input: Hex): { name: ContractName; fn: string; args: A } | undefined {
+export function decodeCall(input: Hex, to?: string): { name: ContractName; fn: string; args: A } | undefined {
+  const known = to ? CURRENT[to.toLowerCase()] : undefined;
+  if (known && (ABI as any)[known]) {
+    try {
+      const abi = (ABI as any)[known] as Abi;
+      const r = decodeFunctionData({ abi, data: input }) as { functionName: string; args?: readonly unknown[] };
+      const item = (abi as any[]).find((x) => x.type === "function" && x.name === r.functionName && (x.inputs?.length ?? 0) === (r.args?.length ?? 0));
+      if (item) {
+        const args: A = {};
+        item.inputs.forEach((inp: any, i: number) => (args[inp.name || `arg${i}`] = (r.args as any[])[i]));
+        return { name: known, fn: r.functionName, args };
+      }
+    } catch { /* fall through */ }
+  }
   for (const [name, abi] of Object.entries(ABI) as [ContractName, Abi][]) {
     try {
       const r = decodeFunctionData({ abi, data: input }) as { functionName: string; args?: readonly unknown[] };
@@ -278,10 +324,32 @@ export async function verifyEvmTx(hash: Hex, opts: VerifyOptions = {}): Promise<
   if (!tx.to) { out.notChecked.push("Contract creation; nothing to check against a deployed contract."); return out; }
 
   const input = opts.tamper ? opts.tamper(tx.input) : tx.input;
-  const dec = decodeCall(input);
+  const dec = decodeCall(input, tx.to);
   if (!dec) {
-    out.notChecked.push("The calldata does not match the current BRONT contract ABIs (an older contract version, or not a BRONT call). Not independently checked here.");
-    out.verified = false;
+    const leg = LEGACY[tx.to.toLowerCase()];
+    let legFn: string | undefined;
+    if (leg) try { legFn = (decodeFunctionData({ abi: leg.abi, data: input }) as any).functionName; } catch { /* not decodable */ }
+    if (tx.to.toLowerCase() === FUSD) {
+      try { out.fn = (decodeFunctionData({ abi: erc20Abi, data: input }) as any).functionName; } catch { /* keep */ }
+      out.contract = "fUSD (ERC-20 test token)";
+      out.notChecked.push("A plain ERC-20 call to the fUSD test token: it is authorised by the sender's classical EVM key only, so there is no ML-DSA-87 signature to check. Inclusion and status are shown.");
+    } else if (leg && legFn) {
+      out.contract = leg.label; out.fn = legFn;
+      out.notChecked.push(`Decoded with the ${leg.label} ABI, built from git commit ${leg.commit} (packages/verify/legacy). That version's signed-message layout is not re-derived here, so its ML-DSA-87 signatures are not re-checked: inclusion, status and the decoded function only.`);
+    } else {
+      out.notChecked.push("The calldata does not match any BRONT contract ABI, current or older. Not independently checked here.");
+    }
+    if (rc.status === "reverted") {
+      try { await client.call({ account: tx.from, to: tx.to, data: tx.input, gas: tx.gas, blockNumber: rc.blockNumber - 1n }); }
+      catch (e) {
+        let d: any = e;
+        while (d && !(typeof d.data === "string" || typeof d.data?.data === "string") && d.cause) d = d.cause;
+        try { out.revertReason = decodeErrorResult({ abi: [...ALL_ERRORS, ...erc20Abi.filter((x: any) => x.type === "error")] as Abi, data: (d?.data?.data ?? d?.data) as Hex }).errorName; } catch { /* keep */ }
+      }
+      if (out.revertReason) chk({ label: `Refusal re-derived: replaying the tx against the state before its block reverts with ${out.revertReason}`, level: "chain", ok: true, detail: `eth_call at block ${rc.blockNumber - 1n}` });
+    }
+    // a refusal is verified when its reason is re-derived from the chain (same rule as for current contracts)
+    out.verified = rc.status === "reverted" && !!out.revertReason;
     return out;
   }
   out.contract = dec.name;

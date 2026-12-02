@@ -55,3 +55,9 @@ jobs:
         run: pnpm -C apps/agent test
       - name: bront-1 rollup tests (node:test, qledger-v1 + ML-DSA-87 records)
         run: pnpm -C apps/rollup test
+      - name: verifier offline tests (WebAuthn passkey checks, no network)
+        run: cd packages/verify && node --test dist/test/passkey.test.js
+      - name: verifier live tests (read QoreChain Diana testnet; real txs verify, tampered ones fail)
+        continue-on-error: true # depends on the public testnet endpoints being up
+        timeout-minutes: 10
+        run: pnpm -C packages/verify test

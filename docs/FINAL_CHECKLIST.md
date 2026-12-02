@@ -20,8 +20,8 @@
 | Rollup | `pnpm -C apps/rollup test` | 3/3 pass |
 | Agent | `pnpm -C apps/agent test` | 5/5 pass |
 | Web (type check + build) | `pnpm -C apps/web build` | clean |
-| In-browser verifier (live Diana, incl. tamper cases) | `pnpm -C packages/verify build && pnpm -C packages/verify test` | **19/19 pass** |
-| Live chain judge | `pnpm judge` | **270/270 PASS** (251 claims, every feature) |
+| In-browser verifier (live Diana, incl. tamper cases) | `pnpm -C packages/verify build && pnpm -C packages/verify test` | **27/27 pass** |
+| Live chain judge | `pnpm judge` | **271/271 PASS** (252 claims, every feature) |
 
 These are new runs, not historical results. The judge re-reads each recorded transaction from Diana; it does not send new ones.
 
@@ -43,7 +43,7 @@ These are new runs, not historical results. The judge re-reads each recorded tra
 
 ## Paste-ready project description (short)
 
-> **BRONT — Machine Trust Network.** Robots, chargers and servers run for years on software signed with keys a quantum computer could forge. BRONT makes a machine prove it is authorized before it can move money. A release is installable only after 2 of 3 roles (maker, auditor, operator) approve it with ML-DSA-87. A machine must answer a fresh on-chain challenge about the exact software it runs. Every payment passes six checks: credential, fresh attestation, approved release, not recalled, not revoked, within its spending policy. Escrow is released only by the provider's signed receipt. When a release is recalled, every affected machine stops paying at once. The maker ships a fix sealed with ML-KEM-1024 that only trusted machines can open; they install it, re-attest and resume by themselves, and the insurer gets sealed incident reports. All signatures are checked on QoreChain Diana with the pqcVerify precompile, which fails closed. It runs live: two real machines on a VPS paying each other every 15 minutes, a phone machine page, a bront-1 payments rollup with a watchtower and trust court, a cross-VM journal, and QoreX wallet connect. Every claim maps to a testnet transaction (`pnpm judge`: 270/270 PASS). Honest limits: the EVM transaction itself is classically signed, there is no hardware root of trust, one person holds the three demo role keys, and it is testnet only (LIMITS.md).
+> **BRONT — Machine Trust Network.** Robots, chargers and servers run for years on software signed with keys a quantum computer could forge. BRONT makes a machine prove it is authorized before it can move money. A release is installable only after 2 of 3 roles (maker, auditor, operator) approve it with ML-DSA-87. A machine must answer a fresh on-chain challenge about the exact software it runs. Every payment passes six checks: credential, fresh attestation, approved release, not recalled, not revoked, within its spending policy. Escrow is released only by the provider's signed receipt. When a release is recalled, every affected machine stops paying at once. The maker ships a fix sealed with ML-KEM-1024 that only trusted machines can open; they install it, re-attest and resume by themselves, and the insurer gets sealed incident reports. All signatures are checked on QoreChain Diana with the pqcVerify precompile, which fails closed. It runs live: two real machines on a VPS paying each other every 15 minutes, a phone machine page, a bront-1 payments rollup with a watchtower and trust court, a cross-VM journal, and QoreX wallet connect. Every claim maps to a testnet transaction (`pnpm judge`: 271/271 PASS). Honest limits: the EVM transaction itself is classically signed, there is no hardware root of trust, one person holds the three demo role keys, and it is testnet only (LIMITS.md).
 
 ## Open limitations (summary; details in LIMITS.md)
 - A revoked machine's remaining balance cannot be withdrawn (a recovery path is designed, not built).

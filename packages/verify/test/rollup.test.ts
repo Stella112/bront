@@ -10,7 +10,12 @@ test("replaying the first batches in-process reproduces the chain's state and wi
   const r = await replayRollup({ maxBatches: 4 });
   assert.equal(r.batches.length, 4);
   assert.ok(r.batches.every((b) => b.stateRootOk && b.withdrawalsOk && b.accumulatorOk));
-  assert.ok(r.checks.every((c) => c.ok));
+  // every check passes except the payment-rules line, which must flag exactly one payment: batch 0 holds the R3 spike
+  // transfer (BUILD_LOG, 1 Dec), posted before BIND records existed, so it is correctly reported NOT_BOUND
+  const failing = r.checks.filter((c) => !c.ok);
+  assert.equal(failing.length, 1);
+  assert.match(failing[0].label, /payment rules/);
+  assert.equal(failing[0].detail, "batch 0: NOT_BOUND");
 });
 
 test("tamper: a changed state root is detected", async () => {
@@ -38,7 +43,7 @@ test("tamper: a receipt with a changed state root or signature is not valid", as
 
 const watch = async () => (await fetch("https://bront.38-49-209-149.sslip.io/api/control/rollup/watch")).json() as Promise<any>;
 
-test("a watchtower verdict verifies (pinned key, ML-DSA-87 signature, root equals the chain's)", async () => {
+test("a watchtower verdict verifies (key read from FleetRegistry, ML-DSA-87 signature, root equals the chain's)", async () => {
   const w = await watch();
   const v = w.verdicts[0];
   const checks = await verifyVerdict(v, w.verdictKey, { chainStateRoot: await chainBatchRoot(v.batchIndex) });
@@ -53,6 +58,22 @@ test("tamper: a changed verdict, a changed root, or a different key fails", asyn
   const otherKey = ("0x" + flipHex(w.verdictKey.slice(2))) as `0x${string}`;
   const c3 = await verifyVerdict(v, otherKey);
   assert.ok(c1.some((c) => !c.ok));
-  assert.ok(c2.filter((c) => c.level !== "reported").every((c) => c.label.includes("pinned") || !c.ok));
-  assert.ok(c3.some((c) => c.label.includes("pinned") && !c.ok));
+  assert.equal(c2.find((c) => c.label.includes("root QoreChain recorded"))!.ok, false);
+  assert.equal(c3.find((c) => c.label.includes("server reports is the key registered on-chain"))!.ok, false);
+});
+
+test("the watchtower key comes from the chain: registered under the maker credential, class bront-watchtower, not revoked", async () => {
+  const { watchtowerKey, WATCHTOWER_KEY_HASH } = await import("../src/rollup.js");
+  const { keccak256 } = await import("viem");
+  const k = await watchtowerKey();
+  assert.ok(k.checks.every((c) => c.ok), JSON.stringify(k.checks));
+  assert.equal(keccak256(k.pubkey!).toLowerCase(), WATCHTOWER_KEY_HASH);
+});
+
+test("payment rules re-applied to the latest batches' executed payments with historical state all pass", async () => {
+  const r = await replayRollup({ rulesLast: 3 });
+  const pays = r.batches.flatMap((b) => b.pays);
+  assert.ok(pays.length > 0, "expected executed payments in the latest 3 batches");
+  assert.ok(pays.every((p) => p.code === 0), JSON.stringify(pays.filter((p) => p.code !== 0).map((p) => p.reason)));
+  assert.ok(r.checks.find((c) => c.label.startsWith("Re-applied BRONT's payment rules"))!.ok);
 });

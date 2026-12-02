@@ -4,7 +4,9 @@
 import { Fragment, useEffect, useMemo, useState } from "react";
 import s from "../page.module.css";
 import { api, CONTROL, short } from "@/lib/api";
-import { CantCheck, VerifyPanel } from "../ui/verify";
+import { CantCheck, VerifyPanel, isEvmHash, isNativeHash } from "../ui/verify";
+// the hash to verify: the EVM hash, or for native-lane rows (rollup) the Cosmos hash
+const vh = (r: any): string => isEvmHash(r.evmHash) ? r.evmHash : isNativeHash(r.cosmosHash) ? r.cosmosHash : "";
 import { Shell } from "../ui/shell";
 
 interface Row {
@@ -84,14 +86,14 @@ export default function Proof() {
                 <td>{r.result === "success" ? <span className={`${s.badge} ${s.ok}`}>success</span> : <span className={`${s.badge} ${s.bad}`}>reverted: {r.reason}</span>}</td>
                 <td className={s.hash}>{r.machineId ? short(r.machineId, 8) : "—"}</td>
                 <td className={s.hash}>{r.explorerUrl ? <a href={r.explorerUrl} target="_blank" rel="noreferrer">{short(r.evmHash || (r as any).cosmosHash, 8)}</a> : short(r.evmHash, 8) || "—"}
-                  {/^0x[0-9a-fA-F]{64}$/.test(r.evmHash ?? "") && (
-                    <button type="button" className={s.chip} style={{ marginLeft: 6 }} aria-expanded={open === r.evmHash + r.kind}
-                      onClick={() => setOpen(open === r.evmHash + r.kind ? null : r.evmHash + r.kind)}>{open === r.evmHash + r.kind ? "Hide" : "Verify"}</button>
+                  {vh(r) && (
+                    <button type="button" className={s.chip} style={{ marginLeft: 6 }} aria-expanded={open === vh(r) + r.kind}
+                      onClick={() => setOpen(open === vh(r) + r.kind ? null : vh(r) + r.kind)}>{open === vh(r) + r.kind ? "Hide" : "Verify"}</button>
                   )}</td>
               </tr>
-              {open === r.evmHash + r.kind && (
+              {open === vh(r) + r.kind && (
                 <tr><td colSpan={6}>
-                  <VerifyPanel hash={r.evmHash} reported={[{ label: "BRONT's label for this row", value: `${r.feature}: ${r.detail}` }, { label: "BRONT's stated result", value: r.result === "success" ? "success" : `reverted ${r.reason ?? ""}` }]} />
+                  <VerifyPanel hash={vh(r)} reported={[{ label: "BRONT's label for this row", value: `${r.feature}: ${r.detail}` }, { label: "BRONT's stated result", value: r.result === "success" ? "success" : `reverted ${r.reason ?? ""}` }]} />
                 </td></tr>
               )}
               </Fragment>

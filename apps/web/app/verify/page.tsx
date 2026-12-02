@@ -14,8 +14,10 @@ const EXAMPLES: [string, string][] = [
   ["the maker publishes a sealed fix", "0x96f5eff9f0d6475d3b13befbf42714e3d9951db279415bd0d74221a278782ee8"],
   ["refused: payment over the per-payment limit", "0x29ecd58ed75782f1fa4325941243ad8ca28568fb63cb57229bfb66b97bc61ad4"],
   ["refused: Q-Day attacker with a stolen classical key", "0x05ca4bc1834bd44fb083b29f47fd2d19b85116671a5e34651f5d6f027f469bcd"],
+  ["native lane: a bront-1 batch anchored with a hybrid ML-DSA-87 signature", "4D80E7DD2B90AAACA735C72DD3DD7C2ED43737927FEDDD2478A5211FA85DAE59"],
+  ["older contract: a MachineWallet v2 refusal", "0x2b623cdc4d1849f83b3110a2fe8dff1aa63b836f459b31005e102c3c58ad0344"],
 ];
-const isHash = (h: string) => /^0x[0-9a-fA-F]{64}$/.test(h);
+const isHash = (h: string) => /^(0x)?[0-9a-fA-F]{64}$/.test(h);
 
 export default function Verify() {
   const [input, setInput] = useState("");
@@ -40,14 +42,14 @@ export default function Verify() {
           <p className={s.meta}>
             Paste any BRONT transaction from QoreChain Diana testnet. Your browser fetches it from QoreChain's public RPC, rebuilds the exact bytes each
             ML-DSA-87 signature covers, reads the registered key from the contract at that block, and verifies the signature on this device.
-            For a refused transaction it replays the call and decodes the chain's own error. Nothing is taken on trust from BRONT's servers.
+            For a refused transaction it replays the call and decodes the chain's own error. A native (Cosmos) hash works too: your browser rebuilds the hybrid sign bytes and verifies the ML-DSA-87 signature against the signer's key registered in x/pqc. Nothing is taken on trust from BRONT's servers.
           </p>
         </div>
         <nav className={s.btns}><a href="/dashboard">dashboard</a> · <a href="/proof">proof</a> · <a href="/rollup">rollup</a></nav>
       </header>
       <section className={s.card}>
         <form onSubmit={(e) => { e.preventDefault(); go(input.trim()); }} style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-          <input className={s.input} value={input} onChange={(e) => setInput(e.target.value)} placeholder="0x… transaction hash" aria-label="Transaction hash"
+          <input className={s.input} value={input} onChange={(e) => setInput(e.target.value)} placeholder="0x… EVM hash, or a native (Cosmos) hash" aria-label="Transaction hash"
             style={{ flex: "1 1 260px", minWidth: 0, fontFamily: "ui-monospace, monospace" }} />
           <button className={s.chip} type="submit" disabled={!isHash(input.trim())}>Verify</button>
         </form>

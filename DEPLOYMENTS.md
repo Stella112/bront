@@ -324,3 +324,11 @@ Drill account EVM `0xCA65737F892c7616401FFA144Fb0dc18B5637402`, native `qor1efjh
 | A3 attacker fUSD transfer -> `ERC20InsufficientBalance` | `0x56fd7a1a127dc835d9795a7badfa3f431dc6a67567955f226de14aa95f5f1e74` |
 
 A4–A8 were refused at submission (no tx); the chain's messages are in evidence/qday-drill.json.
+
+## Watchtower verdict key on-chain (2 Dec 2026)
+
+The bront-1 watchtower's ML-DSA-87 verdict key is registered in FleetRegistry, so browsers read it from chain instead of a hash pinned in source (`scripts/src/register-watchtower.ts`).
+
+| Step | Tx |
+|---|---|
+| registerMachine: watchtower verdict key, class `bront-watchtower` (keccak256), maker credential + proof of possession, block 11157735 | `0x63477097d4877141ed22d3fc90014bd4351a3611145fc6763bcd7cc9fde5e244` |

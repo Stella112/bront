@@ -445,6 +445,10 @@
     {
       "step": "qday drill: attacker with the stolen ECDSA key transfers fUSD held directly by the drill account -> reverts ERC20InsufficientBalance",
       "hash": "0x56fd7a1a127dc835d9795a7badfa3f431dc6a67567955f226de14aa95f5f1e74"
+    },
+    {
+      "step": "register the bront-1 watchtower verdict key (class bront-watchtower, maker credential + proof of possession)",
+      "hash": "0x63477097d4877141ed22d3fc90014bd4351a3611145fc6763bcd7cc9fde5e244"
     }
   ],
   "maker": {

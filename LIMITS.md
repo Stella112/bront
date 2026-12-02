@@ -44,14 +44,23 @@
 - **Evidence levels.** VPS machines prove the software they run (signed hash of their own build). The swtpm demo shows the measured-attestation flow on an emulated TPM. Neither is hardware-verified evidence; that remains future work.
 - **QoreX and the EVM lane.** QoreX now signs `eth_sendTransaction` (docs.qorechain.io/qorex/dapp-integration); those EVM transactions are classically signed, and QoreX's hybrid ML-DSA-87 signature applies to native-lane transactions. The dashboard's *Try the hack* tells apart a user cancel, a wallet refusal, a chain refusal before execution, and an on-chain revert by BRONT's contract; only the last is BRONT's own refusal.
 
-## In-browser verification: what it does not check (2 Dec 2026)
+## In-browser verification: what it does and does not check (2 Dec 2026, updated)
 
-`/verify`, the *Verify* buttons and the `/rollup` checks (`packages/verify`) run in the visitor's browser against QoreChain's public endpoints (`https://evm-testnet.qore.host`, `https://api-testnet.qore.host`). They do not use a "verified" flag from BRONT's servers. Not covered:
-- **Watchtower key.** The verdict key is pinned in source (`packages/verify/src/rollup.ts`, `WATCHTOWER_KEY_HASH`) and is not registered on-chain, so the pin is the trust anchor.
-- **Native-lane signatures.** For Cosmos transactions (rollup posts, deposits, window renewals) the browser checks inclusion and content via REST, and the rollup records' ML-DSA-87 signatures. It does not re-verify the transaction's own hybrid secp256k1 + ML-DSA-87 signature; the chain enforces that.
-- **Sealed envelopes.** Fix and insurer envelopes can only be opened by their recipients; only their hashes and the signatures over them are checked.
-- **Passkeys.** The WebAuthn P-256 part of `payServiceWithPasskey` is checked on-chain by the contract, not re-checked in the browser.
-- **Rollup trust rules.** The replay re-executes the ledger (state and withdrawals roots), the inbox accumulator and the BIND/CHECKIN signatures. It does not re-apply BRONT's payment rules (machine active, release approved, within cap); the gateway and watchtower do that.
-- **Older contract versions.** If a transaction's calldata does not match the current ABIs (some v1–v5 calls), only inclusion and status are shown, never "verified".
+`/verify`, the *Verify* buttons and the `/rollup` checks (`packages/verify`) run in the visitor's browser against QoreChain's public endpoints (`https://evm-testnet.qore.host`, `https://api-testnet.qore.host`, `https://rpc-testnet.qore.host`). They do not use a "verified" flag from BRONT's servers.
+
+Closed on 2 Dec (previously listed here as limits):
+- **Watchtower key is on-chain.** The verdict key is registered in FleetRegistry under the maker credential (class `bront-watchtower`, tx `0x63477097d4877141ed22d3fc90014bd4351a3611145fc6763bcd7cc9fde5e244`). The browser reads the key from that registration's calldata, checks its keccak equals the stored key hash, checks the class and that it is not revoked, and checks that the key BRONT's server reports is the same one.
+- **Native-lane hybrid signatures are re-verified.** For a Cosmos hash the browser fetches the raw tx from CometBFT RPC, checks that it hashes to the tx hash, rebuilds the hybrid sign bytes (@qorechain/sdk 0.14.0 `hybridSignBytes` v2, else v1), reads the signer's ML-DSA-87 key from x/pqc and verifies the signature.
+- **Passkeys are re-checked.** For `payServiceWithPasskey` the browser reads the bound P-256 hardware key at that block and re-runs every OpenZeppelin 5.6 `WebAuthn.verify` condition (type, challenge = keccak256 of the payment message, user presence, backup flags, canonical s, P-256 signature via WebCrypto).
+- **Rollup payment rules are re-applied** with historical EVM reads at each payment's height: credential, not revoked, fresh signed check-in, approved release, not recalled, category allowed, within daily cap, provider trusted.
+- **Older contract versions are decoded** with their own ABIs, built from git (MachineWallet v2–v5), and refusals are replayed with the reason decoded. fUSD ERC-20 calls are labelled as plain token calls.
+
+Still not covered:
+- **Native key migration.** The hybrid signature is checked against the signer's key registered in x/pqc today. If an account later migrated its key, an old tx would fail in the browser even though the chain accepted it. The classical secp256k1 half is enforced by the chain, not re-checked.
+- **EVM tx signatures** are the relayer's classical EVM key; the post-quantum signatures inside the calldata are the ones re-verified.
+- **Sealed envelopes** (fixes, insurer reports) can only be opened by their recipients, by design (ML-KEM-1024); only their hashes and the signatures over them are checked.
+- **Older contract versions:** their ML-DSA-87 signatures are not re-checked (decoded and labelled only).
+- **Rollup rules by default cover the latest 10 batches** (all batches on request, slower). A payment whose historical wallet state cannot be read is reported as "not checkable", never as passing. Batch 0 holds the R3 setup-test transfer (1 Dec), sent before account binding existed; it is reported honestly as `NOT_BOUND`.
+- **Full rollup re-run time.** About 45 s without the rules (the first batch shows in about 11 s), and about 75 s with the rules on the latest 10 batches. The rest is single-threaded ML-DSA-87 verification of every inbox record.
 - **Refusal replay.** A refused transaction is replayed against the state at the end of the previous block. Earlier transactions in the same block are not applied, which is the same method `pnpm judge` uses.
 - **Server-reported data.** Row labels, server timestamps and the agents' `/status` are shown as reported, not verified.

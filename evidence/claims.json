@@ -802,6 +802,14 @@
   },
   {
     "era": "v3",
+    "feature": "fleet",
+    "what": "register the bront-1 watchtower verdict key (class bront-watchtower, maker credential + proof of possession)",
+    "evmHash": "0x63477097d4877141ed22d3fc90014bd4351a3611145fc6763bcd7cc9fde5e244",
+    "expect": "success",
+    "source": "deployments/diana.json"
+  },
+  {
+    "era": "v3",
     "feature": "release",
     "what": "dashboard-v6 demo, step dashboard attacker-push (MachineWallet v6) — attacker proposes v2.6.0 (proposals are open; approval is what counts)",
     "evmHash": "0x611dbce6f35eb0f2ef7fec6101493358e41b56e0141deea994b41f05e79d9f28",
