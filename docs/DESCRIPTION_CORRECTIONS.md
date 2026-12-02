@@ -1,6 +1,6 @@
 # Description v2 vs the build: what is left (2 Dec 2026, 05:00 UTC)
 
-Every feature in description v2 is now built and on Diana testnet, including the optional ones. `pnpm judge` re-checks 194 claims against the live chain: **194/194 PASS**.
+Every feature in description v2 is now built and on Diana testnet, including the optional ones. `pnpm judge` re-checks 177 claims against the live chain: **196/196 PASS**.
 
 Built since the last review:
 - the rollup trust court, with a slash on Diana;
@@ -30,7 +30,7 @@ What remains are a few lines the build **cannot** make true. The chain works dif
 - **§5.4:** "Each machine registers an ML-KEM-1024 encryption key on QoreChain". Both VPS machines and the phone do this (phone proof: `79D82E49…`).
 - **§6 MCP server:** read-only debugging. Built as `apps/mcp`, with 6 read-only tools.
 - **§7 hosting:** the dashboard is on Vercel (https://bront-orpin.vercel.app); the agents, relayer, vault and timers run on the VPS.
-- **§12.6 withdrawals:** providers withdraw earnings and machines exit unused balances. Both are posted, and each is paid once its batch is final.
+- **§12.6 withdrawals:** providers withdraw earnings and machines exit unused balances. Both are paid on QoreChain (provider `7B6451CF…`, machine exit `7C8D7D77…`).
 
 ## Still needs Maris (not code)
 - The passkey test on a real phone (§12.3, "a payment with only one signature is refused; with both, it succeeds"). It's built and covered by 10 Foundry tests with real P-256 signatures, but there's no testnet transaction from a real device yet.

@@ -1410,6 +1410,28 @@
   },
   {
     "era": "v4",
+    "feature": "rollup",
+    "what": "provider (agent-2) earnings withdrawal PAID on QoreChain after batch 2 was final (MsgExecuteWithdrawal with Merkle proof)",
+    "evmHash": "",
+    "cosmosHash": "7B6451CF13A36D3EA03DF9973AD1CC73F4EFAF697BB2CD2FB371265326EAB3AE",
+    "lane": "native",
+    "expect": "success",
+    "source": "evidence/rollup.json",
+    "explorerUrl": "https://explore.qore.network/tx/7B6451CF13A36D3EA03DF9973AD1CC73F4EFAF697BB2CD2FB371265326EAB3AE"
+  },
+  {
+    "era": "v4",
+    "feature": "rollup",
+    "what": "machine exit: agent-1's 0.5 QOR unused balance PAID on QoreChain after batch 6 was final (MsgExecuteWithdrawal with Merkle proof)",
+    "evmHash": "",
+    "cosmosHash": "7C8D7D770BDC6F39280B4FE53028B5F0C3CD741A5ADB1B4CF549B6583BAB87B5",
+    "lane": "native",
+    "expect": "success",
+    "source": "evidence/rollup.json",
+    "explorerUrl": "https://explore.qore.network/tx/7C8D7D770BDC6F39280B4FE53028B5F0C3CD741A5ADB1B4CF549B6583BAB87B5"
+  },
+  {
+    "era": "v4",
     "feature": "kem-registry",
     "what": "operator funds the phone's native account once (1 test QOR, public /fund-native for maker-approved phones)",
     "evmHash": "",

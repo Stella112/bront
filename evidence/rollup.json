@@ -119,6 +119,16 @@
       "what": "machine exit: agent-1 (consumer) posts a signed qledger withdrawal of 0.5 QOR of its unused bront-1 balance to its own QoreChain account (paid once the batch is final)",
       "cosmosHash": "D94DF464E69958C226344CBB5FA2715C79B91BEA4AD13CC1F0B45CCA272E8D0F",
       "expect": "success"
+    },
+    {
+      "what": "provider (agent-2) earnings withdrawal PAID on QoreChain after batch 2 was final (MsgExecuteWithdrawal with Merkle proof)",
+      "cosmosHash": "7B6451CF13A36D3EA03DF9973AD1CC73F4EFAF697BB2CD2FB371265326EAB3AE",
+      "expect": "success"
+    },
+    {
+      "what": "machine exit: agent-1's 0.5 QOR unused balance PAID on QoreChain after batch 6 was final (MsgExecuteWithdrawal with Merkle proof)",
+      "cosmosHash": "7C8D7D770BDC6F39280B4FE53028B5F0C3CD741A5ADB1B4CF549B6583BAB87B5",
+      "expect": "success"
     }
   ]
 }
