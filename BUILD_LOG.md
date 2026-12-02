@@ -275,3 +275,7 @@ Helpers: spikes/chain.mjs (EthNativeSigner + cosmjs StargateClient 0.39.0 as bro
 - Plain reasons map only error names that exist in contracts/src/*.sol.
 - Checked: pnpm -C apps/web build (no type errors); local preview against live VPS data at desktop and 375 px (no horizontal scroll); pressed "Someone installs an old version": reverted VersionRollback on Diana, tx 6F5FE3F41247B9B06272850774B47992D3C5BAA1E95406347A293169281A21FE, shown as "Blocked by the chain because you cannot go back to an older software version".
 - Real vs simulated: no change; nothing simulated added.
+
+## 2 Dec 2026 — QCAI audit #3 (MachineWallet v5)
+- Committed audits/QCAI-audit-3-v5-2026-12-02.pdf (72/100, HIGH, 5 findings) and a verdict per finding in audits/README.md. All 5 checked against the code: 1 by-design (ML-DSA-87 operator signature instead of msg.sender), 2 false positives (0.8 checked math; `_call` checks the return value), 1 not exploitable (front-running a signed payment), 1 accepted (operator-signed loop bounded by calldata). No code change.
+- Command: `forge test --no-match-path 'test/live/*' --match-test 'NonOperator|policyNeedsOperator|overrideSignedByNonOperator|policyLengthMismatch|resolveByNonOperator'` → 6 passed, 0 failed.

@@ -230,12 +230,13 @@ To run your own deployment, use a **new demo mnemonic, never a personal wallet**
 | TLS certificate chain (Let's Encrypt) | ECDSA P-256/P-384, RSA PKCS#1 | ❌ (web PKI today) |
 | Hashing | Keccak-256, SHA-256 | ✅ |
 
-## Security audits (QoreChain QCAI, two-stage)
+## Security audits (QoreChain QCAI)
 
 | Stage | Report |
 |---|---|
 | 1 — before fixes (1 Dec 2026, score 72/100, 5 findings: 1 fixed, 4 false positive / intentional, triage in [audits/README.md](audits/README.md)) | [audits/QCAI-audit-1-2026-12-01.pdf](audits/QCAI-audit-1-2026-12-01.pdf) |
 | 2 — after fixes (1 Dec 2026, score 72/100, risk HIGH → MEDIUM; remaining findings re-checked: false positives / already fixed, see [audits/README.md](audits/README.md)) | [audits/QCAI-audit-2-2026-12-01.pdf](audits/QCAI-audit-2-2026-12-01.pdf) |
+| 3 — MachineWallet v5 (2 Dec 2026, score 72/100, 5 findings: none exploitable — operator actions are gated by ML-DSA-87 signatures, not `msg.sender`; 0.8 checked math; checked token returns; see [audits/README.md](audits/README.md)) | [audits/QCAI-audit-3-v5-2026-12-02.pdf](audits/QCAI-audit-3-v5-2026-12-02.pdf) |
 
 Audited source: [`audits/flat/BRONT-all.flat.sol`](audits/flat/BRONT-all.flat.sol).
 

@@ -27,3 +27,17 @@ Score 72/100, risk HIGH, 5 findings. Each one was checked against the code:
 | 5 | Missing ERC-20 interface implementation (INFO) | **Intentional** | BRONT consumes fUSD; it does not implement a token. The minimal `IERC20` lists only the functions it calls. |
 
 No code changes after audit #2.
+
+## Audit #3 — MachineWallet v5 — 2 Dec 2026 11:07
+
+[QCAI-audit-3-v5-2026-12-02.pdf](QCAI-audit-3-v5-2026-12-02.pdf), contract name "brontn3", run by Maris on the v5 MachineWallet (dispute window, velocity freeze). Score 72/100, risk HIGH, 5 findings. The cited line numbers do not match `contracts/src/MachineWallet.sol` (633 lines; line 152 is an error declaration and line 101 a struct field), so each finding was checked against the function it describes:
+
+| # | Finding (severity, cited location) | Verdict | Evidence |
+|---|---|---|---|
+| 1 | Missing access control on critical functions (HIGH, `:292, 314, 344`) | **False positive (by design)** | BRONT authorises by ML-DSA-87 signature, not by `msg.sender`, so that anyone can relay (relay-self). Every operator action (`setPolicy`, `payServiceWithOverride`, `resolveDispute`, `setVelocity`, `unfreeze`) checks a signature by the on-chain operator role key (`releases.roleKeyHash(OPERATOR)`), plus a single-use nonce and a deadline; machine actions check the machine's own key. An `onlyOperator` modifier on `msg.sender` would bring back the classical-key weakness BRONT exists to remove. Tests pass: `test_policyNeedsOperator`, `test_overrideSignedByNonOperatorReverts`, `test_resolveByNonOperatorReverts`, `test_setVelocityByNonOperatorReverts`, `test_unfreezeByNonOperatorReverts` (`forge test --match-test 'NonOperator\|policyNeedsOperator\|…'`: 6 passed, 0 failed). |
+| 2 | Potential overflow in category spending (HIGH, `:244`) | **False positive** | `pragma solidity ^0.8.24` and no `unchecked` block anywhere in the contract: every `+=` (e.g. `spentOnDay[...] += a.amount`) reverts on overflow. SafeMath is redundant on 0.8. |
+| 3 | Front-running in payment processing (MEDIUM, `:152`) | **Not exploitable** | A payment's ML-DSA-87 signature binds machine, provider, category, amount, nonce and deadline. A front-runner can only submit the same signed payment earlier, with the same result; the nonce is then used, so it cannot be replayed or changed. |
+| 4 | Unbounded loop in policy setting (MEDIUM, `:101`) | **Accepted, low risk** | The loops in `setPolicy` run over the arrays in the call, which only the operator can sign (checked before the loops); the caller pays the gas, and no later function loops over stored arrays (payments read one mapping slot per check). Lengths must match (`PolicyLengthMismatch`, tested). No change. |
+| 5 | Unchecked return value in token transfer (LOW, `:382`) | **False positive** | `_call` checks both the call success and the returned bool, and reverts `TokenTransferFailed` otherwise (accepts tokens that return nothing). |
+
+No code changes after audit #3. v5 stays deployed at `0xb247445D663E343d15B9958CA93C7dED487D78F2`.
